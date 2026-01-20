@@ -77,6 +77,398 @@ export type Database = {
         }
         Relationships: []
       }
+      egoless_clinic_kpi: {
+        Row: {
+          accept_pv_percentage: number | null
+          clinic_id: string
+          created_at: string | null
+          created_by: string | null
+          id: string
+          is_baseline: boolean | null
+          month_number: number
+          ticket_medio_accettato: number | null
+          updated_at: string | null
+          year: number
+        }
+        Insert: {
+          accept_pv_percentage?: number | null
+          clinic_id: string
+          created_at?: string | null
+          created_by?: string | null
+          id?: string
+          is_baseline?: boolean | null
+          month_number: number
+          ticket_medio_accettato?: number | null
+          updated_at?: string | null
+          year?: number
+        }
+        Update: {
+          accept_pv_percentage?: number | null
+          clinic_id?: string
+          created_at?: string | null
+          created_by?: string | null
+          id?: string
+          is_baseline?: boolean | null
+          month_number?: number
+          ticket_medio_accettato?: number | null
+          updated_at?: string | null
+          year?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "egoless_clinic_kpi_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "clinics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "egoless_clinic_kpi_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      egoless_course_completions: {
+        Row: {
+          clinic_id: string
+          completed_at: string | null
+          completed_by: string | null
+          id: string
+          theme_id: string
+          verified_by: string | null
+        }
+        Insert: {
+          clinic_id: string
+          completed_at?: string | null
+          completed_by?: string | null
+          id?: string
+          theme_id: string
+          verified_by?: string | null
+        }
+        Update: {
+          clinic_id?: string
+          completed_at?: string | null
+          completed_by?: string | null
+          id?: string
+          theme_id?: string
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "egoless_course_completions_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "clinics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "egoless_course_completions_completed_by_fkey"
+            columns: ["completed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "egoless_course_completions_theme_id_fkey"
+            columns: ["theme_id"]
+            isOneToOne: false
+            referencedRelation: "egoless_monthly_themes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "egoless_course_completions_verified_by_fkey"
+            columns: ["verified_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      egoless_group_clinics: {
+        Row: {
+          clinic_id: string
+          created_at: string | null
+          group_id: string
+          id: string
+        }
+        Insert: {
+          clinic_id: string
+          created_at?: string | null
+          group_id: string
+          id?: string
+        }
+        Update: {
+          clinic_id?: string
+          created_at?: string | null
+          group_id?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "egoless_group_clinics_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: true
+            referencedRelation: "clinics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "egoless_group_clinics_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "egoless_groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      egoless_group_messages: {
+        Row: {
+          content: string
+          created_at: string | null
+          group_id: string
+          id: string
+          is_pinned: boolean | null
+          sender_id: string
+        }
+        Insert: {
+          content: string
+          created_at?: string | null
+          group_id: string
+          id?: string
+          is_pinned?: boolean | null
+          sender_id: string
+        }
+        Update: {
+          content?: string
+          created_at?: string | null
+          group_id?: string
+          id?: string
+          is_pinned?: boolean | null
+          sender_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "egoless_group_messages_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "egoless_groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "egoless_group_messages_sender_id_fkey"
+            columns: ["sender_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      egoless_groups: {
+        Row: {
+          created_at: string | null
+          id: string
+          name: string
+          pinned_message_id: string | null
+          tutor_id: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          name: string
+          pinned_message_id?: string | null
+          tutor_id?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          name?: string
+          pinned_message_id?: string | null
+          tutor_id?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "egoless_groups_tutor_id_fkey"
+            columns: ["tutor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      egoless_monthly_themes: {
+        Row: {
+          course_id: string | null
+          created_at: string | null
+          description: string | null
+          id: string
+          is_active: boolean | null
+          materials_url: string | null
+          month_number: number
+          title: string
+          updated_at: string | null
+          year: number
+        }
+        Insert: {
+          course_id?: string | null
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          is_active?: boolean | null
+          materials_url?: string | null
+          month_number: number
+          title: string
+          updated_at?: string | null
+          year?: number
+        }
+        Update: {
+          course_id?: string | null
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          is_active?: boolean | null
+          materials_url?: string | null
+          month_number?: number
+          title?: string
+          updated_at?: string | null
+          year?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "egoless_monthly_themes_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      egoless_program: {
+        Row: {
+          created_at: string | null
+          end_date: string
+          id: string
+          is_active: boolean | null
+          name: string
+          start_date: string
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          end_date: string
+          id?: string
+          is_active?: boolean | null
+          name?: string
+          start_date: string
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          end_date?: string
+          id?: string
+          is_active?: boolean | null
+          name?: string
+          start_date?: string
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
+      egoless_roleplay_sessions: {
+        Row: {
+          created_at: string | null
+          group_id: string
+          id: string
+          month_number: number
+          scheduled_date: string | null
+          status: string | null
+          teams_link: string | null
+          updated_at: string | null
+          year: number
+        }
+        Insert: {
+          created_at?: string | null
+          group_id: string
+          id?: string
+          month_number: number
+          scheduled_date?: string | null
+          status?: string | null
+          teams_link?: string | null
+          updated_at?: string | null
+          year?: number
+        }
+        Update: {
+          created_at?: string | null
+          group_id?: string
+          id?: string
+          month_number?: number
+          scheduled_date?: string | null
+          status?: string | null
+          teams_link?: string | null
+          updated_at?: string | null
+          year?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "egoless_roleplay_sessions_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "egoless_groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      egoless_tutor_reports: {
+        Row: {
+          attendance_notes: string | null
+          common_errors: string | null
+          general_notes: string | null
+          id: string
+          issues_found: string | null
+          session_id: string
+          submitted_at: string | null
+          tutor_id: string
+        }
+        Insert: {
+          attendance_notes?: string | null
+          common_errors?: string | null
+          general_notes?: string | null
+          id?: string
+          issues_found?: string | null
+          session_id: string
+          submitted_at?: string | null
+          tutor_id: string
+        }
+        Update: {
+          attendance_notes?: string | null
+          common_errors?: string | null
+          general_notes?: string | null
+          id?: string
+          issues_found?: string | null
+          session_id?: string
+          submitted_at?: string | null
+          tutor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "egoless_tutor_reports_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: true
+            referencedRelation: "egoless_roleplay_sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "egoless_tutor_reports_tutor_id_fkey"
+            columns: ["tutor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       email_schedules: {
         Row: {
           clinic_id: string | null
@@ -1012,6 +1404,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      calculate_clinic_score: {
+        Args: {
+          baseline_accept: number
+          baseline_ticket: number
+          current_accept: number
+          current_ticket: number
+        }
+        Returns: number
+      }
       get_profiles_for_messaging: {
         Args: never
         Returns: {
@@ -1021,6 +1422,7 @@ export type Database = {
           last_name: string
         }[]
       }
+      get_user_egoless_group: { Args: { user_id: string }; Returns: string }
       get_user_role: {
         Args: { _user_id: string }
         Returns: Database["public"]["Enums"]["app_role"]
@@ -1044,6 +1446,7 @@ export type Database = {
         | "admin"
         | "medico"
         | "tutor_commerciale"
+        | "tutor"
       video_type: "story" | "reel" | "tutorial" | "medico_tutorial"
     }
     CompositeTypes: {
@@ -1181,6 +1584,7 @@ export const Constants = {
         "admin",
         "medico",
         "tutor_commerciale",
+        "tutor",
       ],
       video_type: ["story", "reel", "tutorial", "medico_tutorial"],
     },
