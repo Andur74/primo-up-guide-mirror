@@ -1,0 +1,1188 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.1"
+  }
+  public: {
+    Tables: {
+      clinics: {
+        Row: {
+          area: string | null
+          created_at: string
+          id: string
+          migration_date: string
+          name: string
+        }
+        Insert: {
+          area?: string | null
+          created_at?: string
+          id?: string
+          migration_date: string
+          name: string
+        }
+        Update: {
+          area?: string | null
+          created_at?: string
+          id?: string
+          migration_date?: string
+          name?: string
+        }
+        Relationships: []
+      }
+      courses: {
+        Row: {
+          category: string | null
+          created_at: string | null
+          description: string | null
+          id: string
+          is_published: boolean | null
+          sort_order: number | null
+          thumbnail_url: string | null
+          title: string
+          updated_at: string | null
+          url: string
+        }
+        Insert: {
+          category?: string | null
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          is_published?: boolean | null
+          sort_order?: number | null
+          thumbnail_url?: string | null
+          title: string
+          updated_at?: string | null
+          url: string
+        }
+        Update: {
+          category?: string | null
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          is_published?: boolean | null
+          sort_order?: number | null
+          thumbnail_url?: string | null
+          title?: string
+          updated_at?: string | null
+          url?: string
+        }
+        Relationships: []
+      }
+      email_schedules: {
+        Row: {
+          clinic_id: string | null
+          created_at: string
+          email_address: string | null
+          email_type: string
+          error_message: string | null
+          event_id: string | null
+          id: string
+          metadata: Json | null
+          recipient_name: string | null
+          scheduled_at: string
+          sent: boolean | null
+          sent_at: string | null
+          user_id: string
+        }
+        Insert: {
+          clinic_id?: string | null
+          created_at?: string
+          email_address?: string | null
+          email_type: string
+          error_message?: string | null
+          event_id?: string | null
+          id?: string
+          metadata?: Json | null
+          recipient_name?: string | null
+          scheduled_at: string
+          sent?: boolean | null
+          sent_at?: string | null
+          user_id: string
+        }
+        Update: {
+          clinic_id?: string | null
+          created_at?: string
+          email_address?: string | null
+          email_type?: string
+          error_message?: string | null
+          event_id?: string | null
+          id?: string
+          metadata?: Json | null
+          recipient_name?: string | null
+          scheduled_at?: string
+          sent?: boolean | null
+          sent_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_schedules_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "clinics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_schedules_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "training_events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      email_templates: {
+        Row: {
+          created_at: string | null
+          html_content: string
+          id: string
+          is_active: boolean | null
+          name: string
+          subject: string
+          template_type: string
+          updated_at: string | null
+          variables: Json | null
+        }
+        Insert: {
+          created_at?: string | null
+          html_content: string
+          id?: string
+          is_active?: boolean | null
+          name: string
+          subject: string
+          template_type: string
+          updated_at?: string | null
+          variables?: Json | null
+        }
+        Update: {
+          created_at?: string | null
+          html_content?: string
+          id?: string
+          is_active?: boolean | null
+          name?: string
+          subject?: string
+          template_type?: string
+          updated_at?: string | null
+          variables?: Json | null
+        }
+        Relationships: []
+      }
+      internal_messages: {
+        Row: {
+          content: string
+          created_at: string
+          id: string
+          is_read: boolean
+          message_type: string
+          read_at: string | null
+          recipient_id: string
+          related_data: Json | null
+          sender_id: string
+          subject: string | null
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          message_type?: string
+          read_at?: string | null
+          recipient_id: string
+          related_data?: Json | null
+          sender_id: string
+          subject?: string | null
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          message_type?: string
+          read_at?: string | null
+          recipient_id?: string
+          related_data?: Json | null
+          sender_id?: string
+          subject?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "internal_messages_recipient_id_fkey"
+            columns: ["recipient_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "internal_messages_sender_id_fkey"
+            columns: ["sender_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      invitation_codes: {
+        Row: {
+          code: string
+          created_at: string
+          created_by: string | null
+          current_uses: number | null
+          expires_at: string | null
+          id: string
+          is_active: boolean | null
+          max_uses: number | null
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          created_by?: string | null
+          current_uses?: number | null
+          expires_at?: string | null
+          id?: string
+          is_active?: boolean | null
+          max_uses?: number | null
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          current_uses?: number | null
+          expires_at?: string | null
+          id?: string
+          is_active?: boolean | null
+          max_uses?: number | null
+        }
+        Relationships: []
+      }
+      likes: {
+        Row: {
+          created_at: string
+          device_id: string
+          id: string
+          video_id: string
+        }
+        Insert: {
+          created_at?: string
+          device_id: string
+          id?: string
+          video_id: string
+        }
+        Update: {
+          created_at?: string
+          device_id?: string
+          id?: string
+          video_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "likes_video_id_fkey"
+            columns: ["video_id"]
+            isOneToOne: false
+            referencedRelation: "videos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      newsletter_sends: {
+        Row: {
+          completed_at: string | null
+          created_at: string | null
+          created_by: string | null
+          failed_count: number | null
+          html_content: string
+          id: string
+          recipient_count: number | null
+          recipient_filter: string
+          sent_count: number | null
+          status: string | null
+          subject: string
+        }
+        Insert: {
+          completed_at?: string | null
+          created_at?: string | null
+          created_by?: string | null
+          failed_count?: number | null
+          html_content: string
+          id?: string
+          recipient_count?: number | null
+          recipient_filter?: string
+          sent_count?: number | null
+          status?: string | null
+          subject: string
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string | null
+          created_by?: string | null
+          failed_count?: number | null
+          html_content?: string
+          id?: string
+          recipient_count?: number | null
+          recipient_filter?: string
+          sent_count?: number | null
+          status?: string | null
+          subject?: string
+        }
+        Relationships: []
+      }
+      notification_logs: {
+        Row: {
+          body: string
+          created_at: string | null
+          event_type: string
+          failure_count: number | null
+          id: string
+          recipients_count: number | null
+          sent_by: string | null
+          success_count: number | null
+          title: string
+          url: string | null
+        }
+        Insert: {
+          body: string
+          created_at?: string | null
+          event_type: string
+          failure_count?: number | null
+          id?: string
+          recipients_count?: number | null
+          sent_by?: string | null
+          success_count?: number | null
+          title: string
+          url?: string | null
+        }
+        Update: {
+          body?: string
+          created_at?: string | null
+          event_type?: string
+          failure_count?: number | null
+          id?: string
+          recipients_count?: number | null
+          sent_by?: string | null
+          success_count?: number | null
+          title?: string
+          url?: string | null
+        }
+        Relationships: []
+      }
+      notification_settings: {
+        Row: {
+          body_template: string
+          created_at: string | null
+          event_type: string
+          icon_url: string | null
+          id: string
+          is_automatic: boolean | null
+          title_template: string
+          updated_at: string | null
+          updated_by: string | null
+        }
+        Insert: {
+          body_template: string
+          created_at?: string | null
+          event_type: string
+          icon_url?: string | null
+          id?: string
+          is_automatic?: boolean | null
+          title_template: string
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Update: {
+          body_template?: string
+          created_at?: string | null
+          event_type?: string
+          icon_url?: string | null
+          id?: string
+          is_automatic?: boolean | null
+          title_template?: string
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      posts: {
+        Row: {
+          content: string | null
+          created_at: string | null
+          id: string
+          image_url: string | null
+          is_pinned: boolean | null
+          is_published: boolean | null
+          title: string
+          updated_at: string | null
+          video_url: string | null
+        }
+        Insert: {
+          content?: string | null
+          created_at?: string | null
+          id?: string
+          image_url?: string | null
+          is_pinned?: boolean | null
+          is_published?: boolean | null
+          title: string
+          updated_at?: string | null
+          video_url?: string | null
+        }
+        Update: {
+          content?: string | null
+          created_at?: string | null
+          id?: string
+          image_url?: string | null
+          is_pinned?: boolean | null
+          is_published?: boolean | null
+          title?: string
+          updated_at?: string | null
+          video_url?: string | null
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          activation_confirmed_at: string | null
+          activation_confirmed_by: string | null
+          created_at: string
+          credentials_status: string | null
+          email: string | null
+          first_name: string | null
+          fiscal_code: string | null
+          has_primoup_credentials: boolean | null
+          id: string
+          last_name: string | null
+          must_change_password: boolean | null
+          primoup_password: string | null
+          primoup_username: string | null
+          welcome_email_sent_at: string | null
+        }
+        Insert: {
+          activation_confirmed_at?: string | null
+          activation_confirmed_by?: string | null
+          created_at?: string
+          credentials_status?: string | null
+          email?: string | null
+          first_name?: string | null
+          fiscal_code?: string | null
+          has_primoup_credentials?: boolean | null
+          id: string
+          last_name?: string | null
+          must_change_password?: boolean | null
+          primoup_password?: string | null
+          primoup_username?: string | null
+          welcome_email_sent_at?: string | null
+        }
+        Update: {
+          activation_confirmed_at?: string | null
+          activation_confirmed_by?: string | null
+          created_at?: string
+          credentials_status?: string | null
+          email?: string | null
+          first_name?: string | null
+          fiscal_code?: string | null
+          has_primoup_credentials?: boolean | null
+          id?: string
+          last_name?: string | null
+          must_change_password?: boolean | null
+          primoup_password?: string | null
+          primoup_username?: string | null
+          welcome_email_sent_at?: string | null
+        }
+        Relationships: []
+      }
+      push_subscriptions: {
+        Row: {
+          auth: string
+          created_at: string | null
+          device_id: string | null
+          endpoint: string
+          id: string
+          p256dh: string
+          user_id: string | null
+        }
+        Insert: {
+          auth: string
+          created_at?: string | null
+          device_id?: string | null
+          endpoint: string
+          id?: string
+          p256dh: string
+          user_id?: string | null
+        }
+        Update: {
+          auth?: string
+          created_at?: string | null
+          device_id?: string | null
+          endpoint?: string
+          id?: string
+          p256dh?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      survey_answers: {
+        Row: {
+          choice_value: string | null
+          created_at: string | null
+          id: string
+          question_id: string
+          rating_value: number | null
+          response_id: string
+          text_value: string | null
+        }
+        Insert: {
+          choice_value?: string | null
+          created_at?: string | null
+          id?: string
+          question_id: string
+          rating_value?: number | null
+          response_id: string
+          text_value?: string | null
+        }
+        Update: {
+          choice_value?: string | null
+          created_at?: string | null
+          id?: string
+          question_id?: string
+          rating_value?: number | null
+          response_id?: string
+          text_value?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "survey_answers_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "survey_questions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "survey_answers_response_id_fkey"
+            columns: ["response_id"]
+            isOneToOne: false
+            referencedRelation: "survey_responses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      survey_questions: {
+        Row: {
+          category: string | null
+          created_at: string | null
+          id: string
+          is_required: boolean | null
+          options: Json | null
+          question_text: string
+          question_type: string
+          sort_order: number | null
+          survey_id: string
+        }
+        Insert: {
+          category?: string | null
+          created_at?: string | null
+          id?: string
+          is_required?: boolean | null
+          options?: Json | null
+          question_text: string
+          question_type?: string
+          sort_order?: number | null
+          survey_id: string
+        }
+        Update: {
+          category?: string | null
+          created_at?: string | null
+          id?: string
+          is_required?: boolean | null
+          options?: Json | null
+          question_text?: string
+          question_type?: string
+          sort_order?: number | null
+          survey_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "survey_questions_survey_id_fkey"
+            columns: ["survey_id"]
+            isOneToOne: false
+            referencedRelation: "surveys"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      survey_responses: {
+        Row: {
+          id: string
+          submitted_at: string | null
+          survey_id: string
+          user_id: string | null
+        }
+        Insert: {
+          id?: string
+          submitted_at?: string | null
+          survey_id: string
+          user_id?: string | null
+        }
+        Update: {
+          id?: string
+          submitted_at?: string | null
+          survey_id?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "survey_responses_survey_id_fkey"
+            columns: ["survey_id"]
+            isOneToOne: false
+            referencedRelation: "surveys"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "survey_responses_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      survey_sends: {
+        Row: {
+          email_sent_count: number | null
+          id: string
+          push_sent_count: number | null
+          sent_at: string | null
+          sent_by: string | null
+          survey_id: string
+          total_recipients: number | null
+        }
+        Insert: {
+          email_sent_count?: number | null
+          id?: string
+          push_sent_count?: number | null
+          sent_at?: string | null
+          sent_by?: string | null
+          survey_id: string
+          total_recipients?: number | null
+        }
+        Update: {
+          email_sent_count?: number | null
+          id?: string
+          push_sent_count?: number | null
+          sent_at?: string | null
+          sent_by?: string | null
+          survey_id?: string
+          total_recipients?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "survey_sends_sent_by_fkey"
+            columns: ["sent_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "survey_sends_survey_id_fkey"
+            columns: ["survey_id"]
+            isOneToOne: false
+            referencedRelation: "surveys"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      surveys: {
+        Row: {
+          created_at: string | null
+          created_by: string | null
+          description: string | null
+          id: string
+          is_active: boolean | null
+          title: string
+        }
+        Insert: {
+          created_at?: string | null
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          is_active?: boolean | null
+          title: string
+        }
+        Update: {
+          created_at?: string | null
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          is_active?: boolean | null
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "surveys_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      training_events: {
+        Row: {
+          clinic_name: string | null
+          created_at: string | null
+          end_time: string
+          event_date: string
+          event_type: string
+          id: string
+          location: string
+          notes: string | null
+          participants: string[]
+          participants_data: Json | null
+          start_time: string
+          trainer: string
+        }
+        Insert: {
+          clinic_name?: string | null
+          created_at?: string | null
+          end_time: string
+          event_date: string
+          event_type: string
+          id?: string
+          location: string
+          notes?: string | null
+          participants?: string[]
+          participants_data?: Json | null
+          start_time: string
+          trainer: string
+        }
+        Update: {
+          clinic_name?: string | null
+          created_at?: string | null
+          end_time?: string
+          event_date?: string
+          event_type?: string
+          id?: string
+          location?: string
+          notes?: string | null
+          participants?: string[]
+          participants_data?: Json | null
+          start_time?: string
+          trainer?: string
+        }
+        Relationships: []
+      }
+      training_feedback: {
+        Row: {
+          comments: string | null
+          content_clarity: number | null
+          created_at: string
+          email_sent_at: string | null
+          feedback_completed_at: string | null
+          id: string
+          knowledge_after: number | null
+          knowledge_before: number | null
+          notification_sent_at: string | null
+          overall_satisfaction: number | null
+          topics_to_deepen: string | null
+          trainer_rating: number | null
+          training_completed_at: string | null
+          training_event_id: string
+          user_id: string
+          would_recommend: number | null
+        }
+        Insert: {
+          comments?: string | null
+          content_clarity?: number | null
+          created_at?: string
+          email_sent_at?: string | null
+          feedback_completed_at?: string | null
+          id?: string
+          knowledge_after?: number | null
+          knowledge_before?: number | null
+          notification_sent_at?: string | null
+          overall_satisfaction?: number | null
+          topics_to_deepen?: string | null
+          trainer_rating?: number | null
+          training_completed_at?: string | null
+          training_event_id: string
+          user_id: string
+          would_recommend?: number | null
+        }
+        Update: {
+          comments?: string | null
+          content_clarity?: number | null
+          created_at?: string
+          email_sent_at?: string | null
+          feedback_completed_at?: string | null
+          id?: string
+          knowledge_after?: number | null
+          knowledge_before?: number | null
+          notification_sent_at?: string | null
+          overall_satisfaction?: number | null
+          topics_to_deepen?: string | null
+          trainer_rating?: number | null
+          training_completed_at?: string | null
+          training_event_id?: string
+          user_id?: string
+          would_recommend?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "training_feedback_training_event_id_fkey"
+            columns: ["training_event_id"]
+            isOneToOne: false
+            referencedRelation: "training_events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_clinic_associations: {
+        Row: {
+          clinic_id: string
+          created_at: string
+          id: string
+          is_primary: boolean | null
+          user_id: string
+        }
+        Insert: {
+          clinic_id: string
+          created_at?: string
+          id?: string
+          is_primary?: boolean | null
+          user_id: string
+        }
+        Update: {
+          clinic_id?: string
+          created_at?: string
+          id?: string
+          is_primary?: boolean | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_clinic_associations_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "clinics"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_notifications: {
+        Row: {
+          body: string
+          created_at: string
+          event_type: string
+          id: string
+          read_at: string | null
+          title: string
+          url: string | null
+          user_id: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          event_type?: string
+          id?: string
+          read_at?: string | null
+          title: string
+          url?: string | null
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          event_type?: string
+          id?: string
+          read_at?: string | null
+          title?: string
+          url?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      videos: {
+        Row: {
+          author: string | null
+          category: string | null
+          clinic: string | null
+          created_at: string
+          duration: string | null
+          expires_at: string | null
+          id: string
+          likes_count: number
+          order_index: number | null
+          thumbnail_url: string | null
+          title: string
+          type: Database["public"]["Enums"]["video_type"]
+          video_url: string
+          views_count: number
+        }
+        Insert: {
+          author?: string | null
+          category?: string | null
+          clinic?: string | null
+          created_at?: string
+          duration?: string | null
+          expires_at?: string | null
+          id?: string
+          likes_count?: number
+          order_index?: number | null
+          thumbnail_url?: string | null
+          title: string
+          type: Database["public"]["Enums"]["video_type"]
+          video_url: string
+          views_count?: number
+        }
+        Update: {
+          author?: string | null
+          category?: string | null
+          clinic?: string | null
+          created_at?: string
+          duration?: string | null
+          expires_at?: string | null
+          id?: string
+          likes_count?: number
+          order_index?: number | null
+          thumbnail_url?: string | null
+          title?: string
+          type?: Database["public"]["Enums"]["video_type"]
+          video_url?: string
+          views_count?: number
+        }
+        Relationships: []
+      }
+      views: {
+        Row: {
+          created_at: string
+          device_id: string
+          id: string
+          video_id: string
+        }
+        Insert: {
+          created_at?: string
+          device_id: string
+          id?: string
+          video_id: string
+        }
+        Update: {
+          created_at?: string
+          device_id?: string
+          id?: string
+          video_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "views_video_id_fkey"
+            columns: ["video_id"]
+            isOneToOne: false
+            referencedRelation: "videos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      get_profiles_for_messaging: {
+        Args: never
+        Returns: {
+          email: string
+          first_name: string
+          id: string
+          last_name: string
+        }[]
+      }
+      get_user_role: {
+        Args: { _user_id: string }
+        Returns: Database["public"]["Enums"]["app_role"]
+      }
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      is_admin_or_hq: { Args: { _user_id: string }; Returns: boolean }
+    }
+    Enums: {
+      app_role:
+        | "cm"
+        | "am"
+        | "aso"
+        | "rec"
+        | "hq"
+        | "admin"
+        | "medico"
+        | "tutor_commerciale"
+      video_type: "story" | "reel" | "tutorial" | "medico_tutorial"
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {
+      app_role: [
+        "cm",
+        "am",
+        "aso",
+        "rec",
+        "hq",
+        "admin",
+        "medico",
+        "tutor_commerciale",
+      ],
+      video_type: ["story", "reel", "tutorial", "medico_tutorial"],
+    },
+  },
+} as const

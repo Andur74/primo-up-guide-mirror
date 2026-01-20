@@ -1,0 +1,255 @@
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import {
+  CommandDialog,
+  CommandInput,
+  CommandList,
+} from "@/components/ui/command";
+import { 
+  Play, 
+  Stethoscope, 
+  GraduationCap, 
+  HelpCircle, 
+  Newspaper, 
+  Search, 
+  Sparkles,
+  Loader2,
+  ExternalLink 
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { DialogTitle } from "@/components/ui/dialog";
+import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
+
+interface SearchLink {
+  type: "tutorial" | "medico_tutorial" | "course" | "faq" | "post";
+  id: string;
+  title: string;
+}
+
+interface GlobalSearchProps {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}
+
+const typeIcons = {
+  tutorial: Play,
+  medico_tutorial: Stethoscope,
+  course: GraduationCap,
+  faq: HelpCircle,
+  post: Newspaper,
+};
+
+const typeLabels = {
+  tutorial: "Tutorial",
+  medico_tutorial: "Tutorial Medici",
+  course: "Corsi",
+  faq: "FAQ",
+  post: "News",
+};
+
+const typeColors = {
+  tutorial: "text-blue-500",
+  medico_tutorial: "text-purple-500",
+  course: "text-green-500",
+  faq: "text-amber-500",
+  post: "text-pink-500",
+};
+
+export const GlobalSearch = ({ open, onOpenChange }: GlobalSearchProps) => {
+  const [internalOpen, setInternalOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [aiResponse, setAiResponse] = useState<string | null>(null);
+  const [links, setLinks] = useState<SearchLink[]>([]);
+  const navigate = useNavigate();
+  
+  const isOpen = open ?? internalOpen;
+  const setIsOpen = onOpenChange ?? setInternalOpen;
+
+  // Keyboard shortcut (Cmd/Ctrl + K)
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        setIsOpen(!isOpen);
+      }
+    };
+    document.addEventListener("keydown", down);
+    return () => document.removeEventListener("keydown", down);
+  }, [isOpen, setIsOpen]);
+
+  // Reset state when dialog closes
+  useEffect(() => {
+    if (!isOpen) {
+      setQuery("");
+      setAiResponse(null);
+      setLinks([]);
+    }
+  }, [isOpen]);
+
+  const handleSearch = async () => {
+    if (query.trim().length < 2) return;
+    
+    setIsLoading(true);
+    setAiResponse(null);
+    setLinks([]);
+
+    try {
+      const { data, error } = await supabase.functions.invoke("ai-search", {
+        body: { query: query.trim() },
+      });
+
+      if (error) throw error;
+
+      setAiResponse(data.response);
+      setLinks(data.links || []);
+    } catch (err) {
+      console.error("AI search error:", err);
+      toast.error("Errore nella ricerca AI");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" && !isLoading) {
+      e.preventDefault();
+      handleSearch();
+    }
+  };
+
+  const handleLinkClick = (link: SearchLink) => {
+    setIsOpen(false);
+    
+    switch (link.type) {
+      case "tutorial":
+        navigate(`/guide?tab=tutorials&tutorial=${link.id}`);
+        break;
+      case "medico_tutorial":
+        navigate(`/guide?tab=medico&tutorial=${link.id}`);
+        break;
+      case "course":
+        navigate("/guide?tab=courses");
+        break;
+      case "faq":
+        navigate(`/guide?tab=faq&faq=${link.id}`);
+        break;
+      case "post":
+        navigate(`/?post=${link.id}`);
+        break;
+    }
+  };
+
+  return (
+    <CommandDialog open={isOpen} onOpenChange={setIsOpen}>
+      <VisuallyHidden>
+        <DialogTitle>Cerca nell'app con AI</DialogTitle>
+      </VisuallyHidden>
+      <div className="flex items-center border-b px-3 pr-12">
+        <Sparkles className="mr-2 h-4 w-4 shrink-0 text-primary" />
+        <input
+          className="flex h-11 w-full rounded-md bg-transparent py-3 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
+          placeholder="Chiedi all'AI... (es: come creo un appuntamento?)"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={handleKeyDown}
+        />
+        <Button 
+          size="sm" 
+          onClick={handleSearch} 
+          disabled={isLoading || query.trim().length < 2}
+          className="ml-2 shrink-0"
+        >
+          {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+        </Button>
+      </div>
+      <CommandList className="max-h-[400px]">
+        {!aiResponse && !isLoading && (
+          <div className="py-8 text-center text-sm text-muted-foreground">
+            <Sparkles className="h-10 w-10 mx-auto mb-3 text-primary/30" />
+            <p className="font-medium">Assistente AI di Primo Up</p>
+            <p className="mt-1">Scrivi la tua domanda e premi Invio</p>
+            <p className="text-xs mt-2 text-muted-foreground/70">
+              Posso aiutarti a trovare tutorial, corsi, FAQ e informazioni sulla migrazione
+            </p>
+          </div>
+        )}
+
+        {isLoading && (
+          <div className="py-12 text-center">
+            <Loader2 className="h-8 w-8 mx-auto mb-3 animate-spin text-primary" />
+            <p className="text-sm text-muted-foreground">Sto cercando...</p>
+          </div>
+        )}
+
+        {aiResponse && (
+          <div className="p-4 space-y-4">
+            {/* AI Response */}
+            <div className="bg-primary/5 rounded-lg p-4 border border-primary/10">
+              <div className="flex items-start gap-3">
+                <div className="p-2 bg-primary/10 rounded-full shrink-0">
+                  <Sparkles className="h-4 w-4 text-primary" />
+                </div>
+                <p className="text-sm leading-relaxed text-foreground">{aiResponse}</p>
+              </div>
+            </div>
+
+            {/* Related Links */}
+            {links.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide px-1">
+                  Contenuti correlati
+                </p>
+                <div className="space-y-1">
+                  {links.map((link, index) => {
+                    const Icon = typeIcons[link.type];
+                    const colorClass = typeColors[link.type];
+                    const label = typeLabels[link.type];
+                    
+                    return (
+                      <button
+                        key={`${link.type}-${link.id}-${index}`}
+                        onClick={() => handleLinkClick(link)}
+                        className="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-muted transition-colors text-left group"
+                      >
+                        <Icon className={`h-4 w-4 ${colorClass} shrink-0`} />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium truncate">{link.title}</p>
+                          <p className="text-xs text-muted-foreground">{label}</p>
+                        </div>
+                        <ExternalLink className="h-3 w-3 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </CommandList>
+    </CommandDialog>
+  );
+};
+
+// Trigger button component
+export const GlobalSearchTrigger = () => {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="w-8 h-8 rounded-full hover:bg-muted"
+        onClick={() => setOpen(true)}
+      >
+        <Search className="h-5 w-5 text-muted-foreground" />
+      </Button>
+      <GlobalSearch open={open} onOpenChange={setOpen} />
+    </>
+  );
+};
+
+export default GlobalSearch;

@@ -1,0 +1,338 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Design system for DES + Primo Caredent migration app
+   Colors inspired by logos: DES (teal/green) + Primo Caredent (blue/orange)
+   All colors MUST be HSL.
+*/
+
+@layer base {
+  :root {
+    --background: 210 30% 98%;
+    --foreground: 210 35% 12%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 210 35% 12%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 210 35% 12%;
+
+    /* Primary: DES teal/aqua - più vivace */
+    --primary: 175 85% 32%;
+    --primary-foreground: 0 0% 100%;
+
+    /* Secondary: Primo Caredent blue - più intenso */
+    --secondary: 215 90% 50%;
+    --secondary-foreground: 0 0% 100%;
+
+    --muted: 210 25% 94%;
+    --muted-foreground: 210 20% 40%;
+
+    /* Accent: Primo Caredent orange - più brillante */
+    --accent: 24 100% 50%;
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 0 85% 55%;
+    --destructive-foreground: 0 0% 100%;
+
+    /* Warning: amber per alerts - più caldo */
+    --warning: 42 100% 50%;
+    --warning-foreground: 42 100% 10%;
+
+    /* Success: green - più vibrante */
+    --success: 145 80% 40%;
+    --success-foreground: 0 0% 100%;
+
+    --border: 210 30% 82%;
+    --input: 210 30% 85%;
+    --ring: 175 85% 32%;
+
+    --radius: 0.75rem;
+
+    /* Gradients - più dinamici */
+    --gradient-primary: linear-gradient(135deg, hsl(175 85% 32%), hsl(215 90% 50%));
+    --gradient-hero: linear-gradient(180deg, hsl(210 40% 98%) 0%, hsl(175 40% 94%) 100%);
+    --gradient-accent: linear-gradient(135deg, hsl(24 100% 50%), hsl(38 100% 55%));
+
+    --sidebar-background: 210 30% 97%;
+    --sidebar-foreground: 210 35% 12%;
+    --sidebar-primary: 175 85% 32%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 210 25% 94%;
+    --sidebar-accent-foreground: 210 35% 12%;
+    --sidebar-border: 210 30% 82%;
+    --sidebar-ring: 175 85% 32%;
+  }
+
+  .dark {
+    --background: 215 35% 7%;
+    --foreground: 210 25% 96%;
+
+    --card: 215 35% 11%;
+    --card-foreground: 210 25% 96%;
+
+    --popover: 215 35% 11%;
+    --popover-foreground: 210 25% 96%;
+
+    --primary: 175 75% 45%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 215 80% 58%;
+    --secondary-foreground: 0 0% 100%;
+
+    --muted: 215 30% 16%;
+    --muted-foreground: 210 20% 65%;
+
+    --accent: 24 95% 58%;
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 0 75% 52%;
+    --destructive-foreground: 0 0% 100%;
+
+    --warning: 42 95% 52%;
+    --warning-foreground: 42 100% 10%;
+
+    --success: 145 75% 48%;
+    --success-foreground: 0 0% 100%;
+
+    --border: 215 30% 20%;
+    --input: 215 30% 20%;
+    --ring: 175 75% 45%;
+
+    --sidebar-background: 215 35% 9%;
+    --sidebar-foreground: 210 25% 96%;
+    --sidebar-primary: 175 75% 45%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 215 30% 16%;
+    --sidebar-accent-foreground: 210 25% 96%;
+    --sidebar-border: 215 30% 20%;
+    --sidebar-ring: 175 75% 45%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased font-sans;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3 {
+    @apply font-display;
+  }
+
+  /* Safe area insets for PWA */
+  .safe-area-top {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .safe-area-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+@layer utilities {
+  .gradient-primary {
+    background: var(--gradient-primary);
+  }
+  
+  .gradient-hero {
+    background: var(--gradient-hero);
+  }
+
+  .gradient-accent {
+    background: var(--gradient-accent);
+  }
+
+  /* Animated gradient background */
+  .animated-gradient {
+    background: linear-gradient(-45deg, 
+      hsl(175 70% 95%), 
+      hsl(210 80% 95%), 
+      hsl(175 60% 90%),
+      hsl(210 70% 92%)
+    );
+    background-size: 400% 400%;
+    animation: gradient-shift 15s ease infinite;
+  }
+
+  /* Card hover effect with tilt */
+  .card-hover-3d {
+    @apply transition-all duration-300;
+    transform-style: preserve-3d;
+  }
+  
+  .card-hover-3d:hover {
+    transform: perspective(1000px) rotateX(2deg) rotateY(-2deg) translateY(-4px);
+    @apply shadow-2xl;
+  }
+
+  /* Glowing border effect */
+  .glow-border {
+    position: relative;
+  }
+  
+  .glow-border::before {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    border-radius: inherit;
+    background: var(--gradient-primary);
+    opacity: 0;
+    transition: opacity 0.3s;
+    z-index: -1;
+  }
+  
+  .glow-border:hover::before {
+    opacity: 1;
+  }
+
+  /* Dot pattern */
+  .pattern-dots {
+    background-image: radial-gradient(hsl(var(--primary) / 0.08) 1px, transparent 1px);
+    background-size: 20px 20px;
+  }
+
+  /* Wave pattern */
+  .pattern-waves {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 320'%3E%3Cpath fill='%230099a8' fill-opacity='0.05' d='M0,96L48,112C96,128,192,160,288,160C384,160,480,128,576,122.7C672,117,768,139,864,149.3C960,160,1056,160,1152,144C1248,128,1344,96,1392,80L1440,64L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z'%3E%3C/path%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: bottom;
+  }
+
+  /* Scrollbar hide */
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  /* Icon float animation */
+  .icon-float {
+    animation: float 3s ease-in-out infinite;
+  }
+
+  /* Pulse animation for alerts */
+  .pulse-alert {
+    animation: pulse-glow 2s ease-in-out infinite;
+  }
+
+  /* Responsive typography for desktop */
+  .text-responsive-xs {
+    @apply text-xs md:text-sm;
+  }
+  
+  .text-responsive-sm {
+    @apply text-sm md:text-base lg:text-lg;
+  }
+  
+  .text-responsive-base {
+    @apply text-base md:text-lg lg:text-xl;
+  }
+  
+  .text-responsive-lg {
+    @apply text-lg md:text-xl lg:text-2xl;
+  }
+  
+  .text-responsive-xl {
+    @apply text-xl md:text-2xl lg:text-3xl;
+  }
+
+  .text-responsive-title {
+    @apply text-xl md:text-2xl lg:text-3xl font-bold;
+  }
+
+  /* Blob animation for decorative backgrounds */
+  @keyframes blob-morph {
+    0%, 100% {
+      border-radius: 60% 40% 30% 70% / 60% 30% 70% 40%;
+    }
+    25% {
+      border-radius: 30% 60% 70% 40% / 50% 60% 30% 60%;
+    }
+    50% {
+      border-radius: 50% 60% 30% 60% / 30% 40% 70% 60%;
+    }
+    75% {
+      border-radius: 60% 40% 60% 30% / 70% 50% 40% 60%;
+    }
+  }
+
+  .animate-blob-morph {
+    animation: blob-morph 8s ease-in-out infinite;
+  }
+
+  /* Floating animation for decorative elements */
+  @keyframes float-gentle {
+    0%, 100% {
+      transform: translateY(0) rotate(0deg);
+    }
+    25% {
+      transform: translateY(-5px) rotate(1deg);
+    }
+    50% {
+      transform: translateY(-10px) rotate(0deg);
+    }
+    75% {
+      transform: translateY(-5px) rotate(-1deg);
+    }
+  }
+
+  .animate-float-gentle {
+    animation: float-gentle 6s ease-in-out infinite;
+  }
+
+  /* Shimmer effect for badges and highlights */
+  @keyframes shimmer {
+    0% {
+      background-position: -200% center;
+    }
+    100% {
+      background-position: 200% center;
+    }
+  }
+
+  .animate-shimmer {
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(255, 255, 255, 0.4),
+      transparent
+    );
+    background-size: 200% 100%;
+    animation: shimmer 3s linear infinite;
+  }
+
+  /* Stagger animation helper for lists */
+  .stagger-animation > * {
+    opacity: 0;
+    animation: stagger-fade-in 0.4s ease-out forwards;
+  }
+
+  .stagger-animation > *:nth-child(1) { animation-delay: 0.1s; }
+  .stagger-animation > *:nth-child(2) { animation-delay: 0.2s; }
+  .stagger-animation > *:nth-child(3) { animation-delay: 0.3s; }
+  .stagger-animation > *:nth-child(4) { animation-delay: 0.4s; }
+  .stagger-animation > *:nth-child(5) { animation-delay: 0.5s; }
+
+  @keyframes stagger-fade-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
