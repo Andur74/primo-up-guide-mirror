@@ -8,9 +8,11 @@ import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import AdminRoute from "@/components/auth/AdminRoute";
 import AppErrorBoundary from "@/components/system/AppErrorBoundary";
 import AppLayout from "./components/layout/AppLayout";
-import Home from "./pages/Home";
-import MyClinic from "./pages/MyClinic";
-import Guide from "./pages/Guide";
+import EgolessHome from "./pages/EgolessHome";
+import GroupChat from "./pages/GroupChat";
+import Leaderboard from "./pages/Leaderboard";
+import Materials from "./pages/Materials";
+import RolePlay from "./pages/RolePlay";
 import Support from "./pages/Support";
 import Install from "./pages/Install";
 import Admin from "./pages/Admin";
@@ -37,11 +39,13 @@ const App = () => (
               {/* Auth Route */}
               <Route path="/auth" element={<Auth />} />
               
-              {/* PWA Mobile App Routes - Protected */}
+              {/* Egoless 2026 App Routes - Protected */}
               <Route element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
-                <Route path="/" element={<Home />} />
-                <Route path="/my-clinic" element={<MyClinic />} />
-                <Route path="/guide" element={<Guide />} />
+                <Route path="/" element={<EgolessHome />} />
+                <Route path="/group" element={<GroupChat />} />
+                <Route path="/leaderboard" element={<Leaderboard />} />
+                <Route path="/materials" element={<Materials />} />
+                <Route path="/roleplay" element={<RolePlay />} />
                 <Route path="/support" element={<Support />} />
                 <Route path="/messages" element={<Messages />} />
                 <Route path="/install" element={<Install />} />
