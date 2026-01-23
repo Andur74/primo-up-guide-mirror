@@ -100,9 +100,9 @@ export const parseKpiExcel = async (file: File): Promise<KpiImportResult> => {
       h.includes('ticket')
     );
     
-    // Accept PV column: "acc medio pv", "accept pv", "acc pv", "accept", "pdc"
+    // Accept PV column: "acc medio pv fatt", "acc medio pv pdc", "accept pv", etc.
     const acceptColIndex = headers.findIndex(h => 
-      h.includes('acc') && (h.includes('pv') || h.includes('pdc') || h.includes('medio')) ||
+      h.includes('acc') && (h.includes('pv') || h.includes('pdc') || h.includes('fatt') || h.includes('medio')) ||
       h.includes('accept')
     );
 
