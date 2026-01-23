@@ -255,6 +255,7 @@ const EgolessKpiTab = () => {
     setImportProgress({ current: 0, total: importData.matched.length, errors: 0 });
 
     let errorCount = 0;
+    const importedClinicIds: string[] = [];
 
     for (let i = 0; i < importData.matched.length; i++) {
       const item = importData.matched[i];
@@ -273,6 +274,8 @@ const EgolessKpiTab = () => {
         if (error) {
           console.error('Error inserting KPI:', error);
           errorCount++;
+        } else {
+          importedClinicIds.push(item.clinicId);
         }
       } catch (err) {
         console.error('Error inserting KPI:', err);
@@ -283,6 +286,25 @@ const EgolessKpiTab = () => {
     }
 
     queryClient.invalidateQueries({ queryKey: ['egoless-all-kpis'] });
+
+    // Send push notification for KPI update
+    if (importedClinicIds.length > 0 && !importSettings.is_baseline) {
+      try {
+        const monthName = MONTHS[importSettings.month_number - 1];
+        await supabase.functions.invoke('send-push-notification', {
+          body: {
+            event_type: 'kpi_updated',
+            title: '📊 Nuovi KPI Disponibili',
+            body: `Sono stati caricati i dati KPI di ${monthName} ${importSettings.year}`,
+            url: '/leaderboard',
+          }
+        });
+        console.log('KPI update notification sent');
+      } catch (notifError) {
+        console.error('Failed to send KPI notification:', notifError);
+      }
+    }
+
     setImportStep("done");
   };
 
