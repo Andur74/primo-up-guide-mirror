@@ -439,7 +439,7 @@ const EgolessKpiTab = () => {
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>Mese</Label>
+                <Label>Periodo finale finestra (5 mesi)</Label>
                 <Select
                   value={formData.month_number.toString()}
                   onValueChange={(v) => setFormData({ ...formData, month_number: parseInt(v) })}
@@ -497,7 +497,7 @@ const EgolessKpiTab = () => {
                 checked={formData.is_baseline}
                 onCheckedChange={(checked) => setFormData({ ...formData, is_baseline: checked === true })}
               />
-              <Label htmlFor="is-baseline">È un valore baseline (riferimento iniziale)</Label>
+              <Label htmlFor="is-baseline">È un valore baseline (finestra iniziale 5 mesi)</Label>
             </div>
           </div>
 
@@ -529,7 +529,7 @@ const EgolessKpiTab = () => {
               {/* Settings */}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>Mese di riferimento</Label>
+                  <Label>Periodo finale finestra (5 mesi)</Label>
                   <Select
                     value={importSettings.month_number.toString()}
                     onValueChange={(v) => setImportSettings({ ...importSettings, month_number: parseInt(v) })}
@@ -563,7 +563,7 @@ const EgolessKpiTab = () => {
                   checked={importSettings.is_baseline}
                   onCheckedChange={(checked) => setImportSettings({ ...importSettings, is_baseline: checked === true })}
                 />
-                <Label htmlFor="import-is-baseline">Importa come dati baseline</Label>
+                <Label htmlFor="import-is-baseline">Importa come dati baseline (finestra iniziale 5 mesi)</Label>
               </div>
 
               {/* Template download */}

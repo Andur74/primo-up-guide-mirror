@@ -46,7 +46,7 @@ const Leaderboard = () => {
           Classifiche
         </h1>
         <p className="text-sm opacity-90 mt-1">
-          Egoless 2026 • Score basato su media KPI
+          Egoless 2026 • Media mobile 5 mesi
         </p>
       </div>
 
@@ -112,9 +112,9 @@ const Leaderboard = () => {
                           )}>
                             {clinic.score > 0 ? "+" : ""}{clinic.score.toFixed(1)}%
                           </p>
-                          {clinic.months_count > 0 && (
+                          {clinic.latest_period && (
                             <p className="text-xs text-muted-foreground">
-                              media {clinic.months_count} {clinic.months_count === 1 ? 'mese' : 'mesi'}
+                              {clinic.latest_period}
                             </p>
                           )}
                         </div>
@@ -197,7 +197,7 @@ const Leaderboard = () => {
       {/* Legend */}
       <div className="border-t border-border bg-muted/30 px-4 py-3">
         <p className="text-xs text-muted-foreground text-center">
-          Score = (Δ% Media Ticket × 0.70) + (Δ% Media Accept × 0.30)
+          Score = (Δ% Ticket Ftt × 0.70) + (Δ% Accept PV × 0.30) • Ultimo periodo vs Baseline
         </p>
       </div>
     </div>

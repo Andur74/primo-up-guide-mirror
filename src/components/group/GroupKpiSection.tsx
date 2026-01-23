@@ -22,13 +22,18 @@ interface ClinicScoreData {
   clinicId: string;
   clinicName: string;
   baseline: EgolessClinicKpi | null;
-  avgTicket: number | null;
-  avgAccept: number | null;
+  currentTicket: number | null;
+  currentAccept: number | null;
   deltaTicket: number | null;
   deltaAccept: number | null;
   score: number | null;
-  monthsCount: number;
+  latestPeriod: string | null;
 }
+
+const MONTH_NAMES = [
+  "Gen", "Feb", "Mar", "Apr", "Mag", "Giu",
+  "Lug", "Ago", "Set", "Ott", "Nov", "Dic"
+];
 
 const GroupKpiSection = ({ groupId }: GroupKpiSectionProps) => {
   const { data: groupClinics, isLoading: clinicsLoading } = useGroupClinics(groupId);
@@ -49,12 +54,12 @@ const GroupKpiSection = ({ groupId }: GroupKpiSectionProps) => {
           clinicId: gc.clinic_id,
           clinicName: gc.clinic?.name || 'N/A',
           baseline: null,
-          avgTicket: null,
-          avgAccept: null,
+          currentTicket: null,
+          currentAccept: null,
           deltaTicket: null,
           deltaAccept: null,
           score: null,
-          monthsCount: 0,
+          latestPeriod: null,
         });
         return;
       }
@@ -62,43 +67,49 @@ const GroupKpiSection = ({ groupId }: GroupKpiSectionProps) => {
       const baseline = clinicKpis.find(k => k.is_baseline);
       const nonBaseline = clinicKpis.filter(k => !k.is_baseline);
       
-      // Calculate AVERAGE of all monthly KPIs
-      const ticketValues = nonBaseline.map(k => k.ticket_medio_accettato).filter((v): v is number => v !== null);
-      const acceptValues = nonBaseline.map(k => k.accept_pv_percentage).filter((v): v is number => v !== null);
+      // Get the LATEST period (most recent month/year) - media mobile a 5 mesi
+      const sortedKpis = nonBaseline.sort((a, b) => {
+        const dateA = a.year * 100 + a.month_number;
+        const dateB = b.year * 100 + b.month_number;
+        return dateB - dateA; // Descending
+      });
+      const latestKpi = sortedKpis[0] || null;
       
-      const avgTicket = ticketValues.length > 0 
-        ? ticketValues.reduce((sum, v) => sum + Number(v), 0) / ticketValues.length 
-        : null;
-      const avgAccept = acceptValues.length > 0 
-        ? acceptValues.reduce((sum, v) => sum + Number(v), 0) / acceptValues.length 
-        : null;
+      const currentTicket = latestKpi?.ticket_medio_accettato ? Number(latestKpi.ticket_medio_accettato) : null;
+      const currentAccept = latestKpi?.accept_pv_percentage ? Number(latestKpi.accept_pv_percentage) : null;
 
       let deltaTicket: number | null = null;
       let deltaAccept: number | null = null;
       let score: number | null = null;
 
-      if (baseline && avgTicket !== null && avgAccept !== null) {
+      if (baseline && currentTicket !== null && currentAccept !== null) {
         if (baseline.ticket_medio_accettato) {
-          deltaTicket = ((avgTicket - Number(baseline.ticket_medio_accettato)) / Number(baseline.ticket_medio_accettato)) * 100;
+          deltaTicket = ((currentTicket - Number(baseline.ticket_medio_accettato)) / Number(baseline.ticket_medio_accettato)) * 100;
         }
         if (baseline.accept_pv_percentage) {
-          deltaAccept = ((avgAccept - Number(baseline.accept_pv_percentage)) / Number(baseline.accept_pv_percentage)) * 100;
+          deltaAccept = ((currentAccept - Number(baseline.accept_pv_percentage)) / Number(baseline.accept_pv_percentage)) * 100;
         }
         if (deltaTicket !== null && deltaAccept !== null) {
           score = (deltaTicket * 0.70) + (deltaAccept * 0.30);
         }
       }
 
+      // Format latest period for display
+      let latestPeriod: string | null = null;
+      if (latestKpi) {
+        latestPeriod = `${MONTH_NAMES[latestKpi.month_number - 1]} ${latestKpi.year}`;
+      }
+
       scores.push({
         clinicId: gc.clinic_id,
         clinicName: gc.clinic?.name || 'N/A',
         baseline,
-        avgTicket,
-        avgAccept,
+        currentTicket,
+        currentAccept,
         deltaTicket,
         deltaAccept,
         score,
-        monthsCount: nonBaseline.length,
+        latestPeriod,
       });
     });
 
@@ -171,7 +182,7 @@ const GroupKpiSection = ({ groupId }: GroupKpiSectionProps) => {
     );
   }
 
-  const hasAnyData = clinicScores.some(c => c.baseline || c.monthsCount > 0);
+  const hasAnyData = clinicScores.some(c => c.baseline || c.latestPeriod);
 
   return (
     <Card>
@@ -204,8 +215,8 @@ const GroupKpiSection = ({ groupId }: GroupKpiSectionProps) => {
                   <TableRow>
                     <TableHead className="w-10">#</TableHead>
                     <TableHead>Clinica</TableHead>
-                    <TableHead className="text-right">Δ% Ticket Ftt</TableHead>
-                    <TableHead className="text-right">Δ% Accept PV</TableHead>
+                    <TableHead className="text-right">Δ% Ticket</TableHead>
+                    <TableHead className="text-right">Δ% Accept</TableHead>
                     <TableHead className="text-right">Score</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -233,7 +244,7 @@ const GroupKpiSection = ({ groupId }: GroupKpiSectionProps) => {
               </Table>
             </div>
             <p className="text-xs text-muted-foreground mt-3 text-center">
-              Score = (Δ% Ticket Ftt × 0.70) + (Δ% Accept PV × 0.30)
+              Score = (Δ% Ticket Ftt × 0.70) + (Δ% Accept PV × 0.30) — Ultimo periodo vs Baseline
             </p>
           </>
         )}
