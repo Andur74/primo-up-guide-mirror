@@ -61,7 +61,7 @@ const Messages = () => {
             <MessageCircle className="w-6 h-6 text-primary" />
             <div>
               <h1 className="text-xl font-display">  i Tuoi Messaggi </h1>
-              <p className="text-xs text-muted-foreground">Contatta l'amministrazione</p>
+              <p className="text-xs text-muted-foreground">​ </p>
             </div>
             {totalUnreadCount > 0 && <Badge variant="destructive" className="text-xs">
                 {totalUnreadCount}
