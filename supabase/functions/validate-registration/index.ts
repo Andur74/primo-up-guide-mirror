@@ -7,8 +7,8 @@ const corsHeaders = {
 }
 
 const ADMIN_SECRET_KEY = "54321";
-// Use Resend test domain for now - can be updated to primogroup.it once domain is verified
-const FROM_EMAIL = "Egoless 2026 <onboarding@resend.dev>";
+// Verified domain on Resend
+const FROM_EMAIL = "Egoless 2026 <no-reply@primogroup.it>";
 
 Deno.serve(async (req) => {
   // Handle CORS preflight requests
