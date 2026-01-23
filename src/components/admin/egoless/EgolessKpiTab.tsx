@@ -260,16 +260,27 @@ const EgolessKpiTab = () => {
     for (let i = 0; i < importData.matched.length; i++) {
       const item = importData.matched[i];
       
-      try {
-        const { error } = await supabase.from('egoless_clinic_kpi').insert({
-          clinic_id: item.clinicId,
-          month_number: importSettings.month_number,
-          year: importSettings.year,
-          ticket_medio_accettato: item.kpi.ticketFatturato,
-          accept_pv_percentage: item.kpi.acceptPv,
-          is_baseline: importSettings.is_baseline,
-          created_by: user?.id,
-        });
+       try {
+         // NOTE: The table has a UNIQUE constraint on
+         // (clinic_id, month_number, year, is_baseline).
+         // Using upsert allows re-importing the same period/baseline to update values
+         // instead of producing 1 error per clinic.
+         const { error } = await supabase
+           .from('egoless_clinic_kpi')
+           .upsert(
+             {
+               clinic_id: item.clinicId,
+               month_number: importSettings.month_number,
+               year: importSettings.year,
+               ticket_medio_accettato: item.kpi.ticketFatturato,
+               accept_pv_percentage: item.kpi.acceptPv,
+               is_baseline: importSettings.is_baseline,
+               created_by: user?.id,
+             },
+             {
+               onConflict: 'clinic_id,month_number,year,is_baseline',
+             }
+           );
 
         if (error) {
           console.error('Error inserting KPI:', error);
@@ -693,9 +704,9 @@ const EgolessKpiTab = () => {
               <CheckCircle2 className="w-12 h-12 text-green-600 mx-auto" />
               <div>
                 <p className="font-medium text-lg">Importazione completata!</p>
-                <p className="text-muted-foreground">
-                  {importProgress.total - importProgress.errors} KPI importati con successo.
-                </p>
+                 <p className="text-muted-foreground">
+                   {importProgress.total - importProgress.errors} KPI importati/aggiornati con successo.
+                 </p>
                 {importProgress.errors > 0 && (
                   <p className="text-amber-600">
                     {importProgress.errors} errori durante l'importazione.
