@@ -40,26 +40,15 @@ export const useClinicsData = () => {
     },
   });
 
-  // Query per ottenere i CM disponibili
+  // Query per ottenere tutti gli utenti che potrebbero essere CM (tutti gli utenti registrati)
   const { data: availableCMs = [] } = useQuery({
     queryKey: ['available-cms'],
     queryFn: async (): Promise<CMProfile[]> => {
-      // Prima ottieni gli user_id con ruolo 'cm'
-      const { data: roleData, error: roleError } = await supabase
-        .from('user_roles')
-        .select('user_id')
-        .eq('role', 'cm');
-
-      if (roleError) throw roleError;
-      if (!roleData || roleData.length === 0) return [];
-
-      const userIds = roleData.map(r => r.user_id);
-
-      // Poi ottieni i profili
+      // Ottieni tutti i profili con email
       const { data: profiles, error: profileError } = await supabase
         .from('profiles')
         .select('id, first_name, last_name, email')
-        .in('id', userIds)
+        .not('email', 'is', null)
         .order('last_name');
 
       if (profileError) throw profileError;
