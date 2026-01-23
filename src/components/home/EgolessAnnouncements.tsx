@@ -1,20 +1,29 @@
 import { usePosts } from "@/hooks/usePosts";
+import { useOnboardingComplete } from "@/hooks/useOnboardingComplete";
 import DynamicPost from "./DynamicPost";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Megaphone } from "lucide-react";
 import AppFeaturesCarousel from "./AppFeaturesCarousel";
-import MonthlyThemeCarousel from "./MonthlyThemeCarousel";
 
 const EgolessAnnouncements = () => {
   const { posts, isLoading } = usePosts();
+  const { hasSeenOnboarding, markOnboardingComplete } = useOnboardingComplete();
+
+  // Mark onboarding as complete when user interacts with the carousel
+  const handleCarouselInteraction = () => {
+    if (!hasSeenOnboarding) {
+      markOnboardingComplete();
+    }
+  };
 
   return (
     <div className="space-y-4">
-      {/* Carousel 1: Funzionalità App */}
-      <AppFeaturesCarousel />
-
-      {/* Carousel 2: Tema del Mese */}
-      <MonthlyThemeCarousel />
+      {/* Carousel funzionalità App - solo per nuovi utenti */}
+      {!hasSeenOnboarding && (
+        <div onTouchEnd={handleCarouselInteraction} onClick={handleCarouselInteraction}>
+          <AppFeaturesCarousel />
+        </div>
+      )}
 
       {/* Annunci Section */}
       {isLoading ? (
