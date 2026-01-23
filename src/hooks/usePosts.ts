@@ -13,6 +13,7 @@ export const usePosts = () => {
   const { data: posts = [], isLoading, error } = useQuery({
     queryKey: ["posts"],
     queryFn: async () => {
+      // Fetch posts
       const { data, error } = await supabase
         .from("posts")
         .select("*")
@@ -21,7 +22,37 @@ export const usePosts = () => {
         .order("created_at", { ascending: false });
 
       if (error) throw error;
-      return data as Post[];
+      
+      // Get unique author IDs
+      const authorIds = [...new Set((data || []).map(p => p.author_id).filter(Boolean))] as string[];
+      
+      // Fetch author profiles and roles
+      let profilesMap: Record<string, { first_name: string | null; last_name: string | null }> = {};
+      let rolesMap: Record<string, string> = {};
+      
+      if (authorIds.length > 0) {
+        const [profilesRes, rolesRes] = await Promise.all([
+          supabase.from("profiles").select("id, first_name, last_name").in("id", authorIds),
+          supabase.from("user_roles").select("user_id, role").in("user_id", authorIds)
+        ]);
+        
+        profilesMap = (profilesRes.data || []).reduce((acc, p) => {
+          acc[p.id] = { first_name: p.first_name, last_name: p.last_name };
+          return acc;
+        }, {} as Record<string, { first_name: string | null; last_name: string | null }>);
+        
+        rolesMap = (rolesRes.data || []).reduce((acc, r) => {
+          acc[r.user_id] = r.role;
+          return acc;
+        }, {} as Record<string, string>);
+      }
+      
+      // Combine data
+      return (data || []).map(post => ({
+        ...post,
+        author: post.author_id ? profilesMap[post.author_id] || null : null,
+        author_role: post.author_id ? rolesMap[post.author_id] || null : null
+      }));
     },
   });
 
