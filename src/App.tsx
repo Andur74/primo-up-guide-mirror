@@ -14,7 +14,6 @@ import GroupChat from "./pages/GroupChat";
 import Leaderboard from "./pages/Leaderboard";
 import Materials from "./pages/Materials";
 import RolePlay from "./pages/RolePlay";
-import Support from "./pages/Support";
 import Install from "./pages/Install";
 import Admin from "./pages/Admin";
 import TutorAdmin from "./pages/TutorAdmin";
@@ -48,7 +47,7 @@ const App = () => (
                 <Route path="/leaderboard" element={<Leaderboard />} />
                 <Route path="/materials" element={<Materials />} />
                 <Route path="/roleplay" element={<RolePlay />} />
-                <Route path="/support" element={<Support />} />
+                
                 <Route path="/messages" element={<Messages />} />
                 <Route path="/install" element={<Install />} />
               </Route>
