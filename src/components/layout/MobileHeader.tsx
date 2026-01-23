@@ -61,14 +61,6 @@ const quickActions = [
     title: "Materiali",
     description: "Corsi e risorse"
   },
-  {
-    to: "/support",
-    icon: Trophy,
-    iconBg: "bg-amber-500/10",
-    iconColor: "text-amber-500",
-    title: "Supporto",
-    description: "Aiuto e FAQ"
-  }
 ];
 
 const MobileHeader = () => {
