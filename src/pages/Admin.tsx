@@ -28,6 +28,7 @@ import {
 import TrainingCalendar from "@/components/admin/TrainingCalendar";
 import EmailManager from "@/components/admin/EmailManager";
 import CoursesManager from "@/components/admin/CoursesManager";
+import EgolessManager from "@/components/admin/EgolessManager";
 import EngagementStats from "@/components/admin/EngagementStats";
 import UserStatsReport from "@/components/admin/UserStatsReport";
 import StorageAlert from "@/components/admin/StorageAlert";
@@ -1507,6 +1508,11 @@ const Admin = () => {
           {/* Tab Sondaggi */}
           <TabsContent value="surveys">
             <SurveyManager />
+          </TabsContent>
+
+          {/* Tab Egoless 2026 */}
+          <TabsContent value="egoless">
+            <EgolessManager />
           </TabsContent>
         </Tabs>
       </main>
