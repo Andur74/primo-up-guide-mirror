@@ -177,9 +177,9 @@ export const KpiScostamentoTable = ({ kpis, months }: KpiScostamentoTableProps) 
           <TableRow>
             <TableHead className="w-12 text-center">#</TableHead>
             <TableHead>Clinica</TableHead>
-            <TableHead className="text-right">Baseline Ticket</TableHead>
-            <TableHead className="text-right">Ultimo Ticket</TableHead>
-            <TableHead className="text-center">Δ% Ticket</TableHead>
+            <TableHead className="text-right">Baseline Ticket Ftt</TableHead>
+            <TableHead className="text-right">Ultimo Ticket Ftt</TableHead>
+            <TableHead className="text-center">Δ% Ticket Ftt</TableHead>
             <TableHead className="text-right">Baseline Accept</TableHead>
             <TableHead className="text-right">Ultimo Accept</TableHead>
             <TableHead className="text-center">Δ% Accept</TableHead>
@@ -226,7 +226,7 @@ export const KpiScostamentoTable = ({ kpis, months }: KpiScostamentoTableProps) 
       </Table>
       
       <div className="text-xs text-muted-foreground text-center border-t pt-4">
-        <strong>Formula Score:</strong> (Δ% Ticket Medio × 0.70) + (Δ% Accept PV × 0.30)
+        <strong>Formula Score:</strong> (Δ% Ticket Fatturato × 0.70) + (Δ% Accept PV × 0.30)
       </div>
     </div>
   );

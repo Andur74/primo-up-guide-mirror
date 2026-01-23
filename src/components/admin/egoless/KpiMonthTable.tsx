@@ -62,7 +62,7 @@ export const KpiMonthTable = ({
       <TableHeader>
         <TableRow>
           <TableHead>Clinica</TableHead>
-          <TableHead className="text-right">Ticket Medio</TableHead>
+          <TableHead className="text-right">Ticket Fatturato</TableHead>
           <TableHead className="text-right">Accept PV %</TableHead>
           <TableHead>Tipo</TableHead>
           <TableHead className="text-right">Azioni</TableHead>

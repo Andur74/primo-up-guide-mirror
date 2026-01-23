@@ -264,7 +264,7 @@ const EgolessKpiTab = () => {
           clinic_id: item.clinicId,
           month_number: importSettings.month_number,
           year: importSettings.year,
-          ticket_medio_accettato: item.kpi.ticketMedio,
+          ticket_medio_accettato: item.kpi.ticketFatturato,
           accept_pv_percentage: item.kpi.acceptPv,
           is_baseline: importSettings.is_baseline,
           created_by: user?.id,
@@ -611,7 +611,7 @@ const EgolessKpiTab = () => {
                         <div key={i} className="flex justify-between text-sm p-2 bg-muted/50 rounded">
                           <span>{item.clinicName}</span>
                           <span className="text-muted-foreground">
-                            €{item.kpi.ticketMedio?.toFixed(0) || '—'} | {item.kpi.acceptPv?.toFixed(1) || '—'}%
+                            €{item.kpi.ticketFatturato?.toFixed(0) || '—'} | {item.kpi.acceptPv?.toFixed(1) || '—'}%
                           </span>
                         </div>
                       ))}
