@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from "react-router-dom";
-import { Home, Users, Trophy, BookOpen, HeadphonesIcon, MessageCircle, UserCog } from "lucide-react";
+import { Home, Users, Trophy, BookOpen, MessageCircle, UserCog } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
 import { useUnreadMessagesCount } from "@/hooks/useMessages";
@@ -37,8 +37,8 @@ const BottomNav = () => {
     },
     {
       to: "/messages",
-      icon: HeadphonesIcon,
-      label: "Supporto"
+      icon: MessageCircle,
+      label: "Messaggi"
     }
   ];
   
