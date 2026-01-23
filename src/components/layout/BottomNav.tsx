@@ -37,8 +37,8 @@ const BottomNav = () => {
     },
     {
       to: "/messages",
-      icon: MessageCircle,
-      label: "Messaggi"
+      icon: HeadphonesIcon,
+      label: "Supporto"
     }
   ];
   

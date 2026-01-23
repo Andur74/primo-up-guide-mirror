@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MessageCircle, Send, ChevronLeft, User } from 'lucide-react';
+import { HeadphonesIcon, Send, ChevronLeft, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -81,8 +81,11 @@ const Messages = () => {
           </div>
         ) : (
           <div className="flex items-center gap-2">
-            <MessageCircle className="w-6 h-6 text-primary" />
-            <h1 className="text-xl font-display">Messaggi</h1>
+            <HeadphonesIcon className="w-6 h-6 text-primary" />
+            <div>
+              <h1 className="text-xl font-display">Supporto</h1>
+              <p className="text-xs text-muted-foreground">Contatta l'amministrazione</p>
+            </div>
             {totalUnreadCount > 0 && (
               <Badge variant="destructive" className="text-xs">
                 {totalUnreadCount}
