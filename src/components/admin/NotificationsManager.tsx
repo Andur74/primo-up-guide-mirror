@@ -18,46 +18,57 @@ import { supabase } from '@/integrations/supabase/client';
 import { format } from 'date-fns';
 import { it } from 'date-fns/locale';
 
+// Event labels aggiornati per Egoless 2026
 const EVENT_LABELS: Record<string, { label: string; description: string; icon: string }> = {
-  credentials_sent: {
-    label: 'Invio Credenziali',
-    description: 'Quando vengono inviate le credenziali PrimoUp',
-    icon: '🔑',
+  welcome_egoless: {
+    label: 'Benvenuto Egoless',
+    description: 'Messaggio di benvenuto dopo la registrazione',
+    icon: '🎯',
   },
-  activation_confirmed: {
-    label: 'Conferma Attivazione',
-    description: 'Quando l\'attivazione viene confermata dall\'admin',
+  account_activated: {
+    label: 'Account Attivato',
+    description: 'Quando l\'account viene attivato dall\'admin',
     icon: '✅',
   },
-  training_assigned: {
-    label: 'Assegnazione Formazione',
-    description: 'Quando un utente viene assegnato a una sessione di formazione',
-    icon: '📚',
+  roleplay_invite: {
+    label: 'Convocazione Role Play',
+    description: 'Quando il tutor convoca una sessione Role Play',
+    icon: '🎭',
   },
-  training_reminder: {
-    label: 'Promemoria Formazione',
-    description: 'Promemoria automatico 1 giorno prima della formazione',
+  roleplay_reminder_24h: {
+    label: 'Promemoria Role Play',
+    description: 'Promemoria automatico 24h prima del Role Play',
     icon: '⏰',
   },
-  migration_reminder: {
-    label: 'Promemoria Migrazione',
-    description: 'Promemoria prima della data di migrazione della clinica',
-    icon: '📅',
+  new_theme: {
+    label: 'Tema del Mese',
+    description: 'Annuncio del nuovo tema mensile (1° del mese)',
+    icon: '📚',
   },
-  new_post: {
+  new_course: {
+    label: 'Nuovo Corso',
+    description: 'Quando viene pubblicato un nuovo corso',
+    icon: '🎓',
+  },
+  new_announcement: {
     label: 'Nuovo Annuncio',
-    description: 'Quando viene pubblicato un nuovo annuncio importante',
+    description: 'Annunci importanti dalla piattaforma',
     icon: '📢',
   },
-  new_tutorial: {
-    label: 'Nuovo Tutorial',
-    description: 'Quando viene pubblicato un nuovo tutorial',
-    icon: '🎬',
+  kpi_updated: {
+    label: 'Nuovi KPI',
+    description: 'Quando vengono caricati nuovi dati KPI',
+    icon: '📊',
   },
-  new_story: {
-    label: 'Nuova Story',
-    description: 'Quando viene pubblicata una nuova story',
-    icon: '📱',
+  tutor_message: {
+    label: 'Messaggio dal Tutor',
+    description: 'Messaggi inviati dal tutor al gruppo',
+    icon: '💬',
+  },
+  group_message: {
+    label: 'Messaggio di Gruppo',
+    description: 'Nuovi messaggi nella chat di gruppo',
+    icon: '💬',
   },
 };
 
