@@ -20,12 +20,12 @@ interface ClinicScostamento {
   clinicName: string;
   baselineTicket: number | null;
   baselineAccept: number | null;
-  latestTicket: number | null;
-  latestAccept: number | null;
+  avgTicket: number | null;
+  avgAccept: number | null;
   deltaTicketPct: number | null;
   deltaAcceptPct: number | null;
   score: number;
-  latestPeriod: string;
+  monthsCount: number;
 }
 
 interface KpiScostamentoTableProps {
@@ -38,15 +38,21 @@ const MONTHS = [
   "Lug", "Ago", "Set", "Ott", "Nov", "Dic"
 ];
 
-const calculateDeltaPercent = (baseline: number | null, current: number | null): number | null => {
-  if (baseline === null || current === null || baseline === 0) return null;
-  return ((current - baseline) / baseline) * 100;
+const calculateDeltaPercent = (baseline: number | null, avg: number | null): number | null => {
+  if (baseline === null || avg === null || baseline === 0) return null;
+  return ((avg - baseline) / baseline) * 100;
 };
 
 const calculateScore = (deltaTicket: number | null, deltaAccept: number | null): number => {
   const ticketScore = deltaTicket ?? 0;
   const acceptScore = deltaAccept ?? 0;
   return (ticketScore * 0.7) + (acceptScore * 0.3);
+};
+
+const calculateAverage = (values: (number | null)[]): number | null => {
+  const validValues = values.filter((v): v is number => v !== null);
+  if (validValues.length === 0) return null;
+  return validValues.reduce((sum, v) => sum + v, 0) / validValues.length;
 };
 
 export const KpiScostamentoTable = ({ kpis, months }: KpiScostamentoTableProps) => {
@@ -66,41 +72,36 @@ export const KpiScostamentoTable = ({ kpis, months }: KpiScostamentoTableProps) 
       // Find baseline
       const baseline = clinicKpis.find(k => k.is_baseline);
       
-      // Find latest non-baseline KPI (sorted by year, month desc)
-      const nonBaseline = clinicKpis
-        .filter(k => !k.is_baseline)
-        .sort((a, b) => {
-          if (a.year !== b.year) return b.year - a.year;
-          return b.month_number - a.month_number;
-        });
+      // Get all non-baseline KPIs
+      const nonBaseline = clinicKpis.filter(k => !k.is_baseline);
       
-      const latest = nonBaseline[0];
       const clinicName = clinicKpis[0]?.clinic?.name || 'Clinica';
 
       const baselineTicket = baseline?.ticket_medio_accettato ?? null;
       const baselineAccept = baseline?.accept_pv_percentage ?? null;
-      const latestTicket = latest?.ticket_medio_accettato ?? null;
-      const latestAccept = latest?.accept_pv_percentage ?? null;
+      
+      // Calculate AVERAGE of all monthly KPIs
+      const ticketValues = nonBaseline.map(k => k.ticket_medio_accettato);
+      const acceptValues = nonBaseline.map(k => k.accept_pv_percentage);
+      
+      const avgTicket = calculateAverage(ticketValues);
+      const avgAccept = calculateAverage(acceptValues);
 
-      const deltaTicketPct = calculateDeltaPercent(baselineTicket, latestTicket);
-      const deltaAcceptPct = calculateDeltaPercent(baselineAccept, latestAccept);
+      const deltaTicketPct = calculateDeltaPercent(baselineTicket, avgTicket);
+      const deltaAcceptPct = calculateDeltaPercent(baselineAccept, avgAccept);
       const score = calculateScore(deltaTicketPct, deltaAcceptPct);
-
-      const latestPeriod = latest 
-        ? `${MONTHS[latest.month_number - 1]} ${latest.year}`
-        : '—';
 
       results.push({
         clinicId,
         clinicName,
         baselineTicket,
         baselineAccept,
-        latestTicket,
-        latestAccept,
+        avgTicket,
+        avgAccept,
         deltaTicketPct,
         deltaAcceptPct,
         score,
-        latestPeriod,
+        monthsCount: nonBaseline.length,
       });
     });
 
@@ -178,13 +179,13 @@ export const KpiScostamentoTable = ({ kpis, months }: KpiScostamentoTableProps) 
             <TableHead className="w-12 text-center">#</TableHead>
             <TableHead>Clinica</TableHead>
             <TableHead className="text-right">Baseline Ticket Ftt</TableHead>
-            <TableHead className="text-right">Ultimo Ticket Ftt</TableHead>
+            <TableHead className="text-right">Media Ticket Ftt</TableHead>
             <TableHead className="text-center">Δ% Ticket Ftt</TableHead>
             <TableHead className="text-right">Baseline Accept</TableHead>
-            <TableHead className="text-right">Ultimo Accept</TableHead>
+            <TableHead className="text-right">Media Accept</TableHead>
             <TableHead className="text-center">Δ% Accept</TableHead>
             <TableHead className="text-center">Score</TableHead>
-            <TableHead>Ultimo Periodo</TableHead>
+            <TableHead>Mesi</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -200,7 +201,7 @@ export const KpiScostamentoTable = ({ kpis, months }: KpiScostamentoTableProps) 
                 {item.baselineTicket ? `€${item.baselineTicket.toFixed(0)}` : '—'}
               </TableCell>
               <TableCell className="text-right">
-                {item.latestTicket ? `€${item.latestTicket.toFixed(0)}` : '—'}
+                {item.avgTicket ? `€${item.avgTicket.toFixed(0)}` : '—'}
               </TableCell>
               <TableCell className="text-center">
                 {getDeltaDisplay(item.deltaTicketPct)}
@@ -209,7 +210,7 @@ export const KpiScostamentoTable = ({ kpis, months }: KpiScostamentoTableProps) 
                 {item.baselineAccept ? `${item.baselineAccept.toFixed(1)}%` : '—'}
               </TableCell>
               <TableCell className="text-right">
-                {item.latestAccept ? `${item.latestAccept.toFixed(1)}%` : '—'}
+                {item.avgAccept ? `${item.avgAccept.toFixed(1)}%` : '—'}
               </TableCell>
               <TableCell className="text-center">
                 {getDeltaDisplay(item.deltaAcceptPct)}
@@ -217,8 +218,8 @@ export const KpiScostamentoTable = ({ kpis, months }: KpiScostamentoTableProps) 
               <TableCell className="text-center">
                 {getScoreDisplay(item.score)}
               </TableCell>
-              <TableCell className="text-muted-foreground text-sm">
-                {item.latestPeriod}
+              <TableCell className="text-muted-foreground text-sm text-center">
+                {item.monthsCount}
               </TableCell>
             </TableRow>
           ))}
@@ -226,7 +227,7 @@ export const KpiScostamentoTable = ({ kpis, months }: KpiScostamentoTableProps) 
       </Table>
       
       <div className="text-xs text-muted-foreground text-center border-t pt-4">
-        <strong>Formula Score:</strong> (Δ% Ticket Fatturato × 0.70) + (Δ% Accept PV × 0.30)
+        <strong>Formula Score:</strong> (Δ% Media Ticket Ftt × 0.70) + (Δ% Media Accept PV × 0.30)
       </div>
     </div>
   );

@@ -9,14 +9,16 @@ export interface ClinicScore {
   group_name: string | null;
   baseline_ticket: number | null;
   baseline_accept: number | null;
-  monthly_scores: {
-    month: number;
-    year: number;
-    ticket_medio: number | null;
-    accept_pv: number | null;
-    score: number;
-  }[];
-  cumulative_score: number;
+  // Average of all monthly KPIs
+  avg_ticket: number | null;
+  avg_accept: number | null;
+  // Delta percentages from baseline
+  delta_ticket: number | null;
+  delta_accept: number | null;
+  // Number of months used for calculation
+  months_count: number;
+  // Score based on average KPIs
+  score: number;
   rank?: number;
 }
 
@@ -25,35 +27,40 @@ export interface GroupScore {
   group_name: string;
   tutor_name: string | null;
   clinics_count: number;
-  monthly_scores: {
-    month: number;
-    year: number;
-    average_score: number;
-  }[];
-  cumulative_score: number;
+  // Average score across all clinics in the group
+  score: number;
   rank?: number;
 }
 
-// Calculate score based on formula
-const calculateScore = (
+// Calculate score based on formula using AVERAGE of all monthly KPIs
+const calculateScoreFromAverage = (
   baselineTicket: number | null,
-  currentTicket: number | null,
   baselineAccept: number | null,
-  currentAccept: number | null
-): number => {
+  avgTicket: number | null,
+  avgAccept: number | null
+): { score: number; deltaTicket: number | null; deltaAccept: number | null } => {
   if (!baselineTicket || !baselineAccept || baselineTicket === 0 || baselineAccept === 0) {
-    return 0;
+    return { score: 0, deltaTicket: null, deltaAccept: null };
   }
 
-  const ticketDelta = currentTicket 
-    ? ((currentTicket - baselineTicket) / baselineTicket) * 100 
-    : 0;
+  const deltaTicket = avgTicket !== null
+    ? ((avgTicket - baselineTicket) / baselineTicket) * 100 
+    : null;
   
-  const acceptDelta = currentAccept 
-    ? ((currentAccept - baselineAccept) / baselineAccept) * 100 
-    : 0;
+  const deltaAccept = avgAccept !== null
+    ? ((avgAccept - baselineAccept) / baselineAccept) * 100 
+    : null;
 
-  return (ticketDelta * 0.70) + (acceptDelta * 0.30);
+  const score = ((deltaTicket ?? 0) * 0.70) + ((deltaAccept ?? 0) * 0.30);
+
+  return { score, deltaTicket, deltaAccept };
+};
+
+// Helper to calculate average of an array of numbers (ignoring nulls)
+const calculateAverage = (values: (number | null)[]): number | null => {
+  const validValues = values.filter((v): v is number => v !== null);
+  if (validValues.length === 0) return null;
+  return validValues.reduce((sum, v) => sum + v, 0) / validValues.length;
 };
 
 // Get clinic leaderboard
@@ -88,7 +95,7 @@ export const useClinicLeaderboard = () => {
 
       if (kpisError) throw kpisError;
 
-      // Process clinics with scores
+      // Process clinics with scores based on AVERAGE of monthly KPIs
       const clinicScores: ClinicScore[] = (clinicsWithGroups || []).map(clinic => {
         const clinicKpis = kpis?.filter(k => k.clinic_id === clinic.id) || [];
         const baseline = clinicKpis.find(k => k.is_baseline);
@@ -97,20 +104,20 @@ export const useClinicLeaderboard = () => {
         const groupInfo = (clinic.egoless_group_clinics as any)?.[0];
         const group = groupInfo?.egoless_groups as { id: string; name: string } | undefined;
 
-        const monthlyScores = monthlyKpis.map(kpi => ({
-          month: kpi.month_number,
-          year: kpi.year,
-          ticket_medio: kpi.ticket_medio_accettato,
-          accept_pv: kpi.accept_pv_percentage,
-          score: calculateScore(
-            baseline?.ticket_medio_accettato ?? null,
-            kpi.ticket_medio_accettato,
-            baseline?.accept_pv_percentage ?? null,
-            kpi.accept_pv_percentage
-          )
-        }));
+        // Calculate average of all monthly KPIs
+        const ticketValues = monthlyKpis.map(k => k.ticket_medio_accettato);
+        const acceptValues = monthlyKpis.map(k => k.accept_pv_percentage);
+        
+        const avgTicket = calculateAverage(ticketValues);
+        const avgAccept = calculateAverage(acceptValues);
 
-        const cumulativeScore = monthlyScores.reduce((sum, m) => sum + m.score, 0);
+        // Calculate score based on average values vs baseline
+        const { score, deltaTicket, deltaAccept } = calculateScoreFromAverage(
+          baseline?.ticket_medio_accettato ?? null,
+          baseline?.accept_pv_percentage ?? null,
+          avgTicket,
+          avgAccept
+        );
 
         return {
           clinic_id: clinic.id,
@@ -120,13 +127,17 @@ export const useClinicLeaderboard = () => {
           group_name: group?.name ?? null,
           baseline_ticket: baseline?.ticket_medio_accettato ?? null,
           baseline_accept: baseline?.accept_pv_percentage ?? null,
-          monthly_scores: monthlyScores,
-          cumulative_score: cumulativeScore
+          avg_ticket: avgTicket,
+          avg_accept: avgAccept,
+          delta_ticket: deltaTicket,
+          delta_accept: deltaAccept,
+          months_count: monthlyKpis.length,
+          score
         };
       });
 
-      // Sort by cumulative score and add ranks
-      clinicScores.sort((a, b) => b.cumulative_score - a.cumulative_score);
+      // Sort by score and add ranks
+      clinicScores.sort((a, b) => b.score - a.score);
       clinicScores.forEach((clinic, index) => {
         clinic.rank = index + 1;
       });
@@ -136,10 +147,13 @@ export const useClinicLeaderboard = () => {
   });
 };
 
-// Get group leaderboard
+// Get group leaderboard - calculates average score across all clinics in group
 export const useGroupLeaderboard = () => {
+  // Reuse clinic leaderboard data for consistency
+  const { data: clinicLeaderboard } = useClinicLeaderboard();
+  
   return useQuery({
-    queryKey: ['group-leaderboard'],
+    queryKey: ['group-leaderboard', clinicLeaderboard],
     queryFn: async () => {
       // Get all groups with tutor info
       const { data: groups, error: groupsError } = await supabase
@@ -158,56 +172,19 @@ export const useGroupLeaderboard = () => {
 
       if (groupsError) throw groupsError;
 
-      // Get all KPIs
-      const { data: kpis, error: kpisError } = await supabase
-        .from('egoless_clinic_kpi')
-        .select('*')
-        .order('year')
-        .order('month_number');
-
-      if (kpisError) throw kpisError;
-
-      // Process groups with scores
+      // Process groups - average the clinic scores
       const groupScores: GroupScore[] = (groups || []).map(group => {
         const clinicIds = ((group.egoless_group_clinics as any[]) || []).map((gc: any) => gc.clinic_id);
         
-        // Get all KPIs for clinics in this group
-        const groupKpis = kpis?.filter(k => clinicIds.includes(k.clinic_id)) || [];
-        
-        // Calculate monthly averages
-        const monthlyData: Record<string, { scores: number[]; month: number; year: number }> = {};
-        
-        clinicIds.forEach(clinicId => {
-          const clinicKpis = groupKpis.filter(k => k.clinic_id === clinicId);
-          const baseline = clinicKpis.find(k => k.is_baseline);
-          const monthlyKpis = clinicKpis.filter(k => !k.is_baseline);
+        // Get scores for clinics in this group from clinic leaderboard
+        const groupClinicScores = (clinicLeaderboard || [])
+          .filter(c => clinicIds.includes(c.clinic_id))
+          .map(c => c.score);
 
-          monthlyKpis.forEach(kpi => {
-            const key = `${kpi.year}-${kpi.month_number}`;
-            if (!monthlyData[key]) {
-              monthlyData[key] = { scores: [], month: kpi.month_number, year: kpi.year };
-            }
-            
-            const score = calculateScore(
-              baseline?.ticket_medio_accettato ?? null,
-              kpi.ticket_medio_accettato,
-              baseline?.accept_pv_percentage ?? null,
-              kpi.accept_pv_percentage
-            );
-            
-            monthlyData[key].scores.push(score);
-          });
-        });
-
-        const monthlyScores = Object.values(monthlyData).map(data => ({
-          month: data.month,
-          year: data.year,
-          average_score: data.scores.length > 0 
-            ? data.scores.reduce((a, b) => a + b, 0) / data.scores.length 
-            : 0
-        }));
-
-        const cumulativeScore = monthlyScores.reduce((sum, m) => sum + m.average_score, 0);
+        // Average the clinic scores
+        const groupScore = groupClinicScores.length > 0
+          ? groupClinicScores.reduce((sum, s) => sum + s, 0) / groupClinicScores.length
+          : 0;
 
         const tutor = group.tutor as { first_name: string | null; last_name: string | null } | null;
         const tutorName = tutor 
@@ -219,18 +196,18 @@ export const useGroupLeaderboard = () => {
           group_name: group.name,
           tutor_name: tutorName || null,
           clinics_count: clinicIds.length,
-          monthly_scores: monthlyScores,
-          cumulative_score: cumulativeScore
+          score: groupScore
         };
       });
 
-      // Sort by cumulative score and add ranks
-      groupScores.sort((a, b) => b.cumulative_score - a.cumulative_score);
+      // Sort by score and add ranks
+      groupScores.sort((a, b) => b.score - a.score);
       groupScores.forEach((group, index) => {
         group.rank = index + 1;
       });
 
       return groupScores;
-    }
+    },
+    enabled: !!clinicLeaderboard
   });
 };
