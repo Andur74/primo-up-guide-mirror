@@ -3,13 +3,13 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useUserEgolessGroup, useCurrentTheme, useEgolessProgram } from "@/hooks/useEgolessProgram";
 import { useClinicLeaderboard } from "@/hooks/useLeaderboard";
 import { useUserClinics } from "@/hooks/useUserClinics";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import InstallAppBanner from "@/components/home/InstallAppBanner";
 import PushNotificationBanner from "@/components/home/PushNotificationBanner";
 import StoriesPreview from "@/components/stories/StoriesPreview";
+import EgolessAnnouncements from "@/components/home/EgolessAnnouncements";
 import { 
   Users, 
   Trophy, 
@@ -98,6 +98,9 @@ const EgolessHome = () => {
         {/* Notifications Banners */}
         <PushNotificationBanner />
         <InstallAppBanner />
+
+        {/* Announcements Section */}
+        <EgolessAnnouncements />
 
         {/* Quick Stats Grid */}
         <div className="grid grid-cols-2 gap-3">

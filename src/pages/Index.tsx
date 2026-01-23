@@ -4,8 +4,6 @@ import WhyPrimoUp from "@/components/WhyPrimoUp";
 import Identity from "@/components/Identity";
 import Accompaniment from "@/components/Accompaniment";
 import TrainingSupport from "@/components/TrainingSupport";
-import MigrationSelector from "@/components/MigrationSelector";
-import PreMigrationInstructions from "@/components/PreMigrationInstructions";
 import FAQ from "@/components/FAQ";
 import FinalCTA from "@/components/FinalCTA";
 import Footer from "@/components/Footer";
@@ -30,8 +28,6 @@ const Index = () => {
         
         {/* PARTE PRATICA */}
         <TrainingSupport />
-        <PreMigrationInstructions />
-        <MigrationSelector />
         <FAQ />
         <FinalCTA />
       </main>
