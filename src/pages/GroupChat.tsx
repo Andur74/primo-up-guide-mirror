@@ -10,17 +10,21 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
   Send, 
   Pin, 
   Users, 
   MessageCircle,
   Loader2,
-  PinOff
+  PinOff,
+  Target,
+  Building2
 } from "lucide-react";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
 import { cn } from "@/lib/utils";
+import GroupKpiSection from "@/components/group/GroupKpiSection";
 
 const GroupChat = () => {
   const { user, profile } = useAuth();
@@ -32,15 +36,17 @@ const GroupChat = () => {
   const togglePin = useTogglePinMessage();
 
   const [newMessage, setNewMessage] = useState("");
-  const [showMembers, setShowMembers] = useState(false);
+  const [activeTab, setActiveTab] = useState("chat");
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const isTutor = userGroup?.tutor_id === user?.id;
 
   // Auto scroll to bottom on new messages
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    if (activeTab === "chat") {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [messages, activeTab]);
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -103,14 +109,6 @@ const GroupChat = () => {
               {groupClinics?.length || 0} cliniche nel gruppo
             </p>
           </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setShowMembers(!showMembers)}
-          >
-            <Users className="w-4 h-4 mr-2" />
-            Membri
-          </Button>
         </div>
 
         {/* Pinned Message */}
@@ -134,151 +132,216 @@ const GroupChat = () => {
         )}
       </div>
 
-      {/* Members Panel */}
-      {showMembers && (
-        <div className="border-b border-border bg-muted/30 p-4">
-          <h3 className="text-sm font-medium text-foreground mb-3">Cliniche del gruppo</h3>
-          <div className="flex flex-wrap gap-2">
-            {groupClinics?.map(gc => (
-              <Badge key={gc.id} variant="secondary">
-                {gc.clinic?.name}
-              </Badge>
-            ))}
-          </div>
+      {/* Tabs */}
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col">
+        <div className="border-b border-border px-4">
+          <TabsList className="h-10 bg-transparent p-0 gap-4">
+            <TabsTrigger 
+              value="chat" 
+              className="h-10 px-0 pb-3 pt-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none bg-transparent data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+            >
+              <MessageCircle className="w-4 h-4 mr-2" />
+              Chat
+            </TabsTrigger>
+            <TabsTrigger 
+              value="info" 
+              className="h-10 px-0 pb-3 pt-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none bg-transparent data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+            >
+              <Building2 className="w-4 h-4 mr-2" />
+              Cliniche
+            </TabsTrigger>
+            <TabsTrigger 
+              value="kpi" 
+              className="h-10 px-0 pb-3 pt-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none bg-transparent data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+            >
+              <Target className="w-4 h-4 mr-2" />
+              KPI
+            </TabsTrigger>
+          </TabsList>
         </div>
-      )}
 
-      {/* Messages Area */}
-      <ScrollArea className="flex-1 px-4 py-3">
-        {messagesLoading ? (
-          <div className="space-y-4">
-            {[1, 2, 3].map(i => (
-              <div key={i} className="flex gap-3">
-                <Skeleton className="w-10 h-10 rounded-full" />
-                <div className="space-y-2">
-                  <Skeleton className="h-4 w-24" />
-                  <Skeleton className="h-12 w-48" />
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : messages && messages.length > 0 ? (
-          <div className="space-y-4">
-            {messages.map((message) => {
-              const isOwn = message.sender_id === user?.id;
-              const sender = message.sender;
-
-              return (
-                <div
-                  key={message.id}
-                  className={cn(
-                    "flex gap-3",
-                    isOwn && "flex-row-reverse"
-                  )}
-                >
-                  {!isOwn && (
-                    <Avatar className="w-8 h-8">
-                      <AvatarFallback className="text-xs bg-primary/10 text-primary">
-                        {getInitials(sender?.first_name, sender?.last_name)}
-                      </AvatarFallback>
-                    </Avatar>
-                  )}
-
-                  <div className={cn(
-                    "max-w-[75%]",
-                    isOwn && "text-right"
-                  )}>
-                    {!isOwn && (
-                      <p className="text-xs text-muted-foreground mb-1">
-                        {sender?.first_name} {sender?.last_name}
-                      </p>
-                    )}
-                    <div className={cn(
-                      "rounded-2xl px-4 py-2 inline-block text-left",
-                      isOwn 
-                        ? "bg-primary text-primary-foreground rounded-tr-sm" 
-                        : "bg-muted rounded-tl-sm",
-                      message.is_pinned && "ring-2 ring-primary/30"
-                    )}>
-                      <p className="text-sm whitespace-pre-wrap break-words">
-                        {message.content}
-                      </p>
-                    </div>
-                    <div className={cn(
-                      "flex items-center gap-2 mt-1",
-                      isOwn && "justify-end"
-                    )}>
-                      <p className="text-xs text-muted-foreground">
-                        {format(new Date(message.created_at), "HH:mm", { locale: it })}
-                      </p>
-                      {message.is_pinned && (
-                        <Pin className="w-3 h-3 text-primary" />
-                      )}
-                      {isTutor && !isOwn && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-6 w-6 p-0"
-                          onClick={() => handleTogglePin(message.id, message.is_pinned)}
-                        >
-                          {message.is_pinned ? (
-                            <PinOff className="w-3 h-3 text-muted-foreground" />
-                          ) : (
-                            <Pin className="w-3 h-3 text-muted-foreground" />
-                          )}
-                        </Button>
-                      )}
+        {/* Chat Tab */}
+        <TabsContent value="chat" className="flex-1 flex flex-col m-0 data-[state=inactive]:hidden">
+          {/* Messages Area */}
+          <ScrollArea className="flex-1 px-4 py-3">
+            {messagesLoading ? (
+              <div className="space-y-4">
+                {[1, 2, 3].map(i => (
+                  <div key={i} className="flex gap-3">
+                    <Skeleton className="w-10 h-10 rounded-full" />
+                    <div className="space-y-2">
+                      <Skeleton className="h-4 w-24" />
+                      <Skeleton className="h-12 w-48" />
                     </div>
                   </div>
-                </div>
-              );
-            })}
-            <div ref={messagesEndRef} />
-          </div>
-        ) : (
-          <div className="flex flex-col items-center justify-center h-full text-center py-12">
-            <MessageCircle className="w-12 h-12 text-muted-foreground mb-4" />
-            <h3 className="text-lg font-medium text-foreground mb-1">
-              Nessun messaggio ancora
-            </h3>
-            <p className="text-sm text-muted-foreground">
-              Inizia la conversazione con il tuo gruppo!
-            </p>
-          </div>
-        )}
-      </ScrollArea>
+                ))}
+              </div>
+            ) : messages && messages.length > 0 ? (
+              <div className="space-y-4">
+                {messages.map((message) => {
+                  const isOwn = message.sender_id === user?.id;
+                  const sender = message.sender;
 
-      {/* Message Input */}
-      <form 
-        onSubmit={handleSendMessage}
-        className="border-t border-border bg-card p-4"
-      >
-        <div className="flex gap-2">
-          <Input
-            value={newMessage}
-            onChange={(e) => setNewMessage(e.target.value)}
-            placeholder="Scrivi un messaggio..."
-            className="flex-1"
-            disabled={sendMessage.isPending}
-          />
-          <Button 
-            type="submit" 
-            size="icon"
-            disabled={!newMessage.trim() || sendMessage.isPending}
-          >
-            {sendMessage.isPending ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
+                  return (
+                    <div
+                      key={message.id}
+                      className={cn(
+                        "flex gap-3",
+                        isOwn && "flex-row-reverse"
+                      )}
+                    >
+                      {!isOwn && (
+                        <Avatar className="w-8 h-8">
+                          <AvatarFallback className="text-xs bg-primary/10 text-primary">
+                            {getInitials(sender?.first_name, sender?.last_name)}
+                          </AvatarFallback>
+                        </Avatar>
+                      )}
+
+                      <div className={cn(
+                        "max-w-[75%]",
+                        isOwn && "text-right"
+                      )}>
+                        {!isOwn && (
+                          <p className="text-xs text-muted-foreground mb-1">
+                            {sender?.first_name} {sender?.last_name}
+                          </p>
+                        )}
+                        <div className={cn(
+                          "rounded-2xl px-4 py-2 inline-block text-left",
+                          isOwn 
+                            ? "bg-primary text-primary-foreground rounded-tr-sm" 
+                            : "bg-muted rounded-tl-sm",
+                          message.is_pinned && "ring-2 ring-primary/30"
+                        )}>
+                          <p className="text-sm whitespace-pre-wrap break-words">
+                            {message.content}
+                          </p>
+                        </div>
+                        <div className={cn(
+                          "flex items-center gap-2 mt-1",
+                          isOwn && "justify-end"
+                        )}>
+                          <p className="text-xs text-muted-foreground">
+                            {format(new Date(message.created_at), "HH:mm", { locale: it })}
+                          </p>
+                          {message.is_pinned && (
+                            <Pin className="w-3 h-3 text-primary" />
+                          )}
+                          {isTutor && !isOwn && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-6 w-6 p-0"
+                              onClick={() => handleTogglePin(message.id, message.is_pinned)}
+                            >
+                              {message.is_pinned ? (
+                                <PinOff className="w-3 h-3 text-muted-foreground" />
+                              ) : (
+                                <Pin className="w-3 h-3 text-muted-foreground" />
+                              )}
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+                <div ref={messagesEndRef} />
+              </div>
             ) : (
-              <Send className="w-4 h-4" />
+              <div className="flex flex-col items-center justify-center h-full text-center py-12">
+                <MessageCircle className="w-12 h-12 text-muted-foreground mb-4" />
+                <h3 className="text-lg font-medium text-foreground mb-1">
+                  Nessun messaggio ancora
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                  Inizia la conversazione con il tuo gruppo!
+                </p>
+              </div>
             )}
-          </Button>
-        </div>
-        {isTutor && (
-          <p className="text-xs text-muted-foreground mt-2">
-            💡 Come tutor, puoi pinnare i messaggi importanti
-          </p>
-        )}
-      </form>
+          </ScrollArea>
+
+          {/* Message Input */}
+          <form 
+            onSubmit={handleSendMessage}
+            className="border-t border-border bg-card p-4"
+          >
+            <div className="flex gap-2">
+              <Input
+                value={newMessage}
+                onChange={(e) => setNewMessage(e.target.value)}
+                placeholder="Scrivi un messaggio..."
+                className="flex-1"
+                disabled={sendMessage.isPending}
+              />
+              <Button 
+                type="submit" 
+                size="icon"
+                disabled={!newMessage.trim() || sendMessage.isPending}
+              >
+                {sendMessage.isPending ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Send className="w-4 h-4" />
+                )}
+              </Button>
+            </div>
+            {isTutor && (
+              <p className="text-xs text-muted-foreground mt-2">
+                💡 Come tutor, puoi pinnare i messaggi importanti
+              </p>
+            )}
+          </form>
+        </TabsContent>
+
+        {/* Clinics Info Tab */}
+        <TabsContent value="info" className="flex-1 m-0 p-4 overflow-auto data-[state=inactive]:hidden">
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Building2 className="w-4 h-4 text-primary" />
+                Cliniche del Gruppo
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2">
+                {groupClinics?.map(gc => (
+                  <div 
+                    key={gc.id} 
+                    className="flex items-center justify-between p-3 rounded-lg bg-muted/50"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
+                        <Building2 className="w-4 h-4 text-primary" />
+                      </div>
+                      <div>
+                        <p className="font-medium text-sm">{gc.clinic?.name}</p>
+                        {gc.clinic?.area && (
+                          <p className="text-xs text-muted-foreground">{gc.clinic.area}</p>
+                        )}
+                      </div>
+                    </div>
+                    <Badge variant="outline" className="text-xs">
+                      {gc.clinic?.area || 'N/A'}
+                    </Badge>
+                  </div>
+                ))}
+                {(!groupClinics || groupClinics.length === 0) && (
+                  <p className="text-center text-muted-foreground py-4">
+                    Nessuna clinica assegnata al gruppo
+                  </p>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* KPI Tab */}
+        <TabsContent value="kpi" className="flex-1 m-0 p-4 overflow-auto data-[state=inactive]:hidden">
+          <GroupKpiSection groupId={userGroup.id} />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 };

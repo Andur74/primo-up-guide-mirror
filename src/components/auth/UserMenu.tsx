@@ -16,11 +16,9 @@ import { Link } from 'react-router-dom';
 import { ChangePasswordDialog } from '@/components/profile/ChangePasswordDialog';
 
 const ROLE_LABELS: Record<string, string> = {
+  tutor: 'Tutor',
   cm: 'Clinic Manager',
   am: 'Area Manager',
-  aso: 'ASO',
-  rec: 'Reception',
-  hq: 'HQ',
   admin: 'Admin',
 };
 

@@ -8,11 +8,9 @@ const corsHeaders = {
 };
 
 const ROLE_LABELS: Record<string, string> = {
+  tutor: "Tutor",
   cm: "Clinic Manager",
   am: "Area Manager",
-  aso: "ASO",
-  rec: "Reception",
-  hq: "HQ",
   admin: "Admin",
 };
 
