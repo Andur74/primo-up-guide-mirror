@@ -8,11 +8,26 @@ export interface EmailTemplate {
   name: string;
   subject: string;
   html_content: string;
-  variables: string[];
+  variables: string[] | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;
 }
+
+// Helper to convert JSONB variables to array
+const parseVariables = (variables: unknown): string[] => {
+  if (!variables) return [];
+  if (Array.isArray(variables)) return variables;
+  if (typeof variables === 'string') {
+    try {
+      const parsed = JSON.parse(variables);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+};
 
 export function useEmailTemplates() {
   const queryClient = useQueryClient();
@@ -26,7 +41,11 @@ export function useEmailTemplates() {
         .order('name');
 
       if (error) throw error;
-      return data as EmailTemplate[];
+      // Parse variables for each template
+      return (data || []).map(t => ({
+        ...t,
+        variables: parseVariables(t.variables)
+      })) as EmailTemplate[];
     },
   });
 
