@@ -12,24 +12,16 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ChangePasswordDialog } from "@/components/profile/ChangePasswordDialog";
 const ROLE_LABELS: Record<string, string> = {
+  tutor: 'Tutor',
   cm: 'Clinic Manager',
   am: 'Area Manager',
-  aso: 'ASO',
-  rec: 'Reception',
-  hq: 'HQ',
   admin: 'Admin',
-  medico: 'Medico',
-  tutor_commerciale: 'Tutor Commerciale',
 };
 const ROLE_COLORS: Record<string, string> = {
+  tutor: 'bg-emerald-500',
   cm: 'bg-blue-500',
   am: 'bg-purple-500',
-  aso: 'bg-green-500',
-  rec: 'bg-orange-500',
-  hq: 'bg-gray-500',
   admin: 'bg-red-500',
-  medico: 'bg-teal-500',
-  tutor_commerciale: 'bg-pink-500',
 };
 const MobileHeader = () => {
   const {

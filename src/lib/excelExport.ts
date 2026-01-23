@@ -30,14 +30,10 @@ interface TrainingEventExportData {
 }
 
 const ROLE_LABELS: Record<string, string> = {
+  tutor: 'Tutor',
   cm: 'Clinic Manager',
   am: 'Area Manager',
-  aso: 'ASO',
-  rec: 'Reception',
-  hq: 'HQ',
   admin: 'Admin',
-  medico: 'Medico',
-  tutor_commerciale: 'Tutor Commerciale',
 };
 
 const CREDENTIALS_LABELS: Record<string, string> = {

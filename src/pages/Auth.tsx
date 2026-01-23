@@ -37,27 +37,17 @@ interface Clinic {
   area: string | null;
 }
 
-const ROLE_LABELS: Record<AppRole, string> = {
+const ROLE_LABELS: Record<string, string> = {
+  tutor: 'Tutor',
   cm: 'Clinic Manager (CM)',
   am: 'Area Manager (AM)',
-  aso: 'ASO',
-  rec: 'Reception (REC)',
-  medico: 'Medico',
-  tutor: 'Tutor',
-  tutor_commerciale: 'Tutor Commerciale',
-  hq: 'Sede Centrale (HQ)',
   admin: 'Amministratore',
 };
 
-const ROLE_DESCRIPTIONS: Record<AppRole, string> = {
+const ROLE_DESCRIPTIONS: Record<string, string> = {
+  tutor: 'Tutor di gruppo Egoless',
   cm: 'Gestisce una o più cliniche',
   am: 'Supervisiona multiple cliniche di area',
-  aso: 'Assistente Studio Odontoiatrico',
-  rec: 'Addetto alla reception',
-  medico: 'Odontoiatra o specialista',
-  tutor: 'Tutor di gruppo Egoless',
-  tutor_commerciale: 'Supporto commerciale per le cliniche',
-  hq: 'Personale sede centrale',
   admin: 'Accesso completo al sistema',
 };
 
@@ -550,7 +540,7 @@ const Auth = () => {
     }
 
     // Validate clinic selection for roles that require it
-    if (['cm', 'am', 'aso', 'rec', 'medico', 'tutor_commerciale'].includes(role) && selectedClinics.length === 0) {
+    if (['tutor', 'cm', 'am'].includes(role) && selectedClinics.length === 0) {
       toast({
         title: 'Clinica richiesta',
         description: 'Seleziona almeno una clinica',
@@ -606,8 +596,8 @@ const Auth = () => {
   };
 
   const toggleClinicSelection = (clinicId: string) => {
-    if (['aso', 'rec', 'medico', 'tutor_commerciale'].includes(role)) {
-      // Single selection for ASO/REC/Medico/Tutor Commerciale
+    if (role === 'tutor') {
+      // Single selection for Tutor
       setSelectedClinics([clinicId]);
     } else {
       // Multiple selection for CM/AM
@@ -619,7 +609,7 @@ const Auth = () => {
     }
   };
 
-  const needsClinics = ['cm', 'am', 'aso', 'rec', 'medico', 'tutor_commerciale'].includes(role);
+  const needsClinics = ['tutor', 'cm', 'am'].includes(role);
   const isMultipleClinicRole = ['cm', 'am'].includes(role);
 
   if (authLoading) {
