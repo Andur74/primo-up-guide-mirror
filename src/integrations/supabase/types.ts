@@ -532,6 +532,39 @@ export type Database = {
           },
         ]
       }
+      email_settings: {
+        Row: {
+          body_template: string
+          created_at: string | null
+          event_type: string
+          id: string
+          is_enabled: boolean
+          subject_template: string
+          updated_at: string | null
+          updated_by: string | null
+        }
+        Insert: {
+          body_template: string
+          created_at?: string | null
+          event_type: string
+          id?: string
+          is_enabled?: boolean
+          subject_template: string
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Update: {
+          body_template?: string
+          created_at?: string | null
+          event_type?: string
+          id?: string
+          is_enabled?: boolean
+          subject_template?: string
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       email_templates: {
         Row: {
           created_at: string | null

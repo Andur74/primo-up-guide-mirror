@@ -20,12 +20,9 @@ import {
   GraduationCap, 
   Calendar, 
   Bell, 
-  Users,
-  Sparkles
+  Users
 } from 'lucide-react';
-import logoPrimoCaredent from '@/assets/logo-primo-caredent.png';
-import logoDES from '@/assets/logo-des.png';
-import logoPCA from '@/assets/logo-pca.png';
+import logoEgoless from '@/assets/logo-egoless.jpeg';
 import type { Database } from '@/integrations/supabase/types';
 
 type AppRole = Database['public']['Enums']['app_role'];
@@ -54,75 +51,62 @@ const ROLE_DESCRIPTIONS: Record<string, string> = {
 const FEATURES = [
   {
     icon: GraduationCap,
-    title: 'Tutorial e Corsi',
-    description: 'Video tutorial per imparare Primo Up',
+    title: 'Formazione Commerciale',
+    description: 'Percorso strutturato per migliorare le performance',
   },
   {
     icon: Calendar,
-    title: 'Formazione',
-    description: 'Calendario sessioni formative dedicate',
+    title: 'Role Play Mensili',
+    description: 'Sessioni pratiche con il tuo tutor',
   },
   {
     icon: Bell,
-    title: 'Notifiche',
-    description: 'Reminder per migrazione e formazione',
+    title: 'Notifiche Push',
+    description: 'Reminder per sessioni e nuovi contenuti',
   },
   {
     icon: Smartphone,
-    title: 'PWA',
-    description: 'Installabile sul telefono',
+    title: 'App Installabile',
+    description: 'Accesso rapido dal tuo telefono',
   },
 ];
 
 // Memoized Info Panel to prevent re-renders on form input
 const InfoPanel = memo(() => (
-  <div className="relative overflow-hidden">
+  <div className="relative overflow-hidden min-h-[400px] lg:min-h-screen" style={{ backgroundColor: 'hsl(228 50% 31%)' }}>
     {/* Animated background */}
-    <div className="absolute inset-0 animated-gradient opacity-50" />
-    <div className="absolute inset-0 pattern-dots" />
+    <div className="absolute inset-0 animated-gradient opacity-30" />
     
     {/* Decorative circles */}
     <motion.div
       initial={{ opacity: 0, scale: 0.5 }}
-      animate={{ opacity: 0.1, scale: 1 }}
+      animate={{ opacity: 0.15, scale: 1 }}
       transition={{ duration: 1 }}
-      className="absolute -top-20 -right-20 w-64 h-64 rounded-full bg-primary"
+      className="absolute -top-20 -right-20 w-64 h-64 rounded-full"
+      style={{ backgroundColor: 'hsl(180 100% 35%)' }}
     />
     <motion.div
       initial={{ opacity: 0, scale: 0.5 }}
       animate={{ opacity: 0.1, scale: 1 }}
       transition={{ duration: 1, delay: 0.2 }}
-      className="absolute -bottom-20 -left-20 w-48 h-48 rounded-full bg-secondary"
+      className="absolute -bottom-20 -left-20 w-48 h-48 rounded-full"
+      style={{ backgroundColor: 'hsl(228 45% 50%)' }}
     />
     
     <div className="relative z-10 p-6 lg:p-10 flex flex-col h-full">
-      {/* Logos */}
-      <div className="flex items-center justify-center gap-4 mb-8">
-        <motion.img 
-          initial={{ opacity: 0, x: -20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.5 }}
-          src={logoDES} 
-          alt="Denti e Salute" 
-          className="h-12 lg:h-16 object-contain"
+      {/* Logo Egoless */}
+      <motion.div 
+        initial={{ opacity: 0, y: -20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5 }}
+        className="flex items-center justify-center mb-8"
+      >
+        <img 
+          src={logoEgoless} 
+          alt="Egoless For Sales" 
+          className="h-24 lg:h-32 object-contain rounded-lg"
         />
-        <motion.div
-          initial={{ opacity: 0, scale: 0 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.3, delay: 0.3 }}
-          className="flex items-center"
-        >
-          <Sparkles className="w-6 h-6 text-accent" />
-        </motion.div>
-        <motion.img 
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.5 }}
-          src={logoPCA} 
-          alt="Primo Caredent" 
-          className="h-12 lg:h-16 object-contain"
-        />
-      </div>
+      </motion.div>
       
       {/* Title */}
       <motion.div
@@ -131,31 +115,31 @@ const InfoPanel = memo(() => (
         transition={{ duration: 0.5, delay: 0.2 }}
         className="text-center mb-6"
       >
-        <h1 className="text-2xl lg:text-3xl font-bold text-foreground mb-2">
-          Insieme verso il futuro
+        <h1 className="text-2xl lg:text-3xl font-bold text-white mb-2">
+          Programma Formativo 2026
         </h1>
-        <p className="text-muted-foreground text-sm lg:text-base">
-          La migrazione a Primo Up: un passo avanti per tutti noi
+        <p className="text-white/80 text-sm lg:text-base">
+          Migliora le tue performance commerciali con il metodo Egoless
         </p>
       </motion.div>
       
-      {/* Migration message */}
+      {/* Program description */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, delay: 0.3 }}
-        className="bg-card/80 backdrop-blur rounded-xl p-4 lg:p-5 mb-6 border border-primary/10 shadow-lg"
+        className="bg-white/10 backdrop-blur rounded-xl p-4 lg:p-5 mb-6 border border-white/20 shadow-lg"
       >
         <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-full gradient-primary flex items-center justify-center shrink-0">
-            <Users className="w-5 h-5 text-primary-foreground" />
+          <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: 'hsl(180 100% 35%)' }}>
+            <Users className="w-5 h-5 text-white" />
           </div>
           <div>
-            <h3 className="font-semibold text-foreground mb-1">Una grande famiglia, un unico sistema</h3>
-            <p className="text-sm text-muted-foreground">
-              Primo Caredent e Denti e Salute si uniscono sotto un'unica piattaforma moderna. 
-              <strong className="text-foreground"> Primo Up</strong> ci permetterà di lavorare meglio, 
-              con strumenti più efficienti e un'esperienza condivisa.
+            <h3 className="font-semibold text-white mb-1">Percorso Formativo per Clinic Manager</h3>
+            <p className="text-sm text-white/80">
+              5 mesi di formazione intensiva (Feb-Giu 2026) per aumentare il 
+              <strong className="text-white"> Ticket Medio Accettato</strong> e il tasso di 
+              <strong className="text-white"> Accettazione PV</strong>.
             </p>
           </div>
         </div>
@@ -168,7 +152,7 @@ const InfoPanel = memo(() => (
         transition={{ duration: 0.5, delay: 0.4 }}
         className="flex-1"
       >
-        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+        <h3 className="text-sm font-semibold text-white/70 uppercase tracking-wider mb-3">
           Cosa troverai nell'app
         </h3>
         <div className="grid grid-cols-2 gap-3">
@@ -178,11 +162,11 @@ const InfoPanel = memo(() => (
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.3, delay: 0.5 + index * 0.1 }}
-              className="bg-card/60 backdrop-blur rounded-lg p-3 border border-border/50"
+              className="bg-white/10 backdrop-blur rounded-lg p-3 border border-white/20"
             >
-              <feature.icon className="w-5 h-5 text-primary mb-2" />
-              <h4 className="text-sm font-medium text-foreground">{feature.title}</h4>
-              <p className="text-xs text-muted-foreground">{feature.description}</p>
+              <feature.icon className="w-5 h-5 text-white mb-2" style={{ color: 'hsl(180 100% 50%)' }} />
+              <h4 className="text-sm font-medium text-white">{feature.title}</h4>
+              <p className="text-xs text-white/70">{feature.description}</p>
             </motion.div>
           ))}
         </div>
@@ -193,13 +177,13 @@ const InfoPanel = memo(() => (
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.5, delay: 0.8 }}
-        className="mt-6 bg-accent/10 rounded-lg p-4 border border-accent/20"
+        className="mt-6 bg-white/10 rounded-lg p-4 border border-white/20"
       >
         <div className="flex items-center gap-3">
-          <Smartphone className="w-8 h-8 text-accent" />
+          <Smartphone className="w-8 h-8" style={{ color: 'hsl(180 100% 50%)' }} />
           <div>
-            <h4 className="text-sm font-semibold text-foreground">Scarica l'app sul telefono!</h4>
-            <p className="text-xs text-muted-foreground">
+            <h4 className="text-sm font-semibold text-white">Installa l'app sul telefono!</h4>
+            <p className="text-xs text-white/70">
               Dopo la registrazione, segui le istruzioni per installare l'app e ricevere notifiche push.
             </p>
           </div>
@@ -625,9 +609,8 @@ const Auth = () => {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-br from-primary/5 via-background to-secondary/5 p-4">
         <div className="w-full max-w-md">
-          <div className="flex justify-center gap-4 mb-6">
-            <img src={logoDES} alt="DES" className="h-12 object-contain" />
-            <img src={logoPCA} alt="Primo Caredent" className="h-12 object-contain" />
+          <div className="flex justify-center mb-6">
+            <img src={logoEgoless} alt="Egoless" className="h-16 object-contain rounded-lg" />
           </div>
           
           <Card className="shadow-xl border-0 bg-card/95 backdrop-blur">
@@ -677,9 +660,8 @@ const Auth = () => {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-br from-primary/5 via-background to-secondary/5 p-4">
         <div className="w-full max-w-md">
-          <div className="flex justify-center gap-4 mb-6">
-            <img src={logoDES} alt="DES" className="h-12 object-contain" />
-            <img src={logoPCA} alt="Primo Caredent" className="h-12 object-contain" />
+          <div className="flex justify-center mb-6">
+            <img src={logoEgoless} alt="Egoless" className="h-16 object-contain rounded-lg" />
           </div>
           
           <Card className="shadow-xl border-0 bg-card/95 backdrop-blur">
@@ -764,18 +746,18 @@ const Auth = () => {
           transition={{ duration: 0.5 }}
           className="w-full max-w-md"
         >
-          {/* Logo for form section */}
+          {/* Logo for form section - mobile only */}
           <div className="flex justify-center mb-6 lg:hidden">
             <img 
-              src={logoPrimoCaredent} 
-              alt="Primo Up" 
-              className="h-12 object-contain"
+              src={logoEgoless} 
+              alt="Egoless" 
+              className="h-14 object-contain rounded-lg"
             />
           </div>
 
           <Card className="shadow-xl border-0 bg-card">
             <CardHeader className="text-center pb-4">
-              <CardTitle className="text-2xl">Insieme verso il Futuro</CardTitle>
+              <CardTitle className="text-2xl text-primary">Egoless 2026</CardTitle>
               <CardDescription>Accedi o registrati per continuare</CardDescription>
             </CardHeader>
             

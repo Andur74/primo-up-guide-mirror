@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { Bell, Send, Settings, History, Users, Building2, UserCog, Calendar, Loader2 } from 'lucide-react';
+import { Bell, Send, Settings, History, Users, Building2, UserCog, Calendar, Loader2, Mail } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -17,6 +17,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { format } from 'date-fns';
 import { it } from 'date-fns/locale';
+import EmailSettingsTab from './EmailSettingsTab';
 
 // Event labels aggiornati per Egoless 2026
 const EVENT_LABELS: Record<string, { label: string; description: string; icon: string }> = {
@@ -83,10 +84,14 @@ export default function NotificationsManager() {
       <SubscriptionStats />
 
       <Tabs defaultValue="settings" className="space-y-4">
-        <TabsList>
+        <TabsList className="flex-wrap">
           <TabsTrigger value="settings" className="gap-2">
             <Settings className="h-4 w-4" />
-            Configurazione
+            Push
+          </TabsTrigger>
+          <TabsTrigger value="email" className="gap-2">
+            <Mail className="h-4 w-4" />
+            Email
           </TabsTrigger>
           <TabsTrigger value="send" className="gap-2">
             <Send className="h-4 w-4" />
@@ -100,6 +105,10 @@ export default function NotificationsManager() {
 
         <TabsContent value="settings">
           <NotificationSettingsTab />
+        </TabsContent>
+
+        <TabsContent value="email">
+          <EmailSettingsTab />
         </TabsContent>
 
         <TabsContent value="send">
