@@ -261,9 +261,6 @@ const Auth = () => {
   const [adminKey, setAdminKey] = useState('');
   const [clinics, setClinics] = useState<Clinic[]>([]);
   
-  // Primo Up credentials state
-  const [hasPrimoUpCredentials, setHasPrimoUpCredentials] = useState<boolean | null>(null);
-  const [fiscalCode, setFiscalCode] = useState('');
   const [registrationComplete, setRegistrationComplete] = useState(false);
   const [isRegistering, setIsRegistering] = useState(false);
 
@@ -504,11 +501,6 @@ const Auth = () => {
     setIsValidatingCode(false);
   };
 
-  // Validate Italian fiscal code format
-  const isValidFiscalCode = (code: string): boolean => {
-    const regex = /^[A-Z]{6}[0-9]{2}[A-Z][0-9]{2}[A-Z][0-9]{3}[A-Z]$/i;
-    return regex.test(code.trim());
-  };
 
   const handleNextStep = () => {
     if (step === 2) {
@@ -567,38 +559,6 @@ const Auth = () => {
       return;
     }
 
-    // Validate Primo Up credentials for non-medico roles
-    const needsPrimoUpQuestion = role !== 'medico';
-    if (needsPrimoUpQuestion && hasPrimoUpCredentials === null) {
-      toast({
-        title: 'Selezione richiesta',
-        description: 'Indica se hai già le credenziali Primo Up',
-        variant: 'destructive',
-      });
-      return;
-    }
-
-    // Validate fiscal code if user doesn't have credentials (non-medico only)
-    if (needsPrimoUpQuestion && !hasPrimoUpCredentials) {
-      if (!fiscalCode.trim()) {
-        toast({
-          title: 'Codice fiscale richiesto',
-          description: 'Inserisci il tuo codice fiscale per creare le credenziali Primo Up',
-          variant: 'destructive',
-        });
-        return;
-      }
-      
-      if (!isValidFiscalCode(fiscalCode)) {
-        toast({
-          title: 'Codice fiscale non valido',
-          description: 'Inserisci un codice fiscale valido (16 caratteri alfanumerici)',
-          variant: 'destructive',
-        });
-        return;
-      }
-    }
-
     // Validate admin key
     if (role === 'admin' && !adminKey.trim()) {
       toast({
@@ -620,8 +580,6 @@ const Auth = () => {
       clinicIds: selectedClinics,
       inviteCode: inviteCode.trim(),
       adminKey: role === 'admin' ? adminKey.trim() : undefined,
-      hasPrimoUpCredentials: role === 'medico' ? true : (hasPrimoUpCredentials ?? true),
-      fiscalCode: role !== 'medico' && !hasPrimoUpCredentials ? fiscalCode.trim().toUpperCase() : undefined,
     });
 
     if (error) {
@@ -642,19 +600,9 @@ const Auth = () => {
       return;
     }
 
-    // Show special message if user needs credentials
-    if (!hasPrimoUpCredentials) {
-      setRegistrationComplete(true);
-      setIsRegistering(false);
-    } else {
-      // User has credentials - go directly to home
-      toast({
-        title: 'Registrazione completata!',
-        description: 'Benvenuto in Primo Up',
-      });
-      setIsRegistering(false);
-      navigate('/', { replace: true });
-    }
+    // Show registration complete screen
+    setRegistrationComplete(true);
+    setIsRegistering(false);
   };
 
   const toggleClinicSelection = (clinicId: string) => {
@@ -682,7 +630,7 @@ const Auth = () => {
     );
   }
 
-  // Registration completion screen for users needing credentials
+  // Registration completion screen
   if (registrationComplete) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-br from-primary/5 via-background to-secondary/5 p-4">
@@ -697,19 +645,20 @@ const Auth = () => {
               <motion.div 
                 initial={{ scale: 0 }}
                 animate={{ scale: 1 }}
-                className="w-16 h-16 bg-success/10 rounded-full flex items-center justify-center mx-auto mb-4"
+                className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4"
               >
-                <CheckCircle2 className="w-10 h-10 text-success" />
+                <CheckCircle2 className="w-10 h-10 text-primary" />
               </motion.div>
-              <CardTitle className="text-2xl text-success">Registrazione Completata!</CardTitle>
-              <CardDescription>Benvenuto nell'app guida per la migrazione su Primo Up</CardDescription>
+              <CardTitle className="text-2xl text-primary">Registrazione Completata!</CardTitle>
+              <CardDescription>Benvenuto in Egoless 2026</CardDescription>
             </CardHeader>
             
             <CardContent className="space-y-4">
-              <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 text-sm">
-                <p className="text-amber-700 font-medium mb-2">⏳ Area di Prova in Preparazione</p>
+              <div className="bg-primary/5 border border-primary/20 rounded-lg p-4 text-sm">
+                <p className="text-primary font-medium mb-2">🎯 Benvenuto nel programma!</p>
                 <p className="text-muted-foreground">
-                  L'area di prova sarà pronta entro <strong>48 ore</strong> dalla registrazione. Riceverai una email di conferma quando sarà attiva.
+                  Egoless 2026 è il programma di formazione commerciale pensato per i Clinic Manager. 
+                  Accedi all'app per scoprire tutti i contenuti formativi.
                 </p>
               </div>
               
@@ -1230,63 +1179,6 @@ const Auth = () => {
                         </div>
                       )}
 
-                      {/* Primo Up Credentials Question - Only for non-medico roles */}
-                      {role && role !== 'medico' && (
-                        <>
-                          <div className="space-y-3 pt-2">
-                            <Label>Hai già le credenziali Primo Up?</Label>
-                            <div className="flex gap-3">
-                              <Button
-                                type="button"
-                                variant={hasPrimoUpCredentials === true ? "default" : "outline"}
-                                size="sm"
-                                onClick={() => {
-                                  setHasPrimoUpCredentials(true);
-                                  setFiscalCode('');
-                                }}
-                                className="flex-1"
-                              >
-                                Sì, le ho già
-                              </Button>
-                              <Button
-                                type="button"
-                                variant={hasPrimoUpCredentials === false ? "default" : "outline"}
-                                size="sm"
-                                onClick={() => setHasPrimoUpCredentials(false)}
-                                className="flex-1"
-                              >
-                                No, devo crearle
-                              </Button>
-                            </div>
-                          </div>
-
-                          {/* Fiscal Code Input (shown only if user doesn't have credentials) */}
-                          {hasPrimoUpCredentials === false && (
-                            <div className="space-y-2 animate-in fade-in slide-in-from-top-2 duration-300">
-                              <div className="bg-secondary/5 border border-secondary/20 rounded-lg p-3 text-sm">
-                                <p className="text-secondary font-medium mb-1">📧 Creazione utenza Primo Up</p>
-                                <p className="text-muted-foreground text-xs">
-                                  Per creare la tua utenza Primo Up abbiamo bisogno del tuo Codice Fiscale. 
-                                  Riceverai a breve una email con le credenziali per accedere all'area di prova.
-                                </p>
-                              </div>
-                              <Label htmlFor="fiscal-code">Codice Fiscale</Label>
-                              <Input
-                                id="fiscal-code"
-                                type="text"
-                                placeholder="Es: RSSMRA80A01H501U"
-                                value={fiscalCode}
-                                onChange={(e) => setFiscalCode(e.target.value.toUpperCase())}
-                                maxLength={16}
-                                className="text-center tracking-wider uppercase"
-                              />
-                              <p className="text-xs text-muted-foreground">
-                                Inserisci il codice fiscale esattamente come riportato sulla tessera sanitaria
-                              </p>
-                            </div>
-                          )}
-                        </>
-                      )}
 
                       {/* Admin Key */}
                       {role === 'admin' && (

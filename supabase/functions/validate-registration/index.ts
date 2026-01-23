@@ -7,40 +7,8 @@ const corsHeaders = {
 }
 
 const ADMIN_SECRET_KEY = "54321";
-const CONFLICT_NOTIFICATION_EMAIL = "b.amorese@primogroup.it";
-const FROM_EMAIL = "Primo Up <no-reply@primogroup.it>";
-
-// Generate Primo Up username: initial_name.surname@centrides.it
-function generateUsername(firstName: string, lastName: string): string {
-  const initial = firstName.charAt(0).toLowerCase();
-  const surname = lastName.toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "") // Remove accents
-    .replace(/[^a-z]/g, ""); // Remove non-letters
-  return `${initial}.${surname}@centrides.it`;
-}
-
-// Generate Primo Up password: FIRST_3_NAME + LAST_3_SURNAME + "2026!" (uppercase)
-function generatePassword(firstName: string, lastName: string): string {
-  const cleanFirst = firstName
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-zA-Z]/g, "")
-    .toUpperCase();
-  const cleanLast = lastName
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-zA-Z]/g, "")
-    .toUpperCase();
-  
-  const first3 = cleanFirst.slice(0, 3).padEnd(3, 'X');
-  // Get LAST 3 characters of surname instead of first 3
-  const last3 = cleanLast.length >= 3 
-    ? cleanLast.slice(-3) 
-    : cleanLast.padStart(3, 'X');
-  
-  return `${first3}${last3}2026!`;
-}
+// Use Resend test domain for now - can be updated to primogroup.it once domain is verified
+const FROM_EMAIL = "Egoless 2026 <onboarding@resend.dev>";
 
 Deno.serve(async (req) => {
   // Handle CORS preflight requests
@@ -56,7 +24,7 @@ Deno.serve(async (req) => {
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
     const resend = resendApiKey ? new Resend(resendApiKey) : null;
 
-    const { action, inviteCode, adminKey, role, userId, clinicIds, hasPrimoUpCredentials, fiscalCode, firstName, lastName, email } = await req.json();
+    const { action, inviteCode, adminKey, role, userId, clinicIds, firstName, lastName, email } = await req.json();
 
     console.log(`[validate-registration] Action: ${action}, Role: ${role}`);
 
@@ -168,7 +136,6 @@ Deno.serve(async (req) => {
 
       // Insert clinic associations if provided and role is not HQ or admin
       if (clinicIds && clinicIds.length > 0 && !['hq', 'admin'].includes(role)) {
-        // Note: medico role also requires clinic associations, handled here
         const associations = clinicIds.map((clinicId: string, index: number) => ({
           user_id: userId,
           clinic_id: clinicId,
@@ -186,155 +153,66 @@ Deno.serve(async (req) => {
         }
       }
 
-      // Handle Primo Up credentials generation
-      let credentialsStatus = 'not_needed';
-      let primoUpUsername: string | null = null;
-      let primoUpPassword: string | null = null;
+      // Send welcome email to all registered users
+      if (resend && email && firstName) {
+        try {
+          // Load welcome template from database
+          const { data: template } = await supabase
+            .from('email_templates')
+            .select('subject, html_content')
+            .eq('name', 'welcome_egoless')
+            .eq('is_active', true)
+            .single();
 
-      if (hasPrimoUpCredentials === false && firstName && lastName) {
-        // Generate credentials
-        primoUpUsername = generateUsername(firstName, lastName);
-        primoUpPassword = generatePassword(firstName, lastName);
+          let emailSubject = 'Benvenuto in Egoless 2026! 🎯';
+          let emailHtml = '';
 
-        console.log(`[validate-registration] Generated username: ${primoUpUsername}`);
-
-        // Check if username already exists
-        const { data: existingUser } = await supabase
-          .from('profiles')
-          .select('id, primoup_username')
-          .eq('primoup_username', primoUpUsername)
-          .maybeSingle();
-
-        if (existingUser) {
-          // Conflict detected
-          credentialsStatus = 'conflict';
-          console.log(`[validate-registration] Username conflict detected: ${primoUpUsername}`);
-
-          // Send conflict notification email
-          if (resend) {
-            try {
-              await resend.emails.send({
-                from: FROM_EMAIL,
-                to: [CONFLICT_NOTIFICATION_EMAIL],
-                subject: '[ATTENZIONE] Conflitto username Primo Up',
-                html: `
-                  <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-                    <h2 style="color: #dc2626;">⚠️ Conflitto Username Primo Up</h2>
-                    <p>È stato rilevato un conflitto nella generazione delle credenziali:</p>
-                    <table style="border-collapse: collapse; width: 100%; margin: 20px 0;">
-                      <tr style="background: #f3f4f6;">
-                        <td style="padding: 10px; border: 1px solid #e5e7eb;"><strong>Utente</strong></td>
-                        <td style="padding: 10px; border: 1px solid #e5e7eb;">${firstName} ${lastName}</td>
-                      </tr>
-                      <tr>
-                        <td style="padding: 10px; border: 1px solid #e5e7eb;"><strong>Email</strong></td>
-                        <td style="padding: 10px; border: 1px solid #e5e7eb;">${email}</td>
-                      </tr>
-                      <tr style="background: #f3f4f6;">
-                        <td style="padding: 10px; border: 1px solid #e5e7eb;"><strong>Username richiesto</strong></td>
-                        <td style="padding: 10px; border: 1px solid #e5e7eb;">${primoUpUsername} (già esistente)</td>
-                      </tr>
-                      <tr>
-                        <td style="padding: 10px; border: 1px solid #e5e7eb;"><strong>Codice Fiscale</strong></td>
-                        <td style="padding: 10px; border: 1px solid #e5e7eb;">${fiscalCode || 'Non fornito'}</td>
-                      </tr>
-                    </table>
-                    <p style="color: #dc2626;"><strong>È necessario un intervento manuale per risolvere il conflitto.</strong></p>
+          if (template) {
+            // Use template from database with variable replacement
+            emailSubject = template.subject.replace(/\{\{recipient_name\}\}/g, firstName);
+            emailHtml = template.html_content.replace(/\{\{recipient_name\}\}/g, firstName);
+          } else {
+            // Fallback to hardcoded template
+            emailHtml = `
+              <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+                <div style="text-align: center; padding: 30px; background: linear-gradient(135deg, #1e3a5f, #2d5a87); border-radius: 12px;">
+                  <h1 style="color: white; margin: 0; font-size: 28px;">Benvenuto in Egoless 2026! 🎯</h1>
+                </div>
+                <div style="padding: 30px 20px;">
+                  <p style="font-size: 16px; color: #333;">Ciao <strong>${firstName}</strong>,</p>
+                  <p style="font-size: 16px; color: #555; line-height: 1.6;">
+                    La tua registrazione è stata completata con successo!
+                  </p>
+                  <p style="font-size: 16px; color: #555; line-height: 1.6;">
+                    Egoless 2026 è il programma di formazione commerciale pensato per i Clinic Manager. 
+                    Accedi all'app per scoprire tutti i contenuti formativi.
+                  </p>
+                  <div style="text-align: center; margin: 30px 0;">
+                    <a href="https://egoless2026.lovable.app" 
+                       style="background: #1e3a5f; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold;">
+                      Accedi all'App
+                    </a>
                   </div>
-                `,
-              });
-              console.log(`[validate-registration] Conflict notification sent to ${CONFLICT_NOTIFICATION_EMAIL}`);
-            } catch (emailError) {
-              console.error('[validate-registration] Error sending conflict notification:', emailError);
-            }
+                  <p style="font-size: 14px; color: #888; margin-top: 30px;">
+                    A presto,<br>
+                    <strong>Il Team Egoless</strong>
+                  </p>
+                </div>
+              </div>
+            `;
           }
-        } else {
-          // No conflict, proceed with welcome email
-          credentialsStatus = 'email_sent';
 
-          if (resend && email) {
-            try {
-              // Load template from database
-              const { data: template } = await supabase
-                .from('email_templates')
-                .select('subject, html_content')
-                .eq('template_type', 'credentials_welcome')
-                .eq('is_active', true)
-                .single();
-
-              let emailSubject = 'Benvenuto nel mondo Primo Up! 🎉';
-              let emailHtml = '';
-
-              if (template) {
-                // Use template from database with variable replacement
-                emailSubject = template.subject
-                  .replace(/\{\{recipient_name\}\}/g, firstName)
-                  .replace(/\{\{primoup_username\}\}/g, primoUpUsername)
-                  .replace(/\{\{primoup_password\}\}/g, primoUpPassword);
-                
-                emailHtml = template.html_content
-                  .replace(/\{\{recipient_name\}\}/g, firstName)
-                  .replace(/\{\{primoup_username\}\}/g, primoUpUsername)
-                  .replace(/\{\{primoup_password\}\}/g, primoUpPassword);
-              } else {
-                // Fallback to hardcoded template
-                emailHtml = `
-                  <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-                    <div style="text-align: center; padding: 20px; background: linear-gradient(135deg, #3b82f6, #1d4ed8); color: white;">
-                      <h1 style="margin: 0;">Benvenuto in Primo Up!</h1>
-                    </div>
-                    <div style="padding: 30px;">
-                      <p style="font-size: 16px;">Caro/a <strong>${firstName}</strong>,</p>
-                      <p>Ecco le tue credenziali per accedere all'area di prova:</p>
-                      <div style="background: #f3f4f6; border-radius: 8px; padding: 20px; margin: 20px 0;">
-                        <p style="margin: 5px 0;">📧 <strong>Username:</strong> ${primoUpUsername}</p>
-                        <p style="margin: 5px 0;">🔑 <strong>Password:</strong> ${primoUpPassword}</p>
-                      </div>
-                      <p style="color: #ef4444; font-size: 14px;">La tua utenza verrà attivata entro 48 ore.</p>
-                      <p style="margin-top: 30px;">A presto,<br><strong>Il Team Primo Up</strong></p>
-                    </div>
-                  </div>
-                `;
-              }
-
-              await resend.emails.send({
-                from: FROM_EMAIL,
-                to: [email],
-                subject: emailSubject,
-                html: emailHtml,
-              });
-              console.log(`[validate-registration] Welcome email sent to ${email} using ${template ? 'DB template' : 'fallback'}`);
-            } catch (emailError) {
-              console.error('[validate-registration] Error sending welcome email:', emailError);
-              // Don't fail registration if email fails
-            }
-          }
+          await resend.emails.send({
+            from: FROM_EMAIL,
+            to: [email],
+            subject: emailSubject,
+            html: emailHtml,
+          });
+          console.log(`[validate-registration] Welcome email sent to ${email} using ${template ? 'DB template' : 'fallback'}`);
+        } catch (emailError) {
+          console.error('[validate-registration] Error sending welcome email:', emailError);
+          // Don't fail registration if email fails
         }
-      }
-
-      // Update profile with credentials info
-      const profileUpdate: Record<string, any> = {
-        has_primoup_credentials: hasPrimoUpCredentials ?? true,
-        credentials_status: credentialsStatus,
-      };
-
-      if (fiscalCode) {
-        profileUpdate.fiscal_code = fiscalCode;
-      }
-
-      if (primoUpUsername && credentialsStatus !== 'conflict') {
-        profileUpdate.primoup_username = primoUpUsername;
-        profileUpdate.primoup_password = primoUpPassword;
-        profileUpdate.welcome_email_sent_at = new Date().toISOString();
-      }
-
-      const { error: profileUpdateError } = await supabase
-        .from('profiles')
-        .update(profileUpdate)
-        .eq('id', userId);
-
-      if (profileUpdateError) {
-        console.error('[validate-registration] Error updating profile:', profileUpdateError);
       }
 
       // Increment invite code usage
@@ -356,7 +234,7 @@ Deno.serve(async (req) => {
       }
 
       return new Response(
-        JSON.stringify({ success: true, credentialsStatus }),
+        JSON.stringify({ success: true }),
         { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
