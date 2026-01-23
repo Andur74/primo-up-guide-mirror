@@ -17,23 +17,26 @@ export type Database = {
       clinics: {
         Row: {
           area: string | null
+          cm_id: string | null
           created_at: string
           id: string
-          migration_date: string
+          migration_date: string | null
           name: string
         }
         Insert: {
           area?: string | null
+          cm_id?: string | null
           created_at?: string
           id?: string
-          migration_date: string
+          migration_date?: string | null
           name: string
         }
         Update: {
           area?: string | null
+          cm_id?: string | null
           created_at?: string
           id?: string
-          migration_date?: string
+          migration_date?: string | null
           name?: string
         }
         Relationships: []

@@ -1,21 +1,26 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import { format, parse } from 'date-fns';
-import { it } from 'date-fns/locale';
 
 export interface ClinicData {
   id: string;
   clinic: string;
-  date: string;
-  migration_date: string;
+  name: string;
   area: string | null;
+  cm_id: string | null;
+}
+
+export interface CMProfile {
+  id: string;
+  first_name: string | null;
+  last_name: string | null;
+  email: string | null;
 }
 
 export const useClinicsData = () => {
   const queryClient = useQueryClient();
 
   const { data: clinics = [], isLoading } = useQuery({
-    queryKey: ['clinics-migration'],
+    queryKey: ['clinics'],
     queryFn: async () => {
       const { data, error } = await supabase
         .from('clinics')
@@ -28,61 +33,48 @@ export const useClinicsData = () => {
       return data.map((clinic) => ({
         id: clinic.id,
         clinic: clinic.name,
-        date: format(new Date(clinic.migration_date), 'dd-MMM', { locale: it }),
-        migration_date: clinic.migration_date,
+        name: clinic.name,
         area: clinic.area,
+        cm_id: clinic.cm_id,
       }));
     },
   });
 
-  const updateClinicMutation = useMutation({
-    mutationFn: async ({ clinicName, newDate }: { clinicName: string; newDate: string }) => {
-      // Find the clinic by name
-      const clinic = clinics.find(c => c.clinic === clinicName);
-      if (!clinic) throw new Error('Clinic not found');
+  // Query per ottenere i CM disponibili
+  const { data: availableCMs = [] } = useQuery({
+    queryKey: ['available-cms'],
+    queryFn: async (): Promise<CMProfile[]> => {
+      // Prima ottieni gli user_id con ruolo 'cm'
+      const { data: roleData, error: roleError } = await supabase
+        .from('user_roles')
+        .select('user_id')
+        .eq('role', 'cm');
 
-      // Parse the date (format: dd-MMM) to a proper date
-      const currentYear = new Date().getFullYear();
-      let parsedDate: Date;
-      
-      try {
-        // Try parsing with Italian locale
-        parsedDate = parse(`${newDate}-${currentYear}`, 'dd-MMM-yyyy', new Date(), { locale: it });
-        if (isNaN(parsedDate.getTime())) {
-          throw new Error('Invalid date');
-        }
-      } catch {
-        // If parsing fails, try to use the date directly
-        parsedDate = new Date(newDate);
-        if (isNaN(parsedDate.getTime())) {
-          throw new Error('Invalid date format');
-        }
-      }
+      if (roleError) throw roleError;
+      if (!roleData || roleData.length === 0) return [];
 
-      const isoDate = format(parsedDate, 'yyyy-MM-dd');
+      const userIds = roleData.map(r => r.user_id);
 
-      const { error } = await supabase
-        .from('clinics')
-        .update({ migration_date: isoDate })
-        .eq('id', clinic.id);
+      // Poi ottieni i profili
+      const { data: profiles, error: profileError } = await supabase
+        .from('profiles')
+        .select('id, first_name, last_name, email')
+        .in('id', userIds)
+        .order('last_name');
 
-      if (error) throw error;
-      return { clinicName, isoDate };
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['clinics-migration'] });
-      queryClient.invalidateQueries({ queryKey: ['all-clinics'] });
+      if (profileError) throw profileError;
+      return profiles || [];
     },
   });
 
   const addClinicMutation = useMutation({
-    mutationFn: async ({ name, openingDate, area }: { name: string; openingDate: string; area?: string }) => {
+    mutationFn: async ({ name, area }: { name: string; area?: string }) => {
       const { data, error } = await supabase
         .from('clinics')
         .insert({
           name,
-          migration_date: openingDate,
-          area: area || 'Nuova Apertura',
+          area: area || null,
+          migration_date: null, // Non più usato
         })
         .select()
         .single();
@@ -91,8 +83,36 @@ export const useClinicsData = () => {
       return data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['clinics-migration'] });
+      queryClient.invalidateQueries({ queryKey: ['clinics'] });
       queryClient.invalidateQueries({ queryKey: ['all-clinics'] });
+    },
+  });
+
+  const updateClinicCMMutation = useMutation({
+    mutationFn: async ({ clinicId, cmId }: { clinicId: string; cmId: string | null }) => {
+      const { error } = await supabase
+        .from('clinics')
+        .update({ cm_id: cmId })
+        .eq('id', clinicId);
+
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['clinics'] });
+    },
+  });
+
+  const updateClinicAreaMutation = useMutation({
+    mutationFn: async ({ clinicId, area }: { clinicId: string; area: string | null }) => {
+      const { error } = await supabase
+        .from('clinics')
+        .update({ area })
+        .eq('id', clinicId);
+
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['clinics'] });
     },
   });
 
@@ -106,42 +126,42 @@ export const useClinicsData = () => {
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['clinics-migration'] });
+      queryClient.invalidateQueries({ queryKey: ['clinics'] });
       queryClient.invalidateQueries({ queryKey: ['all-clinics'] });
     },
   });
 
-  const updateClinic = (clinicName: string, newDate: string) => {
-    updateClinicMutation.mutate({ clinicName, newDate });
+  const addClinic = async (name: string, area?: string) => {
+    return addClinicMutation.mutateAsync({ name, area });
   };
 
-  const getSortedClinics = () => {
-    return [...clinics].sort((a, b) => a.clinic.localeCompare(b.clinic, 'it'));
+  const updateClinicCM = async (clinicId: string, cmId: string | null) => {
+    return updateClinicCMMutation.mutateAsync({ clinicId, cmId });
   };
 
-  const resetToDefaults = () => {
-    // No-op - we no longer reset to defaults as data is in DB
-    console.log('Reset to defaults is not supported with database storage');
-  };
-
-  const addClinic = async (name: string, openingDate: string, area?: string) => {
-    return addClinicMutation.mutateAsync({ name, openingDate, area });
+  const updateClinicArea = async (clinicId: string, area: string | null) => {
+    return updateClinicAreaMutation.mutateAsync({ clinicId, area });
   };
 
   const deleteClinic = async (clinicId: string) => {
     return deleteClinicMutation.mutateAsync(clinicId);
   };
 
+  const getSortedClinics = () => {
+    return [...clinics].sort((a, b) => a.clinic.localeCompare(b.clinic, 'it'));
+  };
+
   return { 
     clinics, 
+    availableCMs,
     getSortedClinics, 
-    updateClinic, 
     addClinic,
+    updateClinicCM,
+    updateClinicArea,
     deleteClinic,
-    resetToDefaults,
     isLoading,
-    isUpdating: updateClinicMutation.isPending,
     isAdding: addClinicMutation.isPending,
+    isUpdatingCM: updateClinicCMMutation.isPending,
     isDeleting: deleteClinicMutation.isPending,
   };
 };
@@ -149,7 +169,7 @@ export const useClinicsData = () => {
 // Hook per leggere le cliniche con react-query (per componenti che non modificano)
 export const useClinicsQuery = () => {
   return useQuery({
-    queryKey: ['clinics-migration'],
+    queryKey: ['clinics'],
     queryFn: async (): Promise<ClinicData[]> => {
       const { data, error } = await supabase
         .from('clinics')
@@ -161,16 +181,15 @@ export const useClinicsQuery = () => {
       return data.map((clinic) => ({
         id: clinic.id,
         clinic: clinic.name,
-        date: format(new Date(clinic.migration_date), 'dd-MMM', { locale: it }),
-        migration_date: clinic.migration_date,
+        name: clinic.name,
         area: clinic.area,
+        cm_id: clinic.cm_id,
       }));
     },
   });
 };
 
 // Funzione standalone DEPRECATA - usa useClinicsQuery invece
-// Manteniamo per retrocompatibilità ma restituisce array vuoto
 export const getSortedClinicsFromStorage = (): ClinicData[] => {
   console.warn('getSortedClinicsFromStorage is deprecated, use useClinicsQuery hook instead');
   return [];
