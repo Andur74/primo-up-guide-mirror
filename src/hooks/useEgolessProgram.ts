@@ -278,6 +278,15 @@ export const useClinicKpis = (clinicId?: string) => {
   });
 };
 
+// KPI with clinic join type
+export interface KpiWithClinic extends EgolessClinicKpi {
+  clinic: {
+    id: string;
+    name: string;
+    area: string | null;
+  } | null;
+}
+
 // Get all KPIs for leaderboard
 export const useAllKpis = () => {
   return useQuery({
@@ -297,7 +306,7 @@ export const useAllKpis = () => {
         .order('month_number', { ascending: true });
 
       if (error) throw error;
-      return data;
+      return data as KpiWithClinic[];
     }
   });
 };
