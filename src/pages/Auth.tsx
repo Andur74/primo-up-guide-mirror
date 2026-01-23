@@ -22,7 +22,7 @@ import {
   Bell, 
   Users
 } from 'lucide-react';
-import logoEgoless from '@/assets/logo-egoless.jpeg';
+import logoEgolessSales from '@/assets/logo-egoless-sales.jpeg';
 import type { Database } from '@/integrations/supabase/types';
 
 type AppRole = Database['public']['Enums']['app_role'];
@@ -102,9 +102,9 @@ const InfoPanel = memo(() => (
         className="flex items-center justify-center mb-8"
       >
         <img 
-          src={logoEgoless} 
+          src={logoEgolessSales} 
           alt="Egoless For Sales" 
-          className="h-24 lg:h-32 object-contain rounded-lg"
+          className="h-28 lg:h-36 object-contain"
         />
       </motion.div>
       
@@ -610,7 +610,7 @@ const Auth = () => {
       <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-br from-primary/5 via-background to-secondary/5 p-4">
         <div className="w-full max-w-md">
           <div className="flex justify-center mb-6">
-            <img src={logoEgoless} alt="Egoless" className="h-16 object-contain rounded-lg" />
+            <img src={logoEgolessSales} alt="Egoless for Sales" className="h-16 object-contain" />
           </div>
           
           <Card className="shadow-xl border-0 bg-card/95 backdrop-blur">
@@ -661,7 +661,7 @@ const Auth = () => {
       <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-br from-primary/5 via-background to-secondary/5 p-4">
         <div className="w-full max-w-md">
           <div className="flex justify-center mb-6">
-            <img src={logoEgoless} alt="Egoless" className="h-16 object-contain rounded-lg" />
+            <img src={logoEgolessSales} alt="Egoless for Sales" className="h-16 object-contain" />
           </div>
           
           <Card className="shadow-xl border-0 bg-card/95 backdrop-blur">
@@ -749,9 +749,9 @@ const Auth = () => {
           {/* Logo for form section - mobile only */}
           <div className="flex justify-center mb-6 lg:hidden">
             <img 
-              src={logoEgoless} 
-              alt="Egoless" 
-              className="h-14 object-contain rounded-lg"
+              src={logoEgolessSales} 
+              alt="Egoless for Sales" 
+              className="h-14 object-contain"
             />
           </div>
 
