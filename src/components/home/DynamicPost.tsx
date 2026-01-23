@@ -8,8 +8,17 @@ import { usePostLikes } from "@/hooks/usePostLikes";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 
+interface PostAuthor {
+  first_name: string | null;
+  last_name: string | null;
+}
+
 interface DynamicPostProps {
-  post: Tables<"posts"> & { likes_count?: number };
+  post: Tables<"posts"> & { 
+    likes_count?: number;
+    author?: PostAuthor | null;
+    author_role?: string | null;
+  };
 }
 
 const DynamicPost = ({ post }: DynamicPostProps) => {
@@ -26,6 +35,13 @@ const DynamicPost = ({ post }: DynamicPostProps) => {
 
   const likesCount = (post as any).likes_count ?? 0;
 
+  // Determine if post is from admin (show PCA branding) or from tutor (show author name)
+  const isAdminPost = post.author_role === 'admin' || !post.author_id;
+  const authorName = post.author 
+    ? `${post.author.first_name || ''} ${post.author.last_name || ''}`.trim() || 'Utente'
+    : 'Primo Caredent Academy';
+  const displayName = isAdminPost ? 'Primo Caredent Academy' : authorName;
+
   return (
     <motion.article
       initial={{ opacity: 0, y: 20 }}
@@ -38,19 +54,27 @@ const DynamicPost = ({ post }: DynamicPostProps) => {
       <div className="flex items-center gap-2 px-3 py-2">
         <div className="w-8 h-8 rounded-full bg-white p-0.5 flex-shrink-0 shadow-sm border border-border/30">
           <div className="w-full h-full rounded-full bg-white flex items-center justify-center overflow-hidden">
-            <img
-              src={logoPCA}
-              alt="Primo Caredent Academy"
-              className="w-6 h-6 object-contain"
-            />
+            {isAdminPost ? (
+              <img
+                src={logoPCA}
+                alt="Primo Caredent Academy"
+                className="w-6 h-6 object-contain"
+              />
+            ) : (
+              <div className="w-full h-full bg-primary/10 flex items-center justify-center text-primary font-semibold text-xs">
+                {(post.author?.first_name?.[0] || 'U').toUpperCase()}
+              </div>
+            )}
           </div>
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1">
             <span className="font-semibold text-xs text-foreground truncate">
-              Primo Caredent Academy
+              {displayName}
             </span>
-            <BadgeCheck className="h-3.5 w-3.5 text-primary flex-shrink-0" />
+            {isAdminPost && (
+              <BadgeCheck className="h-3.5 w-3.5 text-primary flex-shrink-0" />
+            )}
             {post.is_pinned && (
               <Pin className="h-3 w-3 text-amber-500 flex-shrink-0" />
             )}
