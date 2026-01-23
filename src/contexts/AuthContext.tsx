@@ -53,8 +53,6 @@ interface SignUpData {
   clinicIds: string[];
   inviteCode: string;
   adminKey?: string;
-  hasPrimoUpCredentials?: boolean;
-  fiscalCode?: string;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -230,8 +228,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           role: data.role,
           clinicIds: data.clinicIds,
           inviteCode: data.inviteCode,
-          hasPrimoUpCredentials: data.hasPrimoUpCredentials ?? true,
-          fiscalCode: data.fiscalCode,
           firstName: data.firstName,
           lastName: data.lastName,
           email: data.email,
