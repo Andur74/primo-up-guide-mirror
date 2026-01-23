@@ -23,8 +23,8 @@ export default defineConfig(({ mode }) => ({
       manifest: {
         name: "Egoless 2026",
         short_name: "Egoless",
-        description: "Programma formativo commerciale per Clinic Manager - Primo Caredent",
-        theme_color: "#ffffff",
+        description: "Programma di formazione commerciale per Clinic Manager",
+        theme_color: "#1e3a5f",
         background_color: "#ffffff",
         display: "standalone",
         orientation: "portrait",
