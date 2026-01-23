@@ -2,8 +2,8 @@ import { useState } from "react";
 import logoEgolessSales from "@/assets/logo-egoless-sales.jpeg";
 import { Link } from "react-router-dom";
 import { 
-  Settings, LogOut, User, Building2, CheckCircle, Clock, XCircle, Key, 
-  MessageCircle, Menu, X, TrendingUp, Calendar, BookOpen, Trophy
+  Settings, LogOut, User, Building2, Key, 
+  MessageCircle, Menu, TrendingUp, Calendar, BookOpen
 } from "lucide-react";
 import NotificationBell from "@/components/notifications/NotificationBell";
 import { useAuth } from "@/contexts/AuthContext";
@@ -78,44 +78,6 @@ const MobileHeader = () => {
     await signOut();
   };
 
-  const getActivationStatus = () => {
-    if (!profile) return null;
-    if (profile.has_primoup_credentials) {
-      return {
-        label: 'Ha già utenza',
-        icon: <CheckCircle className="w-3 h-3" />,
-        color: 'bg-gray-100 text-gray-700'
-      };
-    }
-    switch (profile.credentials_status) {
-      case 'activated':
-        return {
-          label: 'Utenza attiva',
-          icon: <CheckCircle className="w-3 h-3" />,
-          color: 'bg-green-100 text-green-700'
-        };
-      case 'email_sent':
-        return {
-          label: 'In attesa attivazione',
-          icon: <Clock className="w-3 h-3" />,
-          color: 'bg-amber-100 text-amber-700'
-        };
-      case 'conflict':
-        return {
-          label: 'Conflitto username',
-          icon: <XCircle className="w-3 h-3" />,
-          color: 'bg-red-100 text-red-700'
-        };
-      default:
-        return {
-          label: 'In elaborazione',
-          icon: <Clock className="w-3 h-3" />,
-          color: 'bg-gray-100 text-gray-700'
-        };
-    }
-  };
-
-  const activationStatus = getActivationStatus();
 
   return (
     <header className="sticky top-0 z-40 bg-card/95 backdrop-blur-lg border-b border-border pt-12">
@@ -192,24 +154,6 @@ const MobileHeader = () => {
                       <p className="text-sm">{profile.email}</p>
                     </div>
                     
-                    {/* Username Primo Up */}
-                    <div className="space-y-1">
-                      <p className="text-xs text-muted-foreground">Username Primo Up</p>
-                      <p className="text-sm">
-                        {profile.primoup_username || <span className="text-muted-foreground italic">
-                            {profile.has_primoup_credentials ? 'Già esistente' : 'In generazione...'}
-                          </span>}
-                      </p>
-                    </div>
-                    
-                    {/* Stato Utenza */}
-                    {activationStatus && <div className="space-y-1">
-                        <p className="text-xs text-muted-foreground">Stato Utenza</p>
-                        <Badge className={`${activationStatus.color} flex items-center gap-1 w-fit`} variant="outline">
-                          {activationStatus.icon}
-                          {activationStatus.label}
-                        </Badge>
-                      </div>}
                     
                     {/* Ruolo */}
                     {role && <div className="space-y-1">
