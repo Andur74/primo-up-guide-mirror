@@ -934,7 +934,7 @@ const Auth = () => {
                         <Input
                           id="invite-code"
                           type="text"
-                          placeholder="Es: PRIMOUP2026"
+                          placeholder="Codice invito"
                           value={inviteCode}
                           onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
                           className="text-center text-lg tracking-wider"
