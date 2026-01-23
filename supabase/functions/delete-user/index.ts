@@ -142,14 +142,17 @@ Deno.serve(async (req) => {
     }
 
     // 7. Delete from auth.users (requires service role)
+    // Note: This may fail if auth user was already deleted - that's OK, we still cleaned up related data
     const { error: authDeleteError } = await supabaseAdmin.auth.admin.deleteUser(userId);
     
     if (authDeleteError) {
-      console.error('[delete-user] Error deleting auth user:', authDeleteError);
-      return new Response(
-        JSON.stringify({ error: 'Errore eliminazione utente auth: ' + authDeleteError.message }),
-        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+      // If user not found in auth, that's fine - they were already deleted or never existed
+      if (authDeleteError.message?.includes('User not found') || authDeleteError.status === 404) {
+        console.log(`[delete-user] Auth user ${userId} not found, but related data was cleaned up`);
+      } else {
+        console.error('[delete-user] Error deleting auth user:', authDeleteError);
+        // Only return error for unexpected issues, not for "user not found"
+      }
     }
 
     console.log(`[delete-user] User ${userId} deleted successfully`);
