@@ -218,11 +218,10 @@ const Auth = () => {
   const [isChangingPassword, setIsChangingPassword] = useState(false);
   const [tempUserId, setTempUserId] = useState<string | null>(null);
 
-  // Registration state
-  const [step, setStep] = useState(1);
-  const [inviteCode, setInviteCode] = useState('');
-  const [isValidatingCode, setIsValidatingCode] = useState(false);
-  const [codeValid, setCodeValid] = useState<boolean | null>(null);
+  // Registration state - start at step 2 (personal data), skip invite code
+  const [step, setStep] = useState(2);
+  const [inviteCode] = useState(''); // Keep for backwards compatibility but not required
+  const [codeValid] = useState<boolean>(true); // Always valid since we skip this step
   
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -428,52 +427,7 @@ const Auth = () => {
     setIsSendingReset(false);
   };
 
-  const validateInviteCode = async () => {
-    if (!inviteCode.trim()) {
-      toast({
-        title: 'Codice richiesto',
-        description: 'Inserisci il codice invito',
-        variant: 'destructive',
-      });
-      return;
-    }
-
-    setIsValidatingCode(true);
-
-    try {
-      const response = await supabase.functions.invoke('validate-registration', {
-        body: {
-          action: 'validate-code',
-          inviteCode: inviteCode.trim(),
-        },
-      });
-
-      if (response.error) {
-        throw new Error(response.error.message);
-      }
-
-      if (response.data?.valid) {
-        setCodeValid(true);
-        setStep(2);
-      } else {
-        setCodeValid(false);
-        toast({
-          title: 'Codice non valido',
-          description: response.data?.error || 'Il codice invito non è valido',
-          variant: 'destructive',
-        });
-      }
-    } catch (error) {
-      console.error('Validate code error:', error);
-      toast({
-        title: 'Errore',
-        description: 'Impossibile verificare il codice',
-        variant: 'destructive',
-      });
-    }
-
-    setIsValidatingCode(false);
-  };
+  // Invite code validation removed - registration is now open
 
 
   const handleNextStep = () => {
@@ -552,7 +506,6 @@ const Auth = () => {
       lastName: lastName.trim(),
       role,
       clinicIds: selectedClinics,
-      inviteCode: inviteCode.trim(),
       adminKey: role === 'admin' ? adminKey.trim() : undefined,
     });
 
@@ -919,50 +872,14 @@ const Auth = () => {
 
                 {/* Register Tab */}
                 <TabsContent value="register">
-                  {/* Step 1: Invite Code */}
-                  {step === 1 && (
-                    <div className="space-y-4">
-                      <div className="text-center mb-4">
-                        <div className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-primary/10 text-primary mb-2">
-                          1
-                        </div>
-                        <p className="text-sm text-muted-foreground">Codice Invito</p>
-                      </div>
+                  {/* Step 1 removed - registration no longer requires invite code */}
 
-                      <div className="space-y-2">
-                        <Label htmlFor="invite-code">Inserisci il codice invito</Label>
-                        <Input
-                          id="invite-code"
-                          type="text"
-                          placeholder="Codice invito"
-                          value={inviteCode}
-                          onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
-                          className="text-center text-lg tracking-wider"
-                        />
-                      </div>
-
-                      <Button 
-                        onClick={validateInviteCode}
-                        className="w-full"
-                        size="lg"
-                        disabled={isValidatingCode || !inviteCode.trim()}
-                      >
-                        {isValidatingCode ? (
-                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                        ) : (
-                          <ArrowRight className="w-4 h-4 mr-2" />
-                        )}
-                        Continua
-                      </Button>
-                    </div>
-                  )}
-
-                  {/* Step 2: Personal Data */}
+                  {/* Step 1: Personal Data */}
                   {step === 2 && (
                     <div className="space-y-4">
                       <div className="text-center mb-4">
                         <div className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-primary/10 text-primary mb-2">
-                          2
+                          1
                         </div>
                         <p className="text-sm text-muted-foreground">Dati Personali</p>
                       </div>
@@ -1023,32 +940,23 @@ const Auth = () => {
                         />
                       </div>
 
-                      <div className="flex gap-3">
-                        <Button 
-                          variant="outline"
-                          onClick={() => setStep(1)}
-                          className="flex-1"
-                        >
-                          <ArrowLeft className="w-4 h-4 mr-2" />
-                          Indietro
-                        </Button>
-                        <Button 
-                          onClick={handleNextStep}
-                          className="flex-1"
-                        >
-                          <ArrowRight className="w-4 h-4 mr-2" />
-                          Continua
-                        </Button>
-                      </div>
+                      <Button 
+                        onClick={handleNextStep}
+                        className="w-full"
+                        size="lg"
+                      >
+                        <ArrowRight className="w-4 h-4 mr-2" />
+                        Continua
+                      </Button>
                     </div>
                   )}
 
-                  {/* Step 3: Role & Clinics */}
+                  {/* Step 2: Role & Clinics */}
                   {step === 3 && (
                     <form onSubmit={handleRegister} className="space-y-4">
                       <div className="text-center mb-4">
                         <div className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-primary/10 text-primary mb-2">
-                          3
+                          2
                         </div>
                         <p className="text-sm text-muted-foreground">Ruolo e Clinica</p>
                       </div>
