@@ -32,7 +32,7 @@ const EgolessKpiTab = () => {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  const [filterClinic, setFilterClinic] = useState<string>("");
+  const [filterClinic, setFilterClinic] = useState<string>("all");
   const [filterBaseline, setFilterBaseline] = useState<boolean>(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -132,7 +132,7 @@ const EgolessKpiTab = () => {
   };
 
   const filteredKpis = kpis?.filter(kpi => {
-    if (filterClinic && kpi.clinic_id !== filterClinic) return false;
+    if (filterClinic && filterClinic !== "all" && kpi.clinic_id !== filterClinic) return false;
     if (filterBaseline && !kpi.is_baseline) return false;
     return true;
   });
@@ -152,7 +152,7 @@ const EgolessKpiTab = () => {
               <SelectValue placeholder="Tutte le cliniche" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="">Tutte</SelectItem>
+              <SelectItem value="all">Tutte</SelectItem>
               {clinics.map((c) => (
                 <SelectItem key={c.id} value={c.id}>{c.clinic}</SelectItem>
               ))}

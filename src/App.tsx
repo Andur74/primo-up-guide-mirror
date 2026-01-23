@@ -6,6 +6,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import AdminRoute from "@/components/auth/AdminRoute";
+import TutorRoute from "@/components/auth/TutorRoute";
 import AppErrorBoundary from "@/components/system/AppErrorBoundary";
 import AppLayout from "./components/layout/AppLayout";
 import EgolessHome from "./pages/EgolessHome";
@@ -16,6 +17,7 @@ import RolePlay from "./pages/RolePlay";
 import Support from "./pages/Support";
 import Install from "./pages/Install";
 import Admin from "./pages/Admin";
+import TutorAdmin from "./pages/TutorAdmin";
 import Feed from "./pages/Feed";
 import Index from "./pages/Index";
 import FAQPage from "./pages/FAQ";
@@ -53,6 +55,9 @@ const App = () => (
               
               {/* Admin Route - Protected + Admin Only */}
               <Route path="/admin" element={<AdminRoute><Admin /></AdminRoute>} />
+              
+              {/* Tutor Route - Protected + Tutor/Admin Only */}
+              <Route path="/tutor-admin" element={<TutorRoute><TutorAdmin /></TutorRoute>} />
               
               {/* Standalone Routes */}
               <Route path="/feed" element={<ProtectedRoute><Feed /></ProtectedRoute>} />

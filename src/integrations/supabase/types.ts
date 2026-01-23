@@ -803,6 +803,7 @@ export type Database = {
       }
       posts: {
         Row: {
+          author_id: string | null
           content: string | null
           created_at: string | null
           id: string
@@ -814,6 +815,7 @@ export type Database = {
           video_url: string | null
         }
         Insert: {
+          author_id?: string | null
           content?: string | null
           created_at?: string | null
           id?: string
@@ -825,6 +827,7 @@ export type Database = {
           video_url?: string | null
         }
         Update: {
+          author_id?: string | null
           content?: string | null
           created_at?: string | null
           id?: string
@@ -1413,6 +1416,7 @@ export type Database = {
         }
         Returns: number
       }
+      get_group_user_ids: { Args: { p_group_id: string }; Returns: string[] }
       get_profiles_for_messaging: {
         Args: never
         Returns: {
@@ -1435,6 +1439,10 @@ export type Database = {
         Returns: boolean
       }
       is_admin_or_hq: { Args: { _user_id: string }; Returns: boolean }
+      is_tutor_of_group: {
+        Args: { p_group_id: string; p_user_id: string }
+        Returns: boolean
+      }
     }
     Enums: {
       app_role:
