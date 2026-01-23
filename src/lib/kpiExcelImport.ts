@@ -28,7 +28,11 @@ const normalizeClinicName = (name: string): string => {
  * Parse numeric value from various formats
  * Handles: "€ 1,234", "€ 715", "1.234,56", "65.63%", "65,63%"
  */
-const parseNumericValue = (value: unknown): number | null => {
+/**
+ * Parse numeric value for currency (Ticket Medio)
+ * Handles: "€ 1,234", "€ 715", "1.234,56", etc.
+ */
+const parseCurrencyValue = (value: unknown): number | null => {
   if (value === null || value === undefined || value === '') return null;
   
   // If already a number, return it
@@ -41,23 +45,58 @@ const parseNumericValue = (value: unknown): number | null => {
   // Remove currency symbol and spaces
   strValue = strValue.replace(/€\s*/g, '').trim();
   
-  // Remove percentage symbol
-  strValue = strValue.replace(/%/g, '').trim();
-  
   // Handle European number format (1.234,56) vs US format (1,234.56)
-  // Check if there's a comma followed by exactly 2 digits at the end (European decimal)
   const europeanDecimalMatch = strValue.match(/,(\d{2})$/);
   
   if (europeanDecimalMatch) {
-    // European format: remove thousand separators (dots), replace comma with dot
     strValue = strValue.replace(/\./g, '').replace(',', '.');
   } else {
-    // US format or no decimal: remove thousand separators (commas)
     strValue = strValue.replace(/,/g, '');
   }
   
   const parsed = parseFloat(strValue);
   return isNaN(parsed) ? null : parsed;
+};
+
+/**
+ * Parse percentage value
+ * Handles: "65.63%", "65,63%", or decimal values from Excel (0.6563)
+ * Excel reads percentage-formatted cells as decimals (65% becomes 0.65)
+ */
+const parsePercentageValue = (value: unknown): number | null => {
+  if (value === null || value === undefined || value === '') return null;
+  
+  // If it's a number, check if it's a decimal (Excel auto-converts % to decimal)
+  if (typeof value === 'number') {
+    if (isNaN(value)) return null;
+    // If value is between 0 and 1 (exclusive of typical % values), it's a decimal from Excel
+    // Excel converts 70% to 0.70, so we need to multiply by 100
+    if (value > 0 && value <= 1) {
+      return value * 100;
+    }
+    // Already a percentage value (e.g., 70.13)
+    return value;
+  }
+  
+  let strValue = String(value).trim();
+  
+  // Remove percentage symbol
+  const hadPercentSign = strValue.includes('%');
+  strValue = strValue.replace(/%/g, '').trim();
+  
+  // Handle European decimal (comma)
+  strValue = strValue.replace(',', '.');
+  
+  const parsed = parseFloat(strValue);
+  if (isNaN(parsed)) return null;
+  
+  // If it had a % sign, the value is already in percentage form
+  // If no % sign and value is small (0-1), it might be a decimal
+  if (!hadPercentSign && parsed > 0 && parsed <= 1) {
+    return parsed * 100;
+  }
+  
+  return parsed;
 };
 
 /**
@@ -151,7 +190,7 @@ export const parseKpiExcel = async (file: File): Promise<KpiImportResult> => {
       };
 
       if (ticketColIndex !== -1 && row[ticketColIndex] !== undefined) {
-        const ticketValue = parseNumericValue(row[ticketColIndex]);
+        const ticketValue = parseCurrencyValue(row[ticketColIndex]);
         if (ticketValue !== null && ticketValue >= 0) {
           kpi.ticketMedio = ticketValue;
         } else if (row[ticketColIndex] !== null && row[ticketColIndex] !== '') {
@@ -160,7 +199,7 @@ export const parseKpiExcel = async (file: File): Promise<KpiImportResult> => {
       }
 
       if (acceptColIndex !== -1 && row[acceptColIndex] !== undefined) {
-        const acceptValue = parseNumericValue(row[acceptColIndex]);
+        const acceptValue = parsePercentageValue(row[acceptColIndex]);
         if (acceptValue !== null && acceptValue >= 0 && acceptValue <= 100) {
           kpi.acceptPv = acceptValue;
         } else if (row[acceptColIndex] !== null && row[acceptColIndex] !== '') {
