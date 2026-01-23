@@ -23,6 +23,7 @@ import {
   BookOpen,
   Bell,
   ClipboardList,
+  Target,
 } from "lucide-react";
 import TrainingCalendar from "@/components/admin/TrainingCalendar";
 import EmailManager from "@/components/admin/EmailManager";
@@ -685,6 +686,10 @@ const Admin = () => {
             <TabsTrigger value="surveys" className="flex items-center gap-2">
               <ClipboardList className="w-4 h-4" />
               <span className="hidden sm:inline">Sondaggi</span>
+            </TabsTrigger>
+            <TabsTrigger value="egoless" className="flex items-center gap-2 bg-primary/10">
+              <Target className="w-4 h-4" />
+              <span className="hidden sm:inline">Egoless</span>
             </TabsTrigger>
           </TabsList>
 

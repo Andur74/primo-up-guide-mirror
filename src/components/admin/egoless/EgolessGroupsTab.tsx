@@ -1,0 +1,447 @@
+import { useState, useRef } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { useEgolessGroups, useGroupClinics, useCreateGroup, useAssignTutor } from "@/hooks/useEgolessProgram";
+import { useClinicsData } from "@/hooks/useClinicsData";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
+import { parseClinicExcel, generateSampleClinicExcel, type ImportedClinic } from "@/lib/excelImport";
+import { Plus, Upload, Download, Users, Shuffle, Loader2, Eye, UserCog } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+
+const EgolessGroupsTab = () => {
+  const { data: groups, isLoading: groupsLoading } = useEgolessGroups();
+  const { clinics } = useClinicsData();
+  const createGroup = useCreateGroup();
+  const assignTutor = useAssignTutor();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
+  const [isImportOpen, setIsImportOpen] = useState(false);
+  const [isGenerateOpen, setIsGenerateOpen] = useState(false);
+  const [importedClinics, setImportedClinics] = useState<ImportedClinic[]>([]);
+  const [importErrors, setImportErrors] = useState<string[]>([]);
+  const [importWarnings, setImportWarnings] = useState<string[]>([]);
+  const [groupSize, setGroupSize] = useState(10);
+  const [generatedGroups, setGeneratedGroups] = useState<string[][]>([]);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
+
+  // Fetch tutors (users with tutor or cm role)
+  const { data: tutors } = useQuery({
+    queryKey: ['available-tutors'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('user_roles')
+        .select('user_id, role')
+        .in('role', ['tutor', 'cm', 'admin']);
+
+      if (error) throw error;
+      
+      // Fetch profiles separately
+      const userIds = data.map(r => r.user_id);
+      const { data: profiles } = await supabase
+        .from('profiles')
+        .select('id, first_name, last_name, email')
+        .in('id', userIds);
+      
+      return data.map(r => ({
+        ...r,
+        profile: profiles?.find(p => p.id === r.user_id)
+      }));
+    }
+  });
+
+  const { data: selectedGroupClinics } = useGroupClinics(selectedGroupId || undefined);
+
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const result = await parseClinicExcel(file);
+    setImportedClinics(result.data);
+    setImportErrors(result.errors);
+    setImportWarnings(result.warnings);
+    setIsImportOpen(true);
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const handleDownloadSample = () => {
+    const blob = generateSampleClinicExcel();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'template_cliniche.xlsx';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportClinics = async () => {
+    if (importedClinics.length === 0) return;
+    setIsImporting(true);
+
+    try {
+      for (const clinic of importedClinics) {
+        const { error } = await supabase.from('clinics').insert({
+          name: clinic.name,
+          area: clinic.area || null,
+          migration_date: clinic.migration_date || new Date().toISOString().split('T')[0],
+        });
+
+        if (error && !error.message.includes('duplicate')) {
+          console.error('Error importing clinic:', error);
+        }
+      }
+
+      toast({
+        title: "Import completato",
+        description: `${importedClinics.length} cliniche importate`,
+      });
+      setIsImportOpen(false);
+      setImportedClinics([]);
+      queryClient.invalidateQueries({ queryKey: ['clinics'] });
+    } catch (error) {
+      toast({
+        title: "Errore",
+        description: "Impossibile importare le cliniche",
+        variant: "destructive",
+      });
+    } finally {
+      setIsImporting(false);
+    }
+  };
+
+  const handleGenerateGroups = () => {
+    const clinicNames = clinics.map(c => c.clinic);
+    const shuffled = [...clinicNames].sort(() => Math.random() - 0.5);
+    const groups: string[][] = [];
+
+    for (let i = 0; i < shuffled.length; i += groupSize) {
+      groups.push(shuffled.slice(i, i + groupSize));
+    }
+
+    // Balance last group if too small
+    if (groups.length > 1 && groups[groups.length - 1].length < groupSize / 2) {
+      const lastGroup = groups.pop()!;
+      lastGroup.forEach((clinic, idx) => {
+        groups[idx % groups.length].push(clinic);
+      });
+    }
+
+    setGeneratedGroups(groups);
+  };
+
+  const handleConfirmGroups = async () => {
+    setIsGenerating(true);
+
+    try {
+      for (let i = 0; i < generatedGroups.length; i++) {
+        const groupName = `Gruppo ${i + 1}`;
+        
+        // Create group
+        const { data: newGroup, error: groupError } = await supabase
+          .from('egoless_groups')
+          .insert({ name: groupName })
+          .select()
+          .single();
+
+        if (groupError) throw groupError;
+
+        // Assign clinics to group
+        const groupClinics = generatedGroups[i];
+        for (const clinicName of groupClinics) {
+          const clinic = clinics.find(c => c.clinic === clinicName);
+          if (clinic) {
+            await supabase.from('egoless_group_clinics').insert({
+              group_id: newGroup.id,
+              clinic_id: clinic.id,
+            });
+          }
+        }
+      }
+
+      toast({
+        title: "Gruppi creati",
+        description: `${generatedGroups.length} gruppi creati con successo`,
+      });
+      setIsGenerateOpen(false);
+      setGeneratedGroups([]);
+      queryClient.invalidateQueries({ queryKey: ['egoless-groups'] });
+    } catch (error) {
+      console.error('Error creating groups:', error);
+      toast({
+        title: "Errore",
+        description: "Impossibile creare i gruppi",
+        variant: "destructive",
+      });
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const handleAssignTutor = async (groupId: string, tutorId: string) => {
+    try {
+      await assignTutor.mutateAsync({ groupId, tutorId });
+      toast({ title: "Tutor assegnato" });
+    } catch (error) {
+      toast({
+        title: "Errore",
+        description: "Impossibile assegnare il tutor",
+        variant: "destructive",
+      });
+    }
+  };
+
+  if (groupsLoading) {
+    return <Skeleton className="h-64 w-full" />;
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Actions */}
+      <div className="flex flex-wrap gap-2">
+        <input
+          type="file"
+          ref={fileInputRef}
+          onChange={handleFileSelect}
+          accept=".xlsx,.xls,.csv"
+          className="hidden"
+        />
+        <Button variant="outline" onClick={() => fileInputRef.current?.click()}>
+          <Upload className="w-4 h-4 mr-2" />
+          Importa Cliniche
+        </Button>
+        <Button variant="outline" onClick={handleDownloadSample}>
+          <Download className="w-4 h-4 mr-2" />
+          Scarica Template
+        </Button>
+        <Button onClick={() => setIsGenerateOpen(true)}>
+          <Shuffle className="w-4 h-4 mr-2" />
+          Genera Gruppi
+        </Button>
+      </div>
+
+      {/* Groups Table */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Users className="w-5 h-5" />
+            Gruppi ({groups?.length || 0})
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {!groups || groups.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <Users className="w-12 h-12 mx-auto mb-4 opacity-50" />
+              <p>Nessun gruppo creato. Genera i gruppi dalle cliniche disponibili.</p>
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Nome</TableHead>
+                  <TableHead>Cliniche</TableHead>
+                  <TableHead>Tutor</TableHead>
+                  <TableHead className="text-right">Azioni</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {groups.map((group) => (
+                  <TableRow key={group.id}>
+                    <TableCell className="font-medium">{group.name}</TableCell>
+                    <TableCell>
+                      <Badge variant="secondary">{group.clinics_count || '—'}</Badge>
+                    </TableCell>
+                    <TableCell>
+                      <Select
+                        value={group.tutor_id || ""}
+                        onValueChange={(value) => handleAssignTutor(group.id, value)}
+                      >
+                        <SelectTrigger className="w-48">
+                          <SelectValue placeholder="Assegna tutor">
+                            {group.tutor ? `${group.tutor.first_name} ${group.tutor.last_name}` : "Non assegnato"}
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          {tutors?.map((t) => (
+                            <SelectItem key={t.user_id} value={t.user_id}>
+                              {t.profile?.first_name} {t.profile?.last_name} ({t.role})
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setSelectedGroupId(selectedGroupId === group.id ? null : group.id)}
+                      >
+                        <Eye className="w-4 h-4" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Group Clinics Detail */}
+      {selectedGroupId && selectedGroupClinics && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Cliniche del Gruppo</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-wrap gap-2">
+              {selectedGroupClinics.map((gc) => (
+                <Badge key={gc.id} variant="outline">
+                  {gc.clinic?.name || 'Clinica'}
+                </Badge>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Import Dialog */}
+      <Dialog open={isImportOpen} onOpenChange={setIsImportOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Importa Cliniche</DialogTitle>
+          </DialogHeader>
+
+          {importErrors.length > 0 && (
+            <Alert variant="destructive">
+              <AlertDescription>
+                {importErrors.map((e, i) => <div key={i}>{e}</div>)}
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {importWarnings.length > 0 && (
+            <Alert>
+              <AlertDescription>
+                {importWarnings.map((w, i) => <div key={i}>{w}</div>)}
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {importedClinics.length > 0 && (
+            <div className="max-h-64 overflow-y-auto border rounded">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Nome</TableHead>
+                    <TableHead>Area</TableHead>
+                    <TableHead>Data</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {importedClinics.map((c, i) => (
+                    <TableRow key={i}>
+                      <TableCell>{c.name}</TableCell>
+                      <TableCell>{c.area || '—'}</TableCell>
+                      <TableCell>{c.migration_date || '—'}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsImportOpen(false)}>Annulla</Button>
+            <Button 
+              onClick={handleImportClinics} 
+              disabled={importedClinics.length === 0 || isImporting}
+            >
+              {isImporting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              Importa {importedClinics.length} cliniche
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Generate Groups Dialog */}
+      <Dialog open={isGenerateOpen} onOpenChange={setIsGenerateOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Genera Gruppi Casuali</DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Cliniche per gruppo</Label>
+              <Input
+                type="number"
+                min={5}
+                max={20}
+                value={groupSize}
+                onChange={(e) => setGroupSize(parseInt(e.target.value) || 10)}
+              />
+              <p className="text-sm text-muted-foreground">
+                {clinics.length} cliniche disponibili → circa {Math.ceil(clinics.length / groupSize)} gruppi
+              </p>
+            </div>
+
+            {generatedGroups.length === 0 ? (
+              <Button onClick={handleGenerateGroups} className="w-full">
+                <Shuffle className="w-4 h-4 mr-2" />
+                Genera Anteprima
+              </Button>
+            ) : (
+              <div className="space-y-3 max-h-64 overflow-y-auto">
+                {generatedGroups.map((group, i) => (
+                  <div key={i} className="p-3 bg-muted rounded-lg">
+                    <p className="font-medium mb-2">Gruppo {i + 1} ({group.length} cliniche)</p>
+                    <div className="flex flex-wrap gap-1">
+                      {group.map((clinic, j) => (
+                        <Badge key={j} variant="outline" className="text-xs">{clinic}</Badge>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setIsGenerateOpen(false); setGeneratedGroups([]); }}>
+              Annulla
+            </Button>
+            {generatedGroups.length > 0 && (
+              <>
+                <Button variant="outline" onClick={handleGenerateGroups}>
+                  <Shuffle className="w-4 h-4 mr-2" />
+                  Rigenera
+                </Button>
+                <Button onClick={handleConfirmGroups} disabled={isGenerating}>
+                  {isGenerating && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                  Conferma e Crea
+                </Button>
+              </>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+};
+
+export default EgolessGroupsTab;

@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import InstallAppBanner from "@/components/home/InstallAppBanner";
 import PushNotificationBanner from "@/components/home/PushNotificationBanner";
+import StoriesPreview from "@/components/stories/StoriesPreview";
 import { 
   Users, 
   Trophy, 
@@ -39,6 +40,9 @@ const EgolessHome = () => {
 
   return (
     <div className="flex flex-col min-h-full pb-20">
+      {/* Stories Section */}
+      <StoriesPreview />
+
       {/* Header Section */}
       <div className="bg-gradient-to-br from-primary/10 via-background to-secondary/10 px-4 py-6">
         <div className="mb-4">

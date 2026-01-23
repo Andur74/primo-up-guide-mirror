@@ -47,7 +47,7 @@ const StoriesPreview = () => {
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
               <span className="text-lg">🎬</span>
-              <h3 className="font-semibold text-foreground">Live dalla Migrazione</h3>
+              <h3 className="font-semibold text-foreground">Video dalla Community</h3>
             </div>
             <Link
               to="/feed"
