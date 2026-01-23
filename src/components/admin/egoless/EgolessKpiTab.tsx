@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,24 +7,42 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAllKpis, useCreateKpi } from "@/hooks/useEgolessProgram";
 import { useClinicsData } from "@/hooks/useClinicsData";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
-import { Plus, Pencil, Trash2, BarChart3, Loader2, Upload, Download, FileSpreadsheet, AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
+import { Plus, Loader2, Upload, Download, FileSpreadsheet, AlertTriangle, CheckCircle2, XCircle, TrendingUp, Star, Calendar } from "lucide-react";
 import { parseKpiExcel, generateKpiTemplate, matchClinicsWithDatabase, ImportedKpi } from "@/lib/kpiExcelImport";
+import { KpiScostamentoTable } from "./KpiScostamentoTable";
+import { KpiMonthTable } from "./KpiMonthTable";
 
 const MONTHS = [
   "Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno",
   "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"
 ];
+
+const SHORT_MONTHS = [
+  "Gen", "Feb", "Mar", "Apr", "Mag", "Giu",
+  "Lug", "Ago", "Set", "Ott", "Nov", "Dic"
+];
+
+interface KpiData {
+  id: string;
+  clinic_id: string;
+  month_number: number;
+  year: number;
+  ticket_medio_accettato: number | null;
+  accept_pv_percentage: number | null;
+  is_baseline: boolean;
+  clinic?: { name: string } | null;
+}
 
 const EgolessKpiTab = () => {
   const { data: kpis, isLoading } = useAllKpis();
@@ -35,10 +53,7 @@ const EgolessKpiTab = () => {
   const { toast } = useToast();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  // Filters
-  const [filterClinic, setFilterClinic] = useState<string>("all");
-  const [filterBaseline, setFilterBaseline] = useState<boolean>(false);
+  const [activeTab, setActiveTab] = useState("scostamento");
 
   // Single KPI Dialog
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -68,6 +83,36 @@ const EgolessKpiTab = () => {
   } | null>(null);
   const [importProgress, setImportProgress] = useState({ current: 0, total: 0, errors: 0 });
 
+  // Compute available periods from KPIs
+  const periods = useMemo(() => {
+    if (!kpis) return [];
+    
+    const periodSet = new Set<string>();
+    const hasBaseline = kpis.some(k => k.is_baseline);
+    
+    kpis.forEach(k => {
+      if (!k.is_baseline) {
+        periodSet.add(`${k.year}-${String(k.month_number).padStart(2, '0')}`);
+      }
+    });
+
+    const sorted = Array.from(periodSet).sort();
+    
+    return sorted.map(p => {
+      const [year, month] = p.split('-');
+      return {
+        key: p,
+        year: parseInt(year),
+        month: parseInt(month),
+        label: `${SHORT_MONTHS[parseInt(month) - 1]} ${year}`,
+      };
+    });
+  }, [kpis]);
+
+  const hasBaseline = useMemo(() => {
+    return kpis?.some(k => k.is_baseline) ?? false;
+  }, [kpis]);
+
   const resetForm = () => {
     setFormData({
       clinic_id: "",
@@ -85,7 +130,7 @@ const EgolessKpiTab = () => {
     setIsDialogOpen(true);
   };
 
-  const openEditDialog = (kpi: NonNullable<typeof kpis>[number]) => {
+  const openEditDialog = (kpi: KpiData) => {
     setFormData({
       clinic_id: kpi.clinic_id,
       month_number: kpi.month_number,
@@ -187,7 +232,6 @@ const EgolessKpiTab = () => {
       return;
     }
 
-    // Match with database clinics
     const dbClinics = clinics.map(c => ({ id: c.id, name: c.clinic }));
     const { matched, unmatched } = matchClinicsWithDatabase(result.data, dbClinics);
 
@@ -199,7 +243,6 @@ const EgolessKpiTab = () => {
     });
     setImportStep("preview");
     
-    // Reset file input
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -254,136 +297,85 @@ const EgolessKpiTab = () => {
     setTimeout(resetImportDialog, 200);
   };
 
-  const filteredKpis = kpis?.filter(kpi => {
-    if (filterClinic && filterClinic !== "all" && kpi.clinic_id !== filterClinic) return false;
-    if (filterBaseline && !kpi.is_baseline) return false;
-    return true;
-  });
-
   if (isLoading) {
     return <Skeleton className="h-64 w-full" />;
   }
 
   return (
     <div className="space-y-4">
-      {/* Filters and Actions */}
-      <div className="flex flex-wrap gap-4 items-end">
-        <div className="space-y-2">
-          <Label>Filtra per Clinica</Label>
-          <Select value={filterClinic} onValueChange={setFilterClinic}>
-            <SelectTrigger className="w-48">
-              <SelectValue placeholder="Tutte le cliniche" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tutte</SelectItem>
-              {clinics.map((c) => (
-                <SelectItem key={c.id} value={c.id}>{c.clinic}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Checkbox
-            id="filter-baseline"
-            checked={filterBaseline}
-            onCheckedChange={(checked) => setFilterBaseline(checked === true)}
-          />
-          <Label htmlFor="filter-baseline">Solo baseline</Label>
-        </div>
-
-        <div className="ml-auto flex gap-2">
-          <Button variant="outline" onClick={() => setIsImportDialogOpen(true)}>
-            <Upload className="w-4 h-4 mr-2" />
-            Import Excel
-          </Button>
-          <Button onClick={openCreateDialog}>
-            <Plus className="w-4 h-4 mr-2" />
-            Nuovo KPI
-          </Button>
-        </div>
+      {/* Actions */}
+      <div className="flex flex-wrap gap-4 items-center justify-end">
+        <Button variant="outline" onClick={() => setIsImportDialogOpen(true)}>
+          <Upload className="w-4 h-4 mr-2" />
+          Import Excel
+        </Button>
+        <Button onClick={openCreateDialog}>
+          <Plus className="w-4 h-4 mr-2" />
+          Nuovo KPI
+        </Button>
       </div>
 
+      {/* Tabs */}
       <Card>
-        <CardHeader>
+        <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2">
-            <BarChart3 className="w-5 h-5" />
-            KPI Cliniche ({filteredKpis?.length || 0})
+            <TrendingUp className="w-5 h-5" />
+            KPI Cliniche
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {!filteredKpis || filteredKpis.length === 0 ? (
-            <div className="text-center py-8 text-muted-foreground">
-              <BarChart3 className="w-12 h-12 mx-auto mb-4 opacity-50" />
-              <p>Nessun KPI trovato. Aggiungi i dati delle cliniche.</p>
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Clinica</TableHead>
-                  <TableHead>Periodo</TableHead>
-                  <TableHead>Ticket Medio</TableHead>
-                  <TableHead>Accept PV %</TableHead>
-                  <TableHead>Tipo</TableHead>
-                  <TableHead className="text-right">Azioni</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredKpis.map((kpi) => (
-                  <TableRow key={kpi.id}>
-                    <TableCell className="font-medium">
-                      {kpi.clinic?.name || 'Clinica'}
-                    </TableCell>
-                    <TableCell>
-                      {MONTHS[kpi.month_number - 1]} {kpi.year}
-                    </TableCell>
-                    <TableCell>
-                      {kpi.ticket_medio_accettato ? `€${kpi.ticket_medio_accettato.toFixed(2)}` : '—'}
-                    </TableCell>
-                    <TableCell>
-                      {kpi.accept_pv_percentage ? `${kpi.accept_pv_percentage.toFixed(1)}%` : '—'}
-                    </TableCell>
-                    <TableCell>
-                      {kpi.is_baseline ? (
-                        <Badge variant="outline">Baseline</Badge>
-                      ) : (
-                        <Badge variant="secondary">Mensile</Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-1">
-                        <Button variant="ghost" size="sm" onClick={() => openEditDialog(kpi)}>
-                          <Pencil className="w-4 h-4" />
-                        </Button>
-                        <AlertDialog>
-                          <AlertDialogTrigger asChild>
-                            <Button variant="ghost" size="sm" className="text-destructive">
-                              <Trash2 className="w-4 h-4" />
-                            </Button>
-                          </AlertDialogTrigger>
-                          <AlertDialogContent>
-                            <AlertDialogHeader>
-                              <AlertDialogTitle>Eliminare questo KPI?</AlertDialogTitle>
-                              <AlertDialogDescription>
-                                I dati verranno eliminati permanentemente.
-                              </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                              <AlertDialogCancel>Annulla</AlertDialogCancel>
-                              <AlertDialogAction onClick={() => handleDelete(kpi.id)}>
-                                Elimina
-                              </AlertDialogAction>
-                            </AlertDialogFooter>
-                          </AlertDialogContent>
-                        </AlertDialog>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
+          <Tabs value={activeTab} onValueChange={setActiveTab}>
+            <TabsList className="mb-4 flex-wrap h-auto gap-1">
+              <TabsTrigger value="scostamento" className="gap-1">
+                <TrendingUp className="w-4 h-4" />
+                Scostamento
+              </TabsTrigger>
+              {hasBaseline && (
+                <TabsTrigger value="baseline" className="gap-1">
+                  <Star className="w-4 h-4" />
+                  Baseline
+                </TabsTrigger>
+              )}
+              {periods.map(period => (
+                <TabsTrigger key={period.key} value={period.key} className="gap-1">
+                  <Calendar className="w-4 h-4" />
+                  {period.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+
+            <TabsContent value="scostamento">
+              <KpiScostamentoTable 
+                kpis={(kpis || []) as KpiData[]} 
+                months={SHORT_MONTHS}
+              />
+            </TabsContent>
+
+            {hasBaseline && (
+              <TabsContent value="baseline">
+                <KpiMonthTable
+                  kpis={(kpis || []) as KpiData[]}
+                  monthNumber={0}
+                  year={0}
+                  isBaseline={true}
+                  onEdit={openEditDialog}
+                  onDelete={handleDelete}
+                />
+              </TabsContent>
+            )}
+
+            {periods.map(period => (
+              <TabsContent key={period.key} value={period.key}>
+                <KpiMonthTable
+                  kpis={(kpis || []) as KpiData[]}
+                  monthNumber={period.month}
+                  year={period.year}
+                  onEdit={openEditDialog}
+                  onDelete={handleDelete}
+                />
+              </TabsContent>
+            ))}
+          </Tabs>
         </CardContent>
       </Card>
 
@@ -479,44 +471,29 @@ const EgolessKpiTab = () => {
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsDialogOpen(false)}>Annulla</Button>
             <Button onClick={handleSave} disabled={createKpi.isPending}>
-              {createKpi.isPending && (
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-              )}
-              {editingId ? "Salva" : "Crea"}
+              {createKpi.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              Salva
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Import Excel Dialog */}
-      <Dialog open={isImportDialogOpen} onOpenChange={(open) => {
-        if (!open) closeImportDialog();
-        else setIsImportDialogOpen(true);
-      }}>
+      {/* Import Dialog */}
+      <Dialog open={isImportDialogOpen} onOpenChange={(open) => !open && closeImportDialog()}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <FileSpreadsheet className="w-5 h-5" />
-              Import KPI da Excel
+              Importa KPI da Excel
             </DialogTitle>
             <DialogDescription>
-              Importa i KPI di tutte le cliniche da un file Excel
+              Importa in massa i dati KPI delle cliniche da un file Excel.
             </DialogDescription>
           </DialogHeader>
 
           {importStep === "upload" && (
-            <div className="space-y-4">
-              <Alert>
-                <AlertDescription>
-                  <p className="mb-2">Il file Excel deve avere le colonne:</p>
-                  <ul className="list-disc list-inside text-sm space-y-1">
-                    <li><strong>Nome Clinica</strong> - deve corrispondere esattamente ai nomi nel sistema</li>
-                    <li><strong>Ticket Medio (€)</strong> - valore numerico</li>
-                    <li><strong>Accept PV (%)</strong> - percentuale (0-100)</li>
-                  </ul>
-                </AlertDescription>
-              </Alert>
-
+            <div className="space-y-6">
+              {/* Settings */}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>Mese di riferimento</Label>
@@ -549,39 +526,51 @@ const EgolessKpiTab = () => {
 
               <div className="flex items-center gap-2">
                 <Checkbox
-                  id="import-baseline"
+                  id="import-is-baseline"
                   checked={importSettings.is_baseline}
                   onCheckedChange={(checked) => setImportSettings({ ...importSettings, is_baseline: checked === true })}
                 />
-                <Label htmlFor="import-baseline">Importa come valori baseline</Label>
+                <Label htmlFor="import-is-baseline">Importa come dati baseline</Label>
               </div>
 
-              <div className="flex gap-2">
-                <Button variant="outline" onClick={handleDownloadTemplate}>
-                  <Download className="w-4 h-4 mr-2" />
-                  Scarica Template
-                </Button>
-                
-                <Button onClick={() => fileInputRef.current?.click()}>
-                  <Upload className="w-4 h-4 mr-2" />
-                  Seleziona File Excel
-                </Button>
+              {/* Template download */}
+              <Alert>
+                <FileSpreadsheet className="h-4 w-4" />
+                <AlertDescription className="flex items-center justify-between">
+                  <span>Scarica il template Excel per l'importazione</span>
+                  <Button variant="outline" size="sm" onClick={handleDownloadTemplate}>
+                    <Download className="w-4 h-4 mr-2" />
+                    Template
+                  </Button>
+                </AlertDescription>
+              </Alert>
+
+              {/* File upload */}
+              <div className="border-2 border-dashed rounded-lg p-8 text-center">
+                <Upload className="w-12 h-12 mx-auto mb-4 text-muted-foreground" />
+                <p className="text-muted-foreground mb-4">
+                  Trascina il file Excel qui o clicca per selezionarlo
+                </p>
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept=".xlsx,.xls,.csv"
+                  accept=".xlsx,.xls"
                   className="hidden"
                   onChange={handleFileSelect}
                 />
+                <Button variant="outline" onClick={() => fileInputRef.current?.click()}>
+                  Seleziona file
+                </Button>
               </div>
             </div>
           )}
 
           {importStep === "preview" && importData && (
             <div className="space-y-4">
+              {/* Errors */}
               {importData.errors.length > 0 && (
                 <Alert variant="destructive">
-                  <XCircle className="w-4 h-4" />
+                  <XCircle className="h-4 w-4" />
                   <AlertDescription>
                     <ul className="list-disc list-inside">
                       {importData.errors.map((err, i) => (
@@ -592,9 +581,10 @@ const EgolessKpiTab = () => {
                 </Alert>
               )}
 
+              {/* Warnings */}
               {importData.warnings.length > 0 && (
                 <Alert>
-                  <AlertTriangle className="w-4 h-4" />
+                  <AlertTriangle className="h-4 w-4" />
                   <AlertDescription>
                     <ul className="list-disc list-inside text-sm">
                       {importData.warnings.slice(0, 5).map((warn, i) => (
@@ -608,93 +598,89 @@ const EgolessKpiTab = () => {
                 </Alert>
               )}
 
+              {/* Matched */}
               {importData.matched.length > 0 && (
                 <div>
-                  <p className="text-sm font-medium mb-2 flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-green-500" />
-                    {importData.matched.length} cliniche riconosciute
-                  </p>
-                  <ScrollArea className="h-48 border rounded-md">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Clinica</TableHead>
-                          <TableHead>Ticket Medio</TableHead>
-                          <TableHead>Accept PV</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {importData.matched.map((item, i) => (
-                          <TableRow key={i}>
-                            <TableCell>{item.clinicName}</TableCell>
-                            <TableCell>{item.kpi.ticketMedio ? `€${item.kpi.ticketMedio.toFixed(2)}` : '—'}</TableCell>
-                            <TableCell>{item.kpi.acceptPv ? `${item.kpi.acceptPv.toFixed(1)}%` : '—'}</TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </ScrollArea>
-                </div>
-              )}
-
-              {importData.unmatched.length > 0 && (
-                <div>
-                  <p className="text-sm font-medium mb-2 flex items-center gap-2 text-amber-600">
-                    <AlertTriangle className="w-4 h-4" />
-                    {importData.unmatched.length} cliniche non riconosciute (saranno ignorate)
-                  </p>
-                  <ScrollArea className="h-24 border rounded-md border-amber-200 bg-amber-50">
-                    <div className="p-2 text-sm">
-                      {importData.unmatched.map((item, i) => (
-                        <span key={i} className="inline-block mr-2 mb-1 px-2 py-0.5 bg-amber-100 rounded text-amber-700">
-                          {item.clinicName}
-                        </span>
+                  <div className="flex items-center gap-2 mb-2">
+                    <CheckCircle2 className="w-4 h-4 text-green-600" />
+                    <span className="font-medium">{importData.matched.length} cliniche trovate</span>
+                  </div>
+                  <ScrollArea className="h-48 border rounded-lg">
+                    <div className="p-2 space-y-1">
+                      {importData.matched.map((item, i) => (
+                        <div key={i} className="flex justify-between text-sm p-2 bg-muted/50 rounded">
+                          <span>{item.clinicName}</span>
+                          <span className="text-muted-foreground">
+                            €{item.kpi.ticketMedio?.toFixed(0) || '—'} | {item.kpi.acceptPv?.toFixed(1) || '—'}%
+                          </span>
+                        </div>
                       ))}
                     </div>
                   </ScrollArea>
                 </div>
               )}
 
-              <div className="flex gap-2 justify-end">
-                <Button variant="outline" onClick={resetImportDialog}>
-                  Indietro
-                </Button>
+              {/* Unmatched */}
+              {importData.unmatched.length > 0 && (
+                <div>
+                  <div className="flex items-center gap-2 mb-2">
+                    <AlertTriangle className="w-4 h-4 text-amber-600" />
+                    <span className="font-medium text-amber-600">
+                      {importData.unmatched.length} cliniche non trovate nel database
+                    </span>
+                  </div>
+                  <ScrollArea className="h-32 border border-amber-200 rounded-lg bg-amber-50/50">
+                    <div className="p-2 space-y-1">
+                      {importData.unmatched.map((item, i) => (
+                        <div key={i} className="text-sm p-2 text-amber-800">
+                          {item.clinicName}
+                        </div>
+                      ))}
+                    </div>
+                  </ScrollArea>
+                </div>
+              )}
+
+              <DialogFooter>
+                <Button variant="outline" onClick={resetImportDialog}>Indietro</Button>
                 <Button 
-                  onClick={handleImportConfirm} 
+                  onClick={handleImportConfirm}
                   disabled={importData.matched.length === 0}
                 >
                   Importa {importData.matched.length} KPI
                 </Button>
-              </div>
+              </DialogFooter>
             </div>
           )}
 
           {importStep === "importing" && (
-            <div className="py-8 text-center space-y-4">
-              <Loader2 className="w-12 h-12 animate-spin mx-auto text-primary" />
-              <p className="text-lg font-medium">Importazione in corso...</p>
-              <p className="text-sm text-muted-foreground">
-                {importProgress.current} / {importProgress.total} KPI importati
-                {importProgress.errors > 0 && (
-                  <span className="text-destructive ml-2">({importProgress.errors} errori)</span>
-                )}
-              </p>
+            <div className="py-8 space-y-4">
+              <div className="text-center">
+                <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4" />
+                <p className="font-medium">Importazione in corso...</p>
+                <p className="text-sm text-muted-foreground">
+                  {importProgress.current} / {importProgress.total}
+                </p>
+              </div>
+              <Progress value={(importProgress.current / importProgress.total) * 100} />
             </div>
           )}
 
           {importStep === "done" && (
             <div className="py-8 text-center space-y-4">
-              <CheckCircle2 className="w-12 h-12 mx-auto text-green-500" />
-              <p className="text-lg font-medium">Importazione completata!</p>
-              <p className="text-sm text-muted-foreground">
-                {importProgress.current - importProgress.errors} KPI importati con successo
+              <CheckCircle2 className="w-12 h-12 text-green-600 mx-auto" />
+              <div>
+                <p className="font-medium text-lg">Importazione completata!</p>
+                <p className="text-muted-foreground">
+                  {importProgress.total - importProgress.errors} KPI importati con successo.
+                </p>
                 {importProgress.errors > 0 && (
-                  <span className="text-destructive block">{importProgress.errors} errori</span>
+                  <p className="text-amber-600">
+                    {importProgress.errors} errori durante l'importazione.
+                  </p>
                 )}
-              </p>
-              <Button onClick={closeImportDialog}>
-                Chiudi
-              </Button>
+              </div>
+              <Button onClick={closeImportDialog}>Chiudi</Button>
             </div>
           )}
         </DialogContent>
