@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,7 +14,7 @@ import { useClinicsData } from "@/hooks/useClinicsData";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { parseClinicExcel, generateSampleClinicExcel, type ImportedClinic } from "@/lib/excelImport";
-import { Plus, Upload, Download, Users, Shuffle, Loader2, Eye, UserCog } from "lucide-react";
+import { Plus, Upload, Download, Users, Shuffle, Loader2, Eye, UserCog, Search, Filter } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 const EgolessGroupsTab = () => {
@@ -36,6 +36,10 @@ const EgolessGroupsTab = () => {
   const [generatedGroups, setGeneratedGroups] = useState<string[][]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
+  
+  // Filters for clinic list
+  const [nameFilter, setNameFilter] = useState("");
+  const [amFilter, setAmFilter] = useState<string>("all");
 
   // Fetch tutors (users with tutor or cm role)
   const { data: tutors } = useQuery({
@@ -97,7 +101,7 @@ const EgolessGroupsTab = () => {
       for (const clinic of importedClinics) {
         const { error } = await supabase.from('clinics').insert({
           name: clinic.name,
-          area: clinic.area || null,
+          area: clinic.am || clinic.area || null, // Store AM in area field for now
           migration_date: clinic.migration_date || new Date().toISOString().split('T')[0],
         });
 
@@ -123,6 +127,26 @@ const EgolessGroupsTab = () => {
       setIsImporting(false);
     }
   };
+
+  // Get unique AM values for filter dropdown
+  const uniqueAMs = useMemo(() => {
+    const ams = clinics
+      .map(c => c.area)
+      .filter((am): am is string => !!am && am.trim() !== "")
+      .map(am => am.toUpperCase());
+    return [...new Set(ams)].sort();
+  }, [clinics]);
+
+  // Filtered clinics based on name and AM
+  const filteredClinics = useMemo(() => {
+    return clinics.filter(clinic => {
+      const matchesName = nameFilter === "" || 
+        clinic.clinic.toLowerCase().includes(nameFilter.toLowerCase());
+      const matchesAM = amFilter === "all" || 
+        (clinic.area && clinic.area.toUpperCase() === amFilter);
+      return matchesName && matchesAM;
+    });
+  }, [clinics, nameFilter, amFilter]);
 
   const handleGenerateGroups = () => {
     const clinicNames = clinics.map(c => c.clinic);
@@ -311,13 +335,82 @@ const EgolessGroupsTab = () => {
             <div className="flex flex-wrap gap-2">
               {selectedGroupClinics.map((gc) => (
                 <Badge key={gc.id} variant="outline">
-                  {gc.clinic?.name || 'Clinica'}
+                  {gc.clinic?.name || 'Clinica'} {gc.clinic?.area && <span className="ml-1 text-muted-foreground">({gc.clinic.area})</span>}
                 </Badge>
               ))}
             </div>
           </CardContent>
         </Card>
       )}
+
+      {/* Clinics List with Filters */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Filter className="w-5 h-5" />
+            Elenco Cliniche ({filteredClinics.length}/{clinics.length})
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {/* Filters */}
+          <div className="flex flex-wrap gap-4">
+            <div className="flex-1 min-w-[200px]">
+              <Label className="text-sm text-muted-foreground mb-1 block">Cerca per nome</Label>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <Input
+                  placeholder="Filtra per nome clinica..."
+                  value={nameFilter}
+                  onChange={(e) => setNameFilter(e.target.value)}
+                  className="pl-9"
+                />
+              </div>
+            </div>
+            <div className="w-48">
+              <Label className="text-sm text-muted-foreground mb-1 block">Filtra per AM</Label>
+              <Select value={amFilter} onValueChange={setAmFilter}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Tutti gli AM" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tutti gli AM</SelectItem>
+                  {uniqueAMs.map((am) => (
+                    <SelectItem key={am} value={am}>{am}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          {/* Clinics Table */}
+          {filteredClinics.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <p>Nessuna clinica trovata con i filtri selezionati.</p>
+            </div>
+          ) : (
+            <div className="max-h-96 overflow-y-auto border rounded">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Nome Clinica</TableHead>
+                    <TableHead>AM</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredClinics.map((clinic) => (
+                    <TableRow key={clinic.id}>
+                      <TableCell className="font-medium">{clinic.clinic}</TableCell>
+                      <TableCell>
+                        <Badge variant="secondary">{clinic.area || '—'}</Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Import Dialog */}
       <Dialog open={isImportOpen} onOpenChange={setIsImportOpen}>
@@ -347,17 +440,17 @@ const EgolessGroupsTab = () => {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Nome</TableHead>
+                    <TableHead>Nome Clinica</TableHead>
+                    <TableHead>AM</TableHead>
                     <TableHead>Area</TableHead>
-                    <TableHead>Data</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {importedClinics.map((c, i) => (
                     <TableRow key={i}>
-                      <TableCell>{c.name}</TableCell>
+                      <TableCell className="font-medium">{c.name}</TableCell>
+                      <TableCell><Badge variant="secondary">{c.am || '—'}</Badge></TableCell>
                       <TableCell>{c.area || '—'}</TableCell>
-                      <TableCell>{c.migration_date || '—'}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
