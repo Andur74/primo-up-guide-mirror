@@ -49,7 +49,7 @@ const EgolessRoleplayTab = () => {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  const [filterGroup, setFilterGroup] = useState<string>("");
+  const [filterGroup, setFilterGroup] = useState<string>("__all__");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [editLinkSessionId, setEditLinkSessionId] = useState<string | null>(null);
@@ -324,7 +324,7 @@ const EgolessRoleplayTab = () => {
     }
   };
 
-  const filteredSessions = filterGroup 
+  const filteredSessions = filterGroup && filterGroup !== "__all__"
     ? sessions?.filter(s => s.group_id === filterGroup)
     : sessions;
 
@@ -345,7 +345,7 @@ const EgolessRoleplayTab = () => {
               <SelectValue placeholder="Tutti i gruppi" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="">Tutti</SelectItem>
+              <SelectItem value="__all__">Tutti</SelectItem>
               {groups?.map((g) => (
                 <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>
               ))}
