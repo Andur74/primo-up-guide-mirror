@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Mail, FileEdit, Send, History, AlertTriangle } from 'lucide-react';
+import { Mail, FileEdit, Send, History } from 'lucide-react';
 import TemplateEditor from './TemplateEditor';
 import NewsletterComposer from './NewsletterComposer';
 import EmailHistory from './EmailHistory';
-import MigrationReminderManager from './MigrationReminderManager';
 
 const EmailManager: React.FC = () => {
   const [activeTab, setActiveTab] = useState('templates');
@@ -24,7 +23,7 @@ const EmailManager: React.FC = () => {
         </CardHeader>
         <CardContent>
           <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="grid w-full grid-cols-4">
+            <TabsList className="grid w-full grid-cols-3">
               <TabsTrigger value="templates" className="flex items-center gap-2">
                 <FileEdit className="h-4 w-4" />
                 Template
@@ -32,10 +31,6 @@ const EmailManager: React.FC = () => {
               <TabsTrigger value="newsletter" className="flex items-center gap-2">
                 <Send className="h-4 w-4" />
                 Newsletter
-              </TabsTrigger>
-              <TabsTrigger value="migration" className="flex items-center gap-2">
-                <AlertTriangle className="h-4 w-4" />
-                Migrazione
               </TabsTrigger>
               <TabsTrigger value="history" className="flex items-center gap-2">
                 <History className="h-4 w-4" />
@@ -49,10 +44,6 @@ const EmailManager: React.FC = () => {
 
             <TabsContent value="newsletter" className="mt-6">
               <NewsletterComposer />
-            </TabsContent>
-
-            <TabsContent value="migration" className="mt-6">
-              <MigrationReminderManager />
             </TabsContent>
 
             <TabsContent value="history" className="mt-6">
