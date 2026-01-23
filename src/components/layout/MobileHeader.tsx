@@ -1,27 +1,76 @@
 import { useState } from "react";
 import logoEgolessSales from "@/assets/logo-egoless-sales.jpeg";
 import { Link } from "react-router-dom";
-import { Settings, LogOut, User, Building2, CheckCircle, Clock, XCircle, Key, MessageCircle } from "lucide-react";
+import { 
+  Settings, LogOut, User, Building2, CheckCircle, Clock, XCircle, Key, 
+  MessageCircle, Menu, X, TrendingUp, Calendar, BookOpen, Trophy
+} from "lucide-react";
 import NotificationBell from "@/components/notifications/NotificationBell";
-import { GlobalSearchTrigger } from "@/components/search/GlobalSearch";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ChangePasswordDialog } from "@/components/profile/ChangePasswordDialog";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+
 const ROLE_LABELS: Record<string, string> = {
   tutor: 'Tutor',
   cm: 'Clinic Manager',
   am: 'Area Manager',
   admin: 'Admin',
 };
+
 const ROLE_COLORS: Record<string, string> = {
   tutor: 'bg-emerald-500',
   cm: 'bg-blue-500',
   am: 'bg-purple-500',
   admin: 'bg-red-500',
 };
+
+const quickActions = [
+  {
+    to: "/group",
+    icon: MessageCircle,
+    iconBg: "bg-primary/10",
+    iconColor: "text-primary",
+    title: "Chat del Gruppo",
+    description: "Discuti con il tuo team"
+  },
+  {
+    to: "/leaderboard",
+    icon: TrendingUp,
+    iconBg: "bg-accent/10",
+    iconColor: "text-accent",
+    title: "Classifiche",
+    description: "Ranking cliniche e gruppi"
+  },
+  {
+    to: "/roleplay",
+    icon: Calendar,
+    iconBg: "bg-secondary/10",
+    iconColor: "text-secondary",
+    title: "Role Play",
+    description: "Sessioni formative"
+  },
+  {
+    to: "/materials",
+    icon: BookOpen,
+    iconBg: "bg-violet-500/10",
+    iconColor: "text-violet-500",
+    title: "Materiali",
+    description: "Corsi e risorse"
+  },
+  {
+    to: "/support",
+    icon: Trophy,
+    iconBg: "bg-amber-500/10",
+    iconColor: "text-amber-500",
+    title: "Supporto",
+    description: "Aiuto e FAQ"
+  }
+];
+
 const MobileHeader = () => {
   const {
     signOut,
@@ -31,10 +80,12 @@ const MobileHeader = () => {
     isAdmin
   } = useAuth();
   const [showPasswordDialog, setShowPasswordDialog] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   
   const handleLogout = async () => {
     await signOut();
   };
+
   const getActivationStatus = () => {
     if (!profile) return null;
     if (profile.has_primoup_credentials) {
@@ -71,17 +122,53 @@ const MobileHeader = () => {
         };
     }
   };
+
   const activationStatus = getActivationStatus();
-  return <header className="sticky top-0 z-40 bg-card/95 backdrop-blur-lg border-b border-border pt-12">
+
+  return (
+    <header className="sticky top-0 z-40 bg-card/95 backdrop-blur-lg border-b border-border pt-12">
       <div className="flex items-center justify-between h-16 px-4">
-        <Link to="/" className="flex items-center flex-shrink min-w-0">
+        {/* Hamburger Menu */}
+        <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+          <SheetTrigger asChild>
+            <Button variant="ghost" size="icon" className="w-10 h-10 mr-2 flex-shrink-0">
+              <Menu className="h-6 w-6 text-foreground" />
+            </Button>
+          </SheetTrigger>
+          <SheetContent side="left" className="w-80 p-0">
+            <SheetHeader className="p-4 border-b bg-gradient-to-r from-primary/10 to-secondary/10">
+              <SheetTitle className="text-left">Menu</SheetTitle>
+            </SheetHeader>
+            <div className="p-4 space-y-2">
+              <p className="text-xs text-muted-foreground uppercase tracking-wider mb-3">
+                Azioni Rapide
+              </p>
+              {quickActions.map((action) => (
+                <Link
+                  key={action.to}
+                  to={action.to}
+                  onClick={() => setMenuOpen(false)}
+                  className="flex items-center gap-3 p-3 rounded-xl hover:bg-muted transition-colors"
+                >
+                  <div className={`w-10 h-10 rounded-full ${action.iconBg} flex items-center justify-center`}>
+                    <action.icon className={`w-5 h-5 ${action.iconColor}`} />
+                  </div>
+                  <div>
+                    <p className="font-medium text-foreground">{action.title}</p>
+                    <p className="text-xs text-muted-foreground">{action.description}</p>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </SheetContent>
+        </Sheet>
+
+        {/* Logo */}
+        <Link to="/" className="flex items-center flex-shrink min-w-0 flex-1">
           <img src={logoEgolessSales} alt="Egoless for Sales" className="h-14 w-auto flex-shrink-0" />
         </Link>
 
         <div className="flex items-center gap-0.5 flex-shrink-0">
-          {/* Global Search */}
-          <GlobalSearchTrigger />
-          
           {/* Notification Bell */}
           <NotificationBell />
 
@@ -210,6 +297,8 @@ const MobileHeader = () => {
           </DropdownMenu>
         </div>
       </div>
-    </header>;
+    </header>
+  );
 };
+
 export default MobileHeader;
