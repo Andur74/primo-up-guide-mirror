@@ -75,12 +75,12 @@ const EgolessReportsTab = () => {
       <div className="flex items-end gap-4">
         <div className="space-y-2">
           <Label>Filtra per Gruppo</Label>
-          <Select value={filterGroup} onValueChange={setFilterGroup}>
+          <Select value={filterGroup || "__all__"} onValueChange={(v) => setFilterGroup(v === "__all__" ? "" : v)}>
             <SelectTrigger className="w-48">
               <SelectValue placeholder="Tutti i gruppi" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="">Tutti</SelectItem>
+              <SelectItem value="__all__">Tutti</SelectItem>
               {groups?.map((g) => (
                 <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>
               ))}
