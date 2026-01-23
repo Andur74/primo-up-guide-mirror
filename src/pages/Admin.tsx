@@ -658,7 +658,7 @@ const Admin = () => {
             </TabsTrigger>
             <TabsTrigger value="training" className="flex items-center gap-2">
               <CalendarIcon className="w-4 h-4" />
-              <span className="hidden sm:inline">Formazione</span>
+              <span className="hidden sm:inline">Role Play</span>
             </TabsTrigger>
             <TabsTrigger value="tutorials" className="flex items-center gap-2">
               <GraduationCap className="w-4 h-4" />

@@ -71,7 +71,7 @@ const DayEvents = ({ date, events, migrations, onAddClick, onEditEvent, onDelete
         <p className="text-sm">Nessun evento per questo giorno</p>
         <Button size="sm" className="mt-4" onClick={onAddClick}>
           <Plus className="w-4 h-4 mr-1" />
-          Aggiungi formazione
+          Aggiungi role play
         </Button>
       </div>
     );
@@ -136,7 +136,7 @@ const DayEvents = ({ date, events, migrations, onAddClick, onEditEvent, onDelete
                       : "text-emerald-700 dark:text-emerald-300"
                   )}
                 >
-                  {event.event_type === "aula" ? "Formazione Aula" : "Formazione Clinica"}
+                  {event.event_type === "aula" ? "Role Play Aula" : "Role Play Clinica"}
                 </span>
               </div>
               <div className="flex items-center gap-1">
@@ -211,7 +211,7 @@ const DayEvents = ({ date, events, migrations, onAddClick, onEditEvent, onDelete
 
         <Button size="sm" variant="outline" className="w-full mt-2" onClick={onAddClick}>
           <Plus className="w-4 h-4 mr-1" />
-          Aggiungi formazione
+          Aggiungi role play
         </Button>
       </div>
     </ScrollArea>
@@ -490,11 +490,11 @@ const TrainingCalendar = () => {
             </div>
             <div className="flex items-center gap-2">
               <div className="w-3 h-3 rounded-full bg-blue-500" />
-              <span className="text-sm">Formazione in Aula</span>
+              <span className="text-sm">Role Play Aula</span>
             </div>
             <div className="flex items-center gap-2">
               <div className="w-3 h-3 rounded-full bg-emerald-500" />
-              <span className="text-sm">Formazione in Clinica</span>
+              <span className="text-sm">Role Play Clinica</span>
             </div>
           </div>
         </CardContent>
@@ -507,7 +507,7 @@ const TrainingCalendar = () => {
             <div className="flex items-center justify-between flex-wrap gap-2">
               <CardTitle className="flex items-center gap-2">
                 <CalendarIcon className="w-5 h-5" />
-                Calendario Formazione
+                Calendario Role Play
               </CardTitle>
               <div className="flex items-center gap-2">
                 <Button

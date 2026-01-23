@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { useAllKpis, useCreateKpi, useUpdateKpi } from "@/hooks/useEgolessProgram";
+import { useAllKpis, useCreateKpi, useUpdateKpi, KpiWithClinic } from "@/hooks/useEgolessProgram";
 import { useClinicsData } from "@/hooks/useClinicsData";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -204,7 +204,7 @@ const EgolessKpiTab = () => {
                 {filteredKpis.map((kpi) => (
                   <TableRow key={kpi.id}>
                     <TableCell className="font-medium">
-                      {(kpi as { clinic?: { name: string } }).clinic?.name || 'Clinica'}
+                      {kpi.clinic?.name || 'Clinica'}
                     </TableCell>
                     <TableCell>
                       {MONTHS[kpi.month_number - 1]} {kpi.year}
