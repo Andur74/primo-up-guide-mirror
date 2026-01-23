@@ -3,7 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 
 // VAPID public key - this should match the one in the edge function
-const VAPID_PUBLIC_KEY = 'BOpnC9CUuzYY0_Euei1dwuWw7OybUFBaONvUw9uu5LGkRFflKzZBXNAbwyCgbEKWqpmUiRdeRIBvhXc0fB9NSCs';
+const VAPID_PUBLIC_KEY = 'BGWKXrI85sNFtU0b-PLPek2HXNpFUpzK_3wpXHKP3dfwqhZ4BiKiOETn0pbFCe1hhdRWNPIwKJ-J3Bym7_fF2Zw';
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
