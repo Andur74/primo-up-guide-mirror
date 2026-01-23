@@ -9,7 +9,7 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const FROM_EMAIL = "Primo Up <no-reply@primogroup.it>";
+const FROM_EMAIL = "Egoless 2026 <no-reply@primogroup.it>";
 
 interface TrainingData {
   event_date: string;
