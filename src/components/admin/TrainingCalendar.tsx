@@ -25,46 +25,23 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Checkbox } from "@/components/ui/checkbox";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { useTrainingEvents, TrainingEvent, TrainingEventInsert, ParticipantData } from "@/hooks/useTrainingEvents";
-import { useClinicsQuery } from "@/hooks/useClinicsData";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import ParticipantSelector from "./ParticipantSelector";
 import { exportTrainingCalendarToExcel } from "@/lib/excelExport";
 
-// Parse Italian date format (e.g., "12-gen", "02-feb") to Date
-const parseItalianDate = (dateStr: string): Date | null => {
-  const months: Record<string, number> = {
-    gen: 0, feb: 1, mar: 2, apr: 3, mag: 4, giu: 5,
-    lug: 6, ago: 7, set: 8, ott: 9, nov: 10, dic: 11,
-  };
-
-  const match = dateStr.match(/^(\d{1,2})-(\w{3})$/);
-  if (!match) return null;
-
-  const day = parseInt(match[1], 10);
-  const monthStr = match[2].toLowerCase();
-  const month = months[monthStr];
-
-  if (month === undefined) return null;
-
-  // Assume year is 2026 for migrations
-  return new Date(2026, month, day);
-};
-
 interface DayEventsProps {
   date: Date;
   events: TrainingEvent[];
-  migrations: { clinic: string; date: Date; isNewOpening: boolean }[];
   onAddClick: () => void;
   onEditEvent: (event: TrainingEvent) => void;
   onDeleteEvent: (event: TrainingEvent) => void;
 }
 
-const DayEvents = ({ date, events, migrations, onAddClick, onEditEvent, onDeleteEvent }: DayEventsProps) => {
+const DayEvents = ({ date, events, onAddClick, onEditEvent, onDeleteEvent }: DayEventsProps) => {
   const dayEvents = events.filter((e) => isSameDay(parseISO(e.event_date), date));
-  const dayMigrations = migrations.filter((m) => isSameDay(m.date, date));
 
-  if (dayEvents.length === 0 && dayMigrations.length === 0) {
+  if (dayEvents.length === 0) {
     return (
       <div className="text-center py-8 text-muted-foreground">
         <CalendarIcon className="w-8 h-8 mx-auto mb-2 opacity-50" />
@@ -80,35 +57,6 @@ const DayEvents = ({ date, events, migrations, onAddClick, onEditEvent, onDelete
   return (
     <ScrollArea className="h-[300px]">
       <div className="space-y-3 p-1">
-        {/* Migrations and New Openings */}
-        {dayMigrations.map((migration) => (
-          <div
-            key={migration.clinic}
-            className={cn(
-              "p-3 rounded-lg border",
-              migration.isNewOpening 
-                ? "bg-purple-500/10 border-purple-500/30" 
-                : "bg-orange-500/10 border-orange-500/30"
-            )}
-          >
-            <div className="flex items-center gap-2">
-              <div className={cn(
-                "w-3 h-3 rounded-full",
-                migration.isNewOpening ? "bg-purple-500" : "bg-orange-500"
-              )} />
-              <span className={cn(
-                "font-medium",
-                migration.isNewOpening 
-                  ? "text-purple-700 dark:text-purple-300" 
-                  : "text-orange-700 dark:text-orange-300"
-              )}>
-                {migration.isNewOpening ? "Nuova Apertura" : "Migrazione"}
-              </span>
-            </div>
-            <p className="mt-1 text-sm text-foreground">{migration.clinic}</p>
-          </div>
-        ))}
-
         {/* Training Events */}
         {dayEvents.map((event) => (
           <div
@@ -241,18 +189,6 @@ const TrainingCalendar = () => {
 
   const { events, addEvent, updateEvent, deleteEvent } = useTrainingEvents();
   const { toast } = useToast();
-  const { data: clinicsData = [] } = useClinicsQuery();
-
-  // Get migration dates from clinics
-  const migrations = useMemo(() => {
-    return clinicsData
-      .map((c) => ({
-        clinic: c.clinic,
-        date: parseItalianDate(c.date),
-        isNewOpening: c.area === 'Nuova Apertura',
-      }))
-      .filter((m): m is { clinic: string; date: Date; isNewOpening: boolean } => m.date !== null);
-  }, [clinicsData]);
 
   const days = useMemo(() => {
     const start = startOfMonth(currentMonth);
@@ -464,13 +400,11 @@ const TrainingCalendar = () => {
   };
 
   const getDayIndicators = (day: Date) => {
-    const hasMigration = migrations.some((m) => isSameDay(m.date, day) && !m.isNewOpening);
-    const hasNewOpening = migrations.some((m) => isSameDay(m.date, day) && m.isNewOpening);
     const dayEvents = events.filter((e) => isSameDay(parseISO(e.event_date), day));
     const hasAula = dayEvents.some((e) => e.event_type === "aula");
     const hasClinica = dayEvents.some((e) => e.event_type === "clinica");
 
-    return { hasMigration, hasNewOpening, hasAula, hasClinica };
+    return { hasAula, hasClinica };
   };
 
   return (
@@ -480,14 +414,6 @@ const TrainingCalendar = () => {
         <CardContent className="p-4">
           <div className="flex flex-wrap gap-4 items-center">
             <span className="text-sm font-medium text-muted-foreground">Legenda:</span>
-            <div className="flex items-center gap-2">
-              <div className="w-3 h-3 rounded-full bg-orange-500" />
-              <span className="text-sm">Migrazione</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-3 h-3 rounded-full bg-purple-500" />
-              <span className="text-sm">Nuova Apertura</span>
-            </div>
             <div className="flex items-center gap-2">
               <div className="w-3 h-3 rounded-full bg-blue-500" />
               <span className="text-sm">Role Play Aula</span>
@@ -570,7 +496,7 @@ const TrainingCalendar = () => {
 
               {/* Day cells */}
               {days.map((day) => {
-                const { hasMigration, hasNewOpening, hasAula, hasClinica } = getDayIndicators(day);
+                const { hasAula, hasClinica } = getDayIndicators(day);
                 const isSelected = selectedDate && isSameDay(day, selectedDate);
                 const isTodayDate = isToday(day);
 
@@ -599,12 +525,6 @@ const TrainingCalendar = () => {
 
                     {/* Event indicators */}
                     <div className="absolute bottom-1 left-1/2 -translate-x-1/2 flex gap-0.5">
-                      {hasMigration && (
-                        <div className="w-2 h-2 rounded-full bg-orange-500" />
-                      )}
-                      {hasNewOpening && (
-                        <div className="w-2 h-2 rounded-full bg-purple-500" />
-                      )}
                       {hasAula && (
                         <div className="w-2 h-2 rounded-full bg-blue-500" />
                       )}
@@ -633,7 +553,6 @@ const TrainingCalendar = () => {
               <DayEvents
                 date={selectedDate}
                 events={events}
-                migrations={migrations}
                 onAddClick={handleAddClick}
                 onEditEvent={handleEditEvent}
                 onDeleteEvent={handleDeleteEvent}

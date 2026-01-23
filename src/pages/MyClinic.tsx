@@ -92,7 +92,9 @@ const MyClinic = () => {
                     <SelectItem key={clinic.clinic} value={clinic.clinic} className="py-2">
                       <div className="flex items-center justify-between w-full gap-4">
                         <span>{clinic.clinic}</span>
-                        <span className="text-xs text-muted-foreground">{clinic.date}</span>
+                        {clinic.area && (
+                          <span className="text-xs text-muted-foreground">{clinic.area}</span>
+                        )}
                       </div>
                     </SelectItem>
                   ))}

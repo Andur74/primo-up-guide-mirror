@@ -28,6 +28,7 @@ import {
 import TrainingCalendar from "@/components/admin/TrainingCalendar";
 import EmailManager from "@/components/admin/EmailManager";
 import CoursesManager from "@/components/admin/CoursesManager";
+import ClinicsManager from "@/components/admin/ClinicsManager";
 import EgolessManager from "@/components/admin/EgolessManager";
 import EngagementStats from "@/components/admin/EngagementStats";
 import UserStatsReport from "@/components/admin/UserStatsReport";
@@ -87,7 +88,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useClinicsData } from "@/hooks/useClinicsData";
 import { useVideos, useActiveStories } from "@/hooks/useVideos";
 import { usePosts, uploadPostMedia } from "@/hooks/usePosts";
 import { useToast } from "@/hooks/use-toast";
@@ -98,41 +98,12 @@ import { it } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 
 const Admin = () => {
-  const { clinics, updateClinic, resetToDefaults, addClinic, isAdding } = useClinicsData();
   const { videos, addVideo, deleteVideo, updateVideo } = useVideos();
   const { stories } = useActiveStories();
   const { posts, addPost, deletePost, togglePin } = usePosts();
   const [activeTab, setActiveTab] = useState("stats");
-  const [editingClinic, setEditingClinic] = useState<string | null>(null);
-  const [editDate, setEditDate] = useState<Date | undefined>(undefined);
-  const [calendarOpen, setCalendarOpen] = useState(false);
   const [selectedClinicForUsers, setSelectedClinicForUsers] = useState<string | null>(null);
-  const [clinicsSortOrder, setClinicsSortOrder] = useState<"alphabetical" | "date">("alphabetical");
   
-  // New clinic form state
-  const [isAddClinicOpen, setIsAddClinicOpen] = useState(false);
-  const [newClinicName, setNewClinicName] = useState("");
-  const [newClinicDate, setNewClinicDate] = useState<Date | undefined>(undefined);
-  const [showAddClinicConfirm, setShowAddClinicConfirm] = useState(false);
-
-  // Sorted clinics based on selected order
-  const sortedClinics = [...clinics].sort((a, b) => {
-    if (clinicsSortOrder === "alphabetical") {
-      return a.clinic.localeCompare(b.clinic, 'it');
-    } else {
-      // Sort by date
-      return new Date(a.migration_date).getTime() - new Date(b.migration_date).getTime();
-    }
-  });
-
-  // Check if migration date has passed
-  const isMigrationCompleted = (migrationDate: string) => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const migration = new Date(migrationDate);
-    migration.setHours(0, 0, 0, 0);
-    return migration <= today;
-  };
   const { toast } = useToast();
 
   // Video form state
@@ -183,99 +154,7 @@ const Admin = () => {
   const [isPostUploading, setIsPostUploading] = useState(false);
   const [postUploadProgress, setPostUploadProgress] = useState(0);
 
-  const handleEdit = (clinicName: string, currentDate: string) => {
-    setEditingClinic(clinicName);
-    setCalendarOpen(true);
-    // Parse the date from "dd-MMM" format to Date
-    try {
-      const currentYear = new Date().getFullYear();
-      const parsed = parse(`${currentDate}-${currentYear}`, 'dd-MMM-yyyy', new Date(), { locale: it });
-      if (!isNaN(parsed.getTime())) {
-        setEditDate(parsed);
-      } else {
-        setEditDate(undefined);
-      }
-    } catch {
-      setEditDate(undefined);
-    }
-  };
-
-  const handleSaveDateFromCalendar = (clinicName: string, date: Date) => {
-    const formattedDate = format(date, 'dd-MMM', { locale: it });
-    updateClinic(clinicName, formattedDate);
-    toast({
-      title: "Data aggiornata",
-      description: `${clinicName}: ${formattedDate}`,
-    });
-    setEditingClinic(null);
-    setEditDate(undefined);
-    setCalendarOpen(false);
-  };
-
-  const handleCancel = () => {
-    setEditingClinic(null);
-    setEditDate(undefined);
-    setCalendarOpen(false);
-  };
-
-  const handleReset = () => {
-    resetToDefaults();
-    toast({
-      title: "Dati ripristinati",
-      description: "Tutte le date sono state ripristinate ai valori originali.",
-    });
-  };
-
-  const handleAddClinicInitiate = () => {
-    if (!newClinicName.trim()) {
-      toast({
-        title: "Nome richiesto",
-        description: "Inserisci il nome della clinica.",
-        variant: "destructive",
-      });
-      return;
-    }
-    // Check if clinic already exists
-    const exists = clinics.some(c => c.clinic.toLowerCase() === newClinicName.trim().toLowerCase());
-    if (exists) {
-      toast({
-        title: "Clinica esistente",
-        description: "Una clinica con questo nome esiste già.",
-        variant: "destructive",
-      });
-      return;
-    }
-    setShowAddClinicConfirm(true);
-  };
-
-  const handleAddClinicConfirm = async () => {
-    if (!newClinicDate) {
-      toast({
-        title: "Data richiesta",
-        description: "Seleziona la data di apertura.",
-        variant: "destructive",
-      });
-      return;
-    }
-    try {
-      const dateStr = format(newClinicDate, 'yyyy-MM-dd');
-      await addClinic(newClinicName.trim(), dateStr, 'Nuova Apertura');
-      toast({
-        title: "Clinica aggiunta",
-        description: `${newClinicName} è stata aggiunta come nuova apertura.`,
-      });
-      setNewClinicName("");
-      setNewClinicDate(undefined);
-      setShowAddClinicConfirm(false);
-      setIsAddClinicOpen(false);
-    } catch (error) {
-      console.error('Error adding clinic:', error);
-      toast({
-        title: "Errore",
-        description: "Impossibile aggiungere la clinica.",
-        variant: "destructive",
-      });
-    }
+  // Removed migration-related handlers - now handled by ClinicsManager component
   };
 
   const resetForm = () => {
@@ -847,255 +726,10 @@ const Admin = () => {
             </Card>
           </TabsContent>
 
-          {/* Tab Date Migrazione */}
+          {/* Tab Cliniche */}
           <TabsContent value="dates">
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between flex-wrap gap-4">
-                <div>
-                  <CardTitle className="flex items-center gap-2">
-                    📅 Date di Migrazione per Clinica
-                  </CardTitle>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    Clicca sulla data per modificarla. La spunta indica migrazione avvenuta.
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <Select value={clinicsSortOrder} onValueChange={(v) => setClinicsSortOrder(v as "alphabetical" | "date")}>
-                    <SelectTrigger className="w-[180px]">
-                      <SelectValue placeholder="Ordina per..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="alphabetical">Ordine A-Z</SelectItem>
-                      <SelectItem value="date">Ordine per Data</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  
-                  {/* Add New Clinic Button */}
-                  <Dialog open={isAddClinicOpen} onOpenChange={setIsAddClinicOpen}>
-                    <Button onClick={() => setIsAddClinicOpen(true)} size="sm">
-                      <Plus className="h-4 w-4 mr-2" />
-                      Nuova Clinica
-                    </Button>
-                    <DialogContent>
-                      <DialogHeader>
-                        <DialogTitle>Aggiungi Nuova Clinica</DialogTitle>
-                        <DialogDescription>
-                          Inserisci i dati per una nuova apertura. La clinica sarà integrata in tutti i processi: formazione, registrazione utenti, notifiche ed email.
-                        </DialogDescription>
-                      </DialogHeader>
-                      
-                      {!showAddClinicConfirm ? (
-                        <div className="space-y-4">
-                          <div className="space-y-2">
-                            <Label htmlFor="clinic-name">Nome Clinica</Label>
-                            <Input
-                              id="clinic-name"
-                              placeholder="Es. Clinica Roma Nord"
-                              value={newClinicName}
-                              onChange={(e) => setNewClinicName(e.target.value)}
-                            />
-                          </div>
-                          <DialogFooter>
-                            <Button variant="outline" onClick={() => setIsAddClinicOpen(false)}>
-                              Annulla
-                            </Button>
-                            <Button onClick={handleAddClinicInitiate}>
-                              Continua
-                            </Button>
-                          </DialogFooter>
-                        </div>
-                      ) : (
-                        <div className="space-y-4">
-                          <div className="p-4 bg-amber-500/10 border border-amber-500/30 rounded-lg">
-                            <p className="text-sm font-medium text-amber-700">
-                              Confermi di voler aggiungere <strong>"{newClinicName}"</strong> come nuova apertura?
-                            </p>
-                            <p className="text-xs text-muted-foreground mt-2">
-                              La clinica sarà visibile nel calendario formazione come "Nuova Apertura" e gli utenti potranno associarsi durante la registrazione.
-                            </p>
-                          </div>
-                          
-                          <div className="space-y-2">
-                            <Label>Data di Apertura</Label>
-                            <Popover>
-                              <PopoverTrigger asChild>
-                                <Button
-                                  variant="outline"
-                                  className={cn(
-                                    "w-full justify-start text-left font-normal",
-                                    !newClinicDate && "text-muted-foreground"
-                                  )}
-                                >
-                                  <CalendarIcon className="mr-2 h-4 w-4" />
-                                  {newClinicDate ? format(newClinicDate, 'dd MMMM yyyy', { locale: it }) : "Seleziona data di apertura"}
-                                </Button>
-                              </PopoverTrigger>
-                              <PopoverContent className="w-auto p-0 z-50" align="start">
-                                <UiCalendar
-                                  mode="single"
-                                  selected={newClinicDate}
-                                  onSelect={setNewClinicDate}
-                                  initialFocus
-                                  locale={it}
-                                  className="p-3 pointer-events-auto"
-                                />
-                              </PopoverContent>
-                            </Popover>
-                          </div>
-                          
-                          <DialogFooter>
-                            <Button variant="outline" onClick={() => setShowAddClinicConfirm(false)}>
-                              Indietro
-                            </Button>
-                            <Button 
-                              onClick={handleAddClinicConfirm}
-                              disabled={!newClinicDate || isAdding}
-                            >
-                              {isAdding ? (
-                                <>
-                                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                                  Aggiungendo...
-                                </>
-                              ) : (
-                                <>
-                                  <Check className="h-4 w-4 mr-2" />
-                                  Conferma
-                                </>
-                              )}
-                            </Button>
-                          </DialogFooter>
-                        </div>
-                      )}
-                    </DialogContent>
-                  </Dialog>
-                  
-                  <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                      <Button variant="outline" size="sm">
-                        <RotateCcw className="h-4 w-4 mr-2" />
-                        Ripristina
-                      </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>Ripristinare i dati originali?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                          Questa azione cancellerà tutte le modifiche e ripristinerà le
-                          date originali per tutte le cliniche.
-                        </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>Annulla</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleReset}>
-                          Ripristina
-                        </AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="rounded-md border">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="w-[45%]">Clinica</TableHead>
-                        <TableHead className="w-[35%]">Data Migrazione</TableHead>
-                        <TableHead className="w-[20%] text-center">Stato</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {sortedClinics.map((clinic) => {
-                        const completed = isMigrationCompleted(clinic.migration_date);
-                        return (
-                          <TableRow key={clinic.clinic} className={completed ? "bg-green-500/5" : ""}>
-                            <TableCell className="font-medium">
-                              <div className="flex items-center gap-2">
-                                <button
-                                  className="text-left font-medium hover:text-primary hover:underline transition-colors cursor-pointer"
-                                  onClick={() => setSelectedClinicForUsers(clinic.clinic)}
-                                >
-                                  {clinic.clinic}
-                                </button>
-                                {clinic.area === 'Nuova Apertura' && (
-                                  <Badge variant="secondary" className="bg-blue-100 text-blue-700 text-xs">
-                                    Nuova Apertura
-                                  </Badge>
-                                )}
-                              </div>
-                            </TableCell>
-                            <TableCell>
-                              <Popover 
-                                open={calendarOpen && editingClinic === clinic.clinic} 
-                                onOpenChange={(open) => {
-                                  if (!open) handleCancel();
-                                }}
-                              >
-                                <PopoverTrigger asChild>
-                                  <Button
-                                    variant="outline"
-                                    className={cn(
-                                      "w-[150px] justify-start text-left font-normal",
-                                      editingClinic !== clinic.clinic && "border-transparent bg-transparent hover:bg-muted"
-                                    )}
-                                    onClick={() => {
-                                      if (editingClinic !== clinic.clinic) {
-                                        handleEdit(clinic.clinic, clinic.date);
-                                      }
-                                    }}
-                                  >
-                                    <CalendarIcon className="mr-2 h-4 w-4" />
-                                    {editingClinic === clinic.clinic && editDate 
-                                      ? format(editDate, 'dd MMM', { locale: it }) 
-                                      : clinic.date}
-                                  </Button>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-auto p-0 z-50" align="start">
-                                  <UiCalendar
-                                    mode="single"
-                                    selected={editDate}
-                                    onSelect={(date) => {
-                                      if (date) {
-                                        handleSaveDateFromCalendar(clinic.clinic, date);
-                                      }
-                                    }}
-                                    initialFocus
-                                    locale={it}
-                                    className="p-3 pointer-events-auto"
-                                  />
-                                  <div className="p-2 border-t">
-                                    <Button 
-                                      size="sm" 
-                                      variant="ghost" 
-                                      className="w-full"
-                                      onClick={handleCancel}
-                                    >
-                                      Annulla
-                                    </Button>
-                                  </div>
-                                </PopoverContent>
-                              </Popover>
-                            </TableCell>
-                            <TableCell className="text-center">
-                              {completed ? (
-                                <Badge variant="default" className="bg-green-500 hover:bg-green-600">
-                                  <Check className="w-3 h-3 mr-1" />
-                                  Completata
-                                </Badge>
-                              ) : (
-                                <Badge variant="outline" className="text-muted-foreground">
-                                  In attesa
-                                </Badge>
-                              )}
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
-                </div>
-              </CardContent>
-            </Card>
+            <ClinicsManager />
+          </TabsContent>
           </TabsContent>
 
           {/* Tab Formazione */}
