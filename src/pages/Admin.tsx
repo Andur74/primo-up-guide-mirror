@@ -26,7 +26,7 @@ import {
   Target,
   Building2,
 } from "lucide-react";
-import TrainingCalendar from "@/components/admin/TrainingCalendar";
+import EgolessRoleplayTab from "@/components/admin/egoless/EgolessRoleplayTab";
 import EmailManager from "@/components/admin/EmailManager";
 import CoursesManager from "@/components/admin/CoursesManager";
 import ClinicsManager from "@/components/admin/ClinicsManager";
@@ -728,9 +728,9 @@ const Admin = () => {
             <ClinicsManager />
           </TabsContent>
 
-          {/* Tab Formazione */}
+          {/* Tab Role Play */}
           <TabsContent value="training">
-            <TrainingCalendar />
+            <EgolessRoleplayTab />
           </TabsContent>
 
           {/* Tab Tutorial */}
