@@ -303,14 +303,14 @@ const EgolessThemesTab = () => {
             <div className="space-y-2">
               <Label>Corso Collegato</Label>
               <Select
-                value={formData.course_id}
-                onValueChange={(v) => setFormData({ ...formData, course_id: v })}
+                value={formData.course_id || "__none__"}
+                onValueChange={(v) => setFormData({ ...formData, course_id: v === "__none__" ? "" : v })}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Seleziona un corso" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">Nessuno</SelectItem>
+                  <SelectItem value="__none__">Nessuno</SelectItem>
                   {courses?.map((course) => (
                     <SelectItem key={course.id} value={course.id}>
                       {course.title}
