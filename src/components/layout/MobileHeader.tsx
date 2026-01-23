@@ -1,6 +1,5 @@
 import { useState } from "react";
-import logoPrimoCaredent from "@/assets/logo-primo-caredent.png";
-import logoDes from "@/assets/logo-des.png";
+import logoEgolessSales from "@/assets/logo-egoless-sales.jpeg";
 import { Link } from "react-router-dom";
 import { Settings, LogOut, User, Building2, CheckCircle, Clock, XCircle, Key, MessageCircle } from "lucide-react";
 import NotificationBell from "@/components/notifications/NotificationBell";
@@ -75,9 +74,8 @@ const MobileHeader = () => {
   const activationStatus = getActivationStatus();
   return <header className="sticky top-0 z-40 bg-card/95 backdrop-blur-lg border-b border-border pt-12">
       <div className="flex items-center justify-between h-16 px-4">
-        <Link to="/" className="flex items-center gap-2 flex-shrink min-w-0">
-          <img src={logoDes} alt="Denti e Salute" className="h-9 w-auto flex-shrink-0" />
-          <img src={logoPrimoCaredent} alt="Primo Caredent" className="h-9 w-auto flex-shrink-0" />
+        <Link to="/" className="flex items-center flex-shrink min-w-0">
+          <img src={logoEgolessSales} alt="Egoless for Sales" className="h-10 w-auto flex-shrink-0" />
         </Link>
 
         <div className="flex items-center gap-0.5 flex-shrink-0">
