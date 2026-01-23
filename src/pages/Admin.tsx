@@ -24,6 +24,7 @@ import {
   Bell,
   ClipboardList,
   Target,
+  Building2,
 } from "lucide-react";
 import TrainingCalendar from "@/components/admin/TrainingCalendar";
 import EmailManager from "@/components/admin/EmailManager";
@@ -155,7 +156,6 @@ const Admin = () => {
   const [postUploadProgress, setPostUploadProgress] = useState(0);
 
   // Removed migration-related handlers - now handled by ClinicsManager component
-  };
 
   const resetForm = () => {
     setVideoUrl("");
@@ -508,10 +508,7 @@ const Admin = () => {
       <main className="container mx-auto px-4 py-8">
         <Tabs
           value={activeTab}
-          onValueChange={(v) => {
-            setActiveTab(v);
-            if (v !== "dates") handleCancel();
-          }}
+          onValueChange={setActiveTab}
           className="space-y-6"
         >
           <TabsList className="flex flex-wrap h-auto gap-1 p-1 max-w-7xl">
@@ -531,9 +528,9 @@ const Admin = () => {
               <Megaphone className="w-4 h-4" />
               <span className="hidden sm:inline">Annunci</span>
             </TabsTrigger>
-            <TabsTrigger value="dates" className="flex items-center gap-2">
-              <CalendarIcon className="w-4 h-4" />
-              <span className="hidden sm:inline">Date</span>
+            <TabsTrigger value="clinics" className="flex items-center gap-2">
+              <Building2 className="w-4 h-4" />
+              <span className="hidden sm:inline">Cliniche</span>
             </TabsTrigger>
             <TabsTrigger value="training" className="flex items-center gap-2">
               <CalendarIcon className="w-4 h-4" />
@@ -727,9 +724,8 @@ const Admin = () => {
           </TabsContent>
 
           {/* Tab Cliniche */}
-          <TabsContent value="dates">
+          <TabsContent value="clinics">
             <ClinicsManager />
-          </TabsContent>
           </TabsContent>
 
           {/* Tab Formazione */}
