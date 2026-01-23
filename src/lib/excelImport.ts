@@ -2,6 +2,7 @@ import * as XLSX from 'xlsx';
 
 export interface ImportedClinic {
   name: string;
+  am?: string;
   area?: string;
   migration_date?: string;
 }
@@ -15,7 +16,7 @@ export interface ExcelImportResult {
 
 /**
  * Parse an Excel or CSV file containing clinic data
- * Expected columns: Nome (required), Area (optional), Data Migrazione (optional)
+ * Expected columns: Nome Clinica (required), AM (required), Area (optional), Data Migrazione (optional)
  */
 export const parseClinicExcel = async (file: File): Promise<ExcelImportResult> => {
   const errors: string[] = [];
@@ -47,6 +48,9 @@ export const parseClinicExcel = async (file: File): Promise<ExcelImportResult> =
     const nameColIndex = headers.findIndex(h => 
       h.includes('nome') || h.includes('clinica') || h.includes('name') || h.includes('clinic')
     );
+    const amColIndex = headers.findIndex(h => 
+      h === 'am' || h.includes('area manager') || h.includes('sigla am')
+    );
     const areaColIndex = headers.findIndex(h => 
       h.includes('area') || h.includes('zona') || h.includes('regione')
     );
@@ -63,6 +67,10 @@ export const parseClinicExcel = async (file: File): Promise<ExcelImportResult> =
       };
     }
 
+    if (amColIndex === -1) {
+      warnings.push('Colonna "AM" non trovata. Le cliniche saranno importate senza AM associato.');
+    }
+
     // Process data rows
     for (let i = 1; i < jsonData.length; i++) {
       const row = jsonData[i] as unknown[];
@@ -75,6 +83,10 @@ export const parseClinicExcel = async (file: File): Promise<ExcelImportResult> =
       }
 
       const clinic: ImportedClinic = { name };
+
+      if (amColIndex !== -1 && row[amColIndex]) {
+        clinic.am = String(row[amColIndex]).trim().toUpperCase();
+      }
 
       if (areaColIndex !== -1 && row[areaColIndex]) {
         clinic.area = String(row[areaColIndex]).trim();
@@ -121,10 +133,10 @@ export const parseClinicExcel = async (file: File): Promise<ExcelImportResult> =
  */
 export const generateSampleClinicExcel = (): Blob => {
   const data = [
-    ['Nome Clinica', 'Area', 'Data Migrazione'],
-    ['Clinica Roma Centro', 'Lazio', '2026-03-15'],
-    ['Clinica Milano Nord', 'Lombardia', '2026-04-01'],
-    ['Clinica Napoli', 'Campania', '2026-04-15'],
+    ['Nome Clinica', 'AM', 'Area', 'Data Migrazione'],
+    ['Clinica Roma Centro', 'MR', 'Lazio', '2026-03-15'],
+    ['Clinica Milano Nord', 'GB', 'Lombardia', '2026-04-01'],
+    ['Clinica Napoli', 'FC', 'Campania', '2026-04-15'],
   ];
 
   const worksheet = XLSX.utils.aoa_to_sheet(data);
