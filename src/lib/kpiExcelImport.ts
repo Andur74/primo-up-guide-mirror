@@ -13,53 +13,57 @@ export interface KpiImportResult {
   warnings: string[];
 }
 
-// Helper to normalize clinic names for comparison
+/**
+ * Normalize clinic name for matching
+ */
 const normalizeClinicName = (name: string): string => {
   return name
     .toUpperCase()
     .trim()
-    .replace(/\s+/g, ' ')
-    .replace(/[''`]/g, "'");
+    .replace(/\s+/g, '')
+    .replace(/[^A-Z0-9]/g, '');
 };
 
-// Parse numeric value from various formats
+/**
+ * Parse numeric value from various formats
+ * Handles: "€ 1,234", "€ 715", "1.234,56", "65.63%", "65,63%"
+ */
 const parseNumericValue = (value: unknown): number | null => {
   if (value === null || value === undefined || value === '') return null;
   
+  // If already a number, return it
   if (typeof value === 'number') {
     return isNaN(value) ? null : value;
   }
   
-  if (typeof value === 'string') {
-    // Remove currency symbols, spaces, and handle Italian number format
-    const cleaned = value
-      .replace(/[€$\s]/g, '')
-      .replace(',', '.')
-      .replace('%', '');
-    
-    const parsed = parseFloat(cleaned);
-    return isNaN(parsed) ? null : parsed;
+  let strValue = String(value).trim();
+  
+  // Remove currency symbol and spaces
+  strValue = strValue.replace(/€\s*/g, '').trim();
+  
+  // Remove percentage symbol
+  strValue = strValue.replace(/%/g, '').trim();
+  
+  // Handle European number format (1.234,56) vs US format (1,234.56)
+  // Check if there's a comma followed by exactly 2 digits at the end (European decimal)
+  const europeanDecimalMatch = strValue.match(/,(\d{2})$/);
+  
+  if (europeanDecimalMatch) {
+    // European format: remove thousand separators (dots), replace comma with dot
+    strValue = strValue.replace(/\./g, '').replace(',', '.');
+  } else {
+    // US format or no decimal: remove thousand separators (commas)
+    strValue = strValue.replace(/,/g, '');
   }
   
-  return null;
+  const parsed = parseFloat(strValue);
+  return isNaN(parsed) ? null : parsed;
 };
 
-// Find column by checking various header names
-const findColumnIndex = (headers: string[], possibleNames: string[]): number => {
-  const normalizedHeaders = headers.map(h => 
-    (h || '').toString().toLowerCase().trim()
-  );
-  
-  for (const name of possibleNames) {
-    const index = normalizedHeaders.findIndex(h => 
-      h.includes(name.toLowerCase()) || name.toLowerCase().includes(h)
-    );
-    if (index !== -1) return index;
-  }
-  
-  return -1;
-};
-
+/**
+ * Parse an Excel file containing KPI data
+ * Expected columns: Nome Clinica, Ticket Acc/Ticket Medio, Acc Medio PV Pdc/Accept PV
+ */
 export const parseKpiExcel = async (file: File): Promise<KpiImportResult> => {
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -67,144 +71,186 @@ export const parseKpiExcel = async (file: File): Promise<KpiImportResult> => {
 
   try {
     const buffer = await file.arrayBuffer();
-    const workbook = XLSX.read(buffer, { type: 'array' });
+    const workbook = XLSX.read(buffer, { type: 'array', cellDates: true });
     
     // Get first sheet
-    const sheetName = workbook.SheetNames[0];
-    if (!sheetName) {
-      return { success: false, data: [], errors: ['File Excel vuoto'], warnings: [] };
+    const firstSheetName = workbook.SheetNames[0];
+    if (!firstSheetName) {
+      return { success: false, data: [], errors: ['Il file non contiene fogli di lavoro'], warnings: [] };
     }
-    
-    const worksheet = workbook.Sheets[sheetName];
+
+    const worksheet = workbook.Sheets[firstSheetName];
     const jsonData = XLSX.utils.sheet_to_json<unknown[]>(worksheet, { header: 1 });
-    
+
     if (jsonData.length < 2) {
-      return { success: false, data: [], errors: ['Il file deve contenere almeno una riga di intestazione e una di dati'], warnings: [] };
+      return { success: false, data: [], errors: ['Il file non contiene dati (solo intestazioni)'], warnings: [] };
     }
+
+    // Get header row (first row)
+    const headerRow = jsonData[0] as unknown[];
+    const headers = headerRow.map(h => String(h || '').toLowerCase().trim());
     
-    // Extract headers from first row
-    const headers = (jsonData[0] as unknown[]).map(h => String(h || ''));
+    // Find column indexes - support multiple naming conventions
+    const nameColIndex = headers.findIndex(h => 
+      h.includes('nome') || h.includes('clinica') || h.includes('clinic')
+    );
     
-    // Find column indices
-    const clinicColIndex = findColumnIndex(headers, ['clinica', 'nome clinica', 'nome', 'clinic', 'name']);
-    const ticketColIndex = findColumnIndex(headers, ['ticket medio', 'ticket', 'ticketmedio', 'ticket_medio', 'tm']);
-    const acceptColIndex = findColumnIndex(headers, ['accept pv', 'acceptpv', 'accept_pv', 'pv', 'accept', 'percentuale']);
+    // Ticket Medio column: "ticket acc", "ticket medio", "ticket"
+    const ticketColIndex = headers.findIndex(h => 
+      h.includes('ticket')
+    );
     
-    if (clinicColIndex === -1) {
-      return { success: false, data: [], errors: ['Colonna "Nome Clinica" non trovata. Usa intestazioni: Clinica, Nome Clinica, Nome'], warnings: [] };
+    // Accept PV column: "acc medio pv", "accept pv", "acc pv", "accept", "pdc"
+    const acceptColIndex = headers.findIndex(h => 
+      h.includes('acc') && (h.includes('pv') || h.includes('pdc') || h.includes('medio')) ||
+      h.includes('accept')
+    );
+
+    if (nameColIndex === -1) {
+      return { 
+        success: false, 
+        data: [], 
+        errors: ['Colonna "Nome Clinica" non trovata. Assicurati che il file abbia una colonna con questo nome.'], 
+        warnings: [] 
+      };
     }
-    
-    if (ticketColIndex === -1 && acceptColIndex === -1) {
-      return { success: false, data: [], errors: ['Nessuna colonna KPI trovata. Usa intestazioni: Ticket Medio, Accept PV'], warnings: [] };
-    }
-    
+
     if (ticketColIndex === -1) {
-      warnings.push('Colonna "Ticket Medio" non trovata - verrà importato solo Accept PV');
+      warnings.push('Colonna "Ticket" non trovata. I valori Ticket Medio saranno vuoti.');
     }
-    
+
     if (acceptColIndex === -1) {
-      warnings.push('Colonna "Accept PV" non trovata - verrà importato solo Ticket Medio');
+      warnings.push('Colonna "Accept PV" non trovata. I valori Accept PV saranno vuoti.');
     }
-    
+
     // Process data rows
     for (let i = 1; i < jsonData.length; i++) {
-      const row = jsonData[i];
+      const row = jsonData[i] as unknown[];
+      if (!row || row.length === 0) continue;
+
+      const rawName = String(row[nameColIndex] || '').trim();
       
-      if (!row || !Array.isArray(row) || row.length === 0) continue;
-      
-      const clinicName = row[clinicColIndex];
-      if (!clinicName || String(clinicName).trim() === '') {
-        continue; // Skip empty rows
-      }
-      
-      const normalizedName = normalizeClinicName(String(clinicName));
-      const ticketMedio = ticketColIndex !== -1 ? parseNumericValue(row[ticketColIndex]) : null;
-      const acceptPv = acceptColIndex !== -1 ? parseNumericValue(row[acceptColIndex]) : null;
-      
-      // Validate values
-      if (ticketMedio !== null && ticketMedio < 0) {
-        warnings.push(`Riga ${i + 1}: Ticket Medio negativo per "${clinicName}" - ignorato`);
-      }
-      
-      if (acceptPv !== null && (acceptPv < 0 || acceptPv > 100)) {
-        warnings.push(`Riga ${i + 1}: Accept PV fuori range (0-100) per "${clinicName}" - valore: ${acceptPv}`);
-      }
-      
-      if (ticketMedio === null && acceptPv === null) {
-        warnings.push(`Riga ${i + 1}: Nessun valore KPI valido per "${clinicName}"`);
+      // Skip empty rows, total rows, or filter description rows
+      if (!rawName || 
+          rawName.toLowerCase() === 'total' || 
+          rawName.toLowerCase().includes('filtri applicati') ||
+          rawName.toLowerCase().includes('filtro')) {
         continue;
       }
-      
-      data.push({
-        clinicName: normalizedName,
-        ticketMedio: ticketMedio !== null && ticketMedio >= 0 ? ticketMedio : null,
-        acceptPv: acceptPv !== null && acceptPv >= 0 && acceptPv <= 100 ? acceptPv : null,
-      });
+
+      const clinicName = normalizeClinicName(rawName);
+      if (!clinicName) {
+        warnings.push(`Riga ${i + 1}: Nome clinica vuoto, riga saltata`);
+        continue;
+      }
+
+      const kpi: ImportedKpi = { 
+        clinicName: rawName, // Keep original name for display
+        ticketMedio: null,
+        acceptPv: null
+      };
+
+      if (ticketColIndex !== -1 && row[ticketColIndex] !== undefined) {
+        const ticketValue = parseNumericValue(row[ticketColIndex]);
+        if (ticketValue !== null && ticketValue >= 0) {
+          kpi.ticketMedio = ticketValue;
+        } else if (row[ticketColIndex] !== null && row[ticketColIndex] !== '') {
+          warnings.push(`Riga ${i + 1}: Valore Ticket "${row[ticketColIndex]}" non valido`);
+        }
+      }
+
+      if (acceptColIndex !== -1 && row[acceptColIndex] !== undefined) {
+        const acceptValue = parseNumericValue(row[acceptColIndex]);
+        if (acceptValue !== null && acceptValue >= 0 && acceptValue <= 100) {
+          kpi.acceptPv = acceptValue;
+        } else if (row[acceptColIndex] !== null && row[acceptColIndex] !== '') {
+          warnings.push(`Riga ${i + 1}: Valore Accept "${row[acceptColIndex]}" non valido (deve essere 0-100)`);
+        }
+      }
+
+      // Only add if at least one KPI value is present
+      if (kpi.ticketMedio !== null || kpi.acceptPv !== null) {
+        data.push(kpi);
+      } else {
+        warnings.push(`Riga ${i + 1}: "${rawName}" - nessun valore KPI valido, riga saltata`);
+      }
     }
-    
+
     if (data.length === 0) {
-      return { success: false, data: [], errors: ['Nessun dato valido trovato nel file'], warnings };
+      return { success: false, data: [], errors: ['Nessun KPI valido trovato nel file'], warnings };
     }
-    
+
     return { success: true, data, errors: [], warnings };
-    
+
   } catch (error) {
-    console.error('Excel parsing error:', error);
+    console.error('KPI Excel import error:', error);
     return { 
       success: false, 
       data: [], 
-      errors: [`Errore durante la lettura del file: ${error instanceof Error ? error.message : 'Errore sconosciuto'}`], 
+      errors: [`Errore nella lettura del file: ${error instanceof Error ? error.message : 'Errore sconosciuto'}`], 
       warnings: [] 
     };
   }
 };
 
+/**
+ * Generate a sample Excel file for KPI import
+ */
 export const generateKpiTemplate = (): Blob => {
-  const templateData = [
-    ['Nome Clinica', 'Ticket Medio (€)', 'Accept PV (%)'],
-    ['BARI CENTRO', 450.00, 32.5],
-    ['ROMA EST', 520.00, 28.0],
-    ['MILANO NORD', 480.00, 35.2],
+  const data = [
+    ['Nome Clinica', 'Ticket Acc', 'Acc Medio PV Pdc'],
+    ['ALBA', '€ 715', '65.63%'],
+    ['ROMA', '€ 520', '72.50%'],
+    ['MILANO', '€ 890', '68.00%'],
   ];
-  
-  const worksheet = XLSX.utils.aoa_to_sheet(templateData);
+
+  const worksheet = XLSX.utils.aoa_to_sheet(data);
   
   // Set column widths
   worksheet['!cols'] = [
-    { wch: 25 },
-    { wch: 18 },
-    { wch: 15 },
+    { wch: 25 }, // Nome Clinica
+    { wch: 15 }, // Ticket Acc
+    { wch: 20 }, // Acc Medio PV Pdc
   ];
   
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, worksheet, 'KPI');
-  
+
   const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
   return new Blob([excelBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 };
 
-// Match imported clinics with database clinics
+/**
+ * Match imported KPI data with database clinics by normalized name
+ */
 export const matchClinicsWithDatabase = (
-  importedData: ImportedKpi[],
+  importedData: ImportedKpi[], 
   dbClinics: { id: string; name: string }[]
 ): { matched: { kpi: ImportedKpi; clinicId: string; clinicName: string }[]; unmatched: ImportedKpi[] } => {
   const matched: { kpi: ImportedKpi; clinicId: string; clinicName: string }[] = [];
   const unmatched: ImportedKpi[] = [];
-  
-  const dbClinicsNormalized = dbClinics.map(c => ({
-    ...c,
-    normalizedName: normalizeClinicName(c.name)
-  }));
-  
-  for (const kpi of importedData) {
-    const found = dbClinicsNormalized.find(c => c.normalizedName === kpi.clinicName);
-    
-    if (found) {
-      matched.push({ kpi, clinicId: found.id, clinicName: found.name });
+
+  // Create a map of normalized clinic names to clinic data
+  const clinicMap = new Map<string, { id: string; name: string }>();
+  dbClinics.forEach(clinic => {
+    const normalized = normalizeClinicName(clinic.name);
+    clinicMap.set(normalized, clinic);
+  });
+
+  importedData.forEach(kpi => {
+    const normalizedName = normalizeClinicName(kpi.clinicName);
+    const matchedClinic = clinicMap.get(normalizedName);
+
+    if (matchedClinic) {
+      matched.push({ 
+        kpi, 
+        clinicId: matchedClinic.id, 
+        clinicName: matchedClinic.name 
+      });
     } else {
       unmatched.push(kpi);
     }
-  }
-  
+  });
+
   return { matched, unmatched };
 };
