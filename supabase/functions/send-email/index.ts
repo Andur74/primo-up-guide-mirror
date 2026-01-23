@@ -24,11 +24,25 @@ interface TrainingData {
 interface ParticipantInfo {
   name: string;
   email: string;
-  isRegistered: boolean;
+  isRegistered?: boolean;
+}
+
+interface RoleplayData {
+  date: string;
+  time: string;
+  location_type: 'physical' | 'teams';
+  location: string;
+  tutor_name: string;
+  group_name: string;
+  month_name: string;
+  has_teams_link?: boolean;
+  teams_link?: string;
+  is_reminder_7d?: boolean;
+  is_reminder_1d?: boolean;
 }
 
 interface SendEmailRequest {
-  action: "send-single" | "send-newsletter" | "send-test" | "send-training-invitation" | "send-training-cancellation" | "send-training-date-changed" | "send-training-removal";
+  action: string;
   to?: string;
   subject?: string;
   html_content?: string;
@@ -43,6 +57,9 @@ interface SendEmailRequest {
   // For date change
   old_date?: string;
   new_date?: string;
+  // Roleplay specific
+  roleplay_data?: RoleplayData;
+  admin_emails?: string[];
 }
 
 // Replace template variables
@@ -70,6 +87,368 @@ serve(async (req: Request): Promise<Response> => {
     console.log("Received request:", JSON.stringify(body));
 
     const { action } = body;
+
+    // ============== ROLEPLAY INVITATION ==============
+    if (action === "send-roleplay-invitation") {
+      const { roleplay_data, participants } = body;
+
+      if (!roleplay_data || !participants || participants.length === 0) {
+        throw new Error("roleplay_data and participants are required");
+      }
+
+      console.log(`Sending roleplay invitation to ${participants.length} participants`);
+
+      let sentCount = 0;
+      let failedCount = 0;
+
+      for (const participant of participants) {
+        if (!participant.email) continue;
+
+        try {
+          const locationSection = roleplay_data.location_type === 'teams' 
+            ? `
+              <tr>
+                <td style="padding: 8px 0; color: #666;">📍 Modalità</td>
+                <td style="padding: 8px 0; color: #333; font-weight: bold;">Riunione Microsoft Teams</td>
+              </tr>
+              <tr>
+                <td colspan="2" style="padding: 8px 0;">
+                  <div style="background: #fffbeb; border: 1px solid #fcd34d; border-radius: 8px; padding: 12px; color: #92400e; font-size: 14px;">
+                    ℹ️ Il link per il collegamento sarà inviato nei prossimi giorni con il reminder.
+                  </div>
+                </td>
+              </tr>
+            `
+            : `
+              <tr>
+                <td style="padding: 8px 0; color: #666;">📍 Luogo</td>
+                <td style="padding: 8px 0; color: #333; font-weight: bold;">${roleplay_data.location}</td>
+              </tr>
+            `;
+
+          const htmlContent = `
+            <!DOCTYPE html>
+            <html>
+            <head>
+              <meta charset="utf-8">
+              <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            </head>
+            <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; margin: 0; padding: 0; background: #f5f5f5;">
+              <div style="max-width: 600px; margin: 0 auto; background: white;">
+                <div style="background: linear-gradient(135deg, #8b5cf6, #7c3aed); padding: 30px; text-align: center;">
+                  <h1 style="color: white; margin: 0; font-size: 24px;">🎭 Convocazione Role Play</h1>
+                  <p style="color: rgba(255,255,255,0.9); margin: 10px 0 0;">Programma Egoless 2026</p>
+                </div>
+                
+                <div style="padding: 30px;">
+                  <p style="font-size: 16px; color: #333;">Ciao <strong>${participant.name}</strong>,</p>
+                  
+                  <p style="color: #555;">Sei convocato/a per la sessione Role Play del mese di <strong>${roleplay_data.month_name}</strong>.</p>
+                  
+                  <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; margin: 20px 0;">
+                    <table style="width: 100%; border-collapse: collapse;">
+                      <tr>
+                        <td style="padding: 8px 0; color: #666; width: 100px;">📅 Data</td>
+                        <td style="padding: 8px 0; color: #333; font-weight: bold;">${roleplay_data.date}</td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 8px 0; color: #666;">⏰ Ora</td>
+                        <td style="padding: 8px 0; color: #333; font-weight: bold;">${roleplay_data.time}</td>
+                      </tr>
+                      ${locationSection}
+                      <tr>
+                        <td style="padding: 8px 0; color: #666;">👨‍🏫 Tutor</td>
+                        <td style="padding: 8px 0; color: #333; font-weight: bold;">${roleplay_data.tutor_name}</td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 8px 0; color: #666;">👥 Gruppo</td>
+                        <td style="padding: 8px 0; color: #333; font-weight: bold;">${roleplay_data.group_name}</td>
+                      </tr>
+                    </table>
+                  </div>
+                  
+                  <p style="color: #555; margin-top: 25px;">Ti aspettiamo!</p>
+                  
+                  <p style="margin-top: 30px; color: #333;">
+                    A presto,<br>
+                    <strong>Il Team Egoless 2026</strong>
+                  </p>
+                </div>
+                
+                <div style="background: #f8fafc; padding: 20px; text-align: center; border-top: 1px solid #e2e8f0;">
+                  <p style="margin: 0; color: #999; font-size: 12px;">
+                    Questa email è stata inviata automaticamente da Primo Up Academy.
+                  </p>
+                </div>
+              </div>
+            </body>
+            </html>
+          `;
+
+          await resend.emails.send({
+            from: FROM_EMAIL,
+            to: [participant.email],
+            subject: `🎭 Convocazione Role Play - ${roleplay_data.date}`,
+            html: htmlContent,
+          });
+
+          sentCount++;
+          console.log(`Roleplay invitation sent to ${participant.email}`);
+        } catch (error: any) {
+          failedCount++;
+          console.error(`Failed to send roleplay invitation to ${participant.email}:`, error);
+        }
+      }
+
+      return new Response(
+        JSON.stringify({ success: true, sent_count: sentCount, failed_count: failedCount }),
+        { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
+      );
+    }
+
+    // ============== ROLEPLAY TEAMS LINK REQUEST TO ADMIN ==============
+    if (action === "send-roleplay-teams-request") {
+      const { roleplay_data, admin_emails } = body;
+
+      if (!roleplay_data || !admin_emails || admin_emails.length === 0) {
+        throw new Error("roleplay_data and admin_emails are required");
+      }
+
+      console.log(`Sending Teams link request to ${admin_emails.length} admins`);
+
+      let sentCount = 0;
+      let failedCount = 0;
+
+      for (const adminEmail of admin_emails) {
+        try {
+          const htmlContent = `
+            <!DOCTYPE html>
+            <html>
+            <head>
+              <meta charset="utf-8">
+              <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            </head>
+            <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; margin: 0; padding: 0; background: #f5f5f5;">
+              <div style="max-width: 600px; margin: 0 auto; background: white;">
+                <div style="background: linear-gradient(135deg, #0078d4, #0063b1); padding: 30px; text-align: center;">
+                  <h1 style="color: white; margin: 0; font-size: 24px;">🗓 Richiesta Evento Teams</h1>
+                  <p style="color: rgba(255,255,255,0.9); margin: 10px 0 0;">Role Play Egoless</p>
+                </div>
+                
+                <div style="padding: 30px;">
+                  <p style="font-size: 16px; color: #333;">Ciao Admin,</p>
+                  
+                  <p style="color: #555;">È stata programmata una nuova sessione Role Play che richiede la creazione di un evento <strong>Microsoft Teams</strong>.</p>
+                  
+                  <div style="background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 12px; padding: 20px; margin: 20px 0;">
+                    <h3 style="margin: 0 0 15px; color: #0369a1;">📋 Dettagli Sessione</h3>
+                    <table style="width: 100%; border-collapse: collapse;">
+                      <tr>
+                        <td style="padding: 8px 0; color: #666; width: 100px;">📅 Data</td>
+                        <td style="padding: 8px 0; color: #333; font-weight: bold;">${roleplay_data.date}</td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 8px 0; color: #666;">⏰ Ora</td>
+                        <td style="padding: 8px 0; color: #333; font-weight: bold;">${roleplay_data.time}</td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 8px 0; color: #666;">👥 Gruppo</td>
+                        <td style="padding: 8px 0; color: #333; font-weight: bold;">${roleplay_data.group_name}</td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 8px 0; color: #666;">👨‍🏫 Tutor</td>
+                        <td style="padding: 8px 0; color: #333; font-weight: bold;">${roleplay_data.tutor_name}</td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 8px 0; color: #666;">📚 Mese</td>
+                        <td style="padding: 8px 0; color: #333; font-weight: bold;">${roleplay_data.month_name}</td>
+                      </tr>
+                    </table>
+                  </div>
+                  
+                  <div style="background: #fef3c7; border: 1px solid #f59e0b; border-radius: 8px; padding: 15px; margin: 20px 0;">
+                    <p style="margin: 0; color: #92400e; font-weight: bold;">⚠️ Azione Richiesta</p>
+                    <p style="margin: 10px 0 0; color: #78350f;">
+                      Crea l'evento Teams e inserisci il link nell'area admin delle sessioni Role Play.
+                    </p>
+                  </div>
+                  
+                  <p style="margin-top: 30px; color: #333;">
+                    Grazie,<br>
+                    <strong>Sistema Automatico Egoless</strong>
+                  </p>
+                </div>
+                
+                <div style="background: #f8fafc; padding: 20px; text-align: center; border-top: 1px solid #e2e8f0;">
+                  <p style="margin: 0; color: #999; font-size: 12px;">
+                    Questa email è stata inviata automaticamente da Primo Up Academy.
+                  </p>
+                </div>
+              </div>
+            </body>
+            </html>
+          `;
+
+          await resend.emails.send({
+            from: FROM_EMAIL,
+            to: [adminEmail],
+            subject: `🗓 Richiesta evento Teams - Role Play ${roleplay_data.group_name} del ${roleplay_data.date}`,
+            html: htmlContent,
+          });
+
+          sentCount++;
+          console.log(`Teams request sent to admin ${adminEmail}`);
+        } catch (error: any) {
+          failedCount++;
+          console.error(`Failed to send Teams request to ${adminEmail}:`, error);
+        }
+      }
+
+      return new Response(
+        JSON.stringify({ success: true, sent_count: sentCount, failed_count: failedCount }),
+        { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
+      );
+    }
+
+    // ============== ROLEPLAY REMINDER (7 days or 1 day) ==============
+    if (action === "send-roleplay-reminder") {
+      const { roleplay_data, participants } = body;
+
+      if (!roleplay_data || !participants || participants.length === 0) {
+        throw new Error("roleplay_data and participants are required");
+      }
+
+      const reminderType = roleplay_data.is_reminder_1d ? "1 giorno" : "7 giorni";
+      console.log(`Sending roleplay reminder (${reminderType}) to ${participants.length} participants`);
+
+      let sentCount = 0;
+      let failedCount = 0;
+
+      for (const participant of participants) {
+        if (!participant.email) continue;
+
+        try {
+          const teamsLinkSection = roleplay_data.location_type === 'teams' && roleplay_data.teams_link
+            ? `
+              <tr>
+                <td colspan="2" style="padding: 12px 0;">
+                  <a href="${roleplay_data.teams_link}" 
+                     style="display: inline-block; background: #0078d4; color: white; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: bold;">
+                    🔗 Collegati su Teams
+                  </a>
+                </td>
+              </tr>
+            `
+            : roleplay_data.location_type === 'teams'
+            ? `
+              <tr>
+                <td colspan="2" style="padding: 8px 0;">
+                  <div style="background: #fef3c7; border: 1px solid #f59e0b; border-radius: 8px; padding: 12px; color: #92400e; font-size: 14px;">
+                    ⚠️ Il link Teams non è ancora disponibile. Verrà comunicato a breve.
+                  </div>
+                </td>
+              </tr>
+            `
+            : '';
+
+          const locationInfo = roleplay_data.location_type === 'teams' 
+            ? 'Riunione Microsoft Teams'
+            : roleplay_data.location;
+
+          const urgencyBanner = roleplay_data.is_reminder_1d
+            ? `<div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 12px; margin-bottom: 20px; text-align: center;">
+                <strong style="color: #dc2626;">⏰ DOMANI!</strong>
+               </div>`
+            : '';
+
+          const headerColor = roleplay_data.is_reminder_1d 
+            ? 'linear-gradient(135deg, #f59e0b, #d97706)'
+            : 'linear-gradient(135deg, #8b5cf6, #7c3aed)';
+
+          const htmlContent = `
+            <!DOCTYPE html>
+            <html>
+            <head>
+              <meta charset="utf-8">
+              <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            </head>
+            <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; margin: 0; padding: 0; background: #f5f5f5;">
+              <div style="max-width: 600px; margin: 0 auto; background: white;">
+                <div style="background: ${headerColor}; padding: 30px; text-align: center;">
+                  <h1 style="color: white; margin: 0; font-size: 24px;">⏰ Reminder Role Play</h1>
+                  <p style="color: rgba(255,255,255,0.9); margin: 10px 0 0;">${roleplay_data.is_reminder_1d ? 'Domani!' : 'Tra 7 giorni'}</p>
+                </div>
+                
+                <div style="padding: 30px;">
+                  ${urgencyBanner}
+                  
+                  <p style="font-size: 16px; color: #333;">Ciao <strong>${participant.name}</strong>,</p>
+                  
+                  <p style="color: #555;">Ti ricordiamo la sessione Role Play in programma:</p>
+                  
+                  <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; margin: 20px 0;">
+                    <table style="width: 100%; border-collapse: collapse;">
+                      <tr>
+                        <td style="padding: 8px 0; color: #666; width: 100px;">📅 Data</td>
+                        <td style="padding: 8px 0; color: #333; font-weight: bold;">${roleplay_data.date}</td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 8px 0; color: #666;">⏰ Ora</td>
+                        <td style="padding: 8px 0; color: #333; font-weight: bold;">${roleplay_data.time}</td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 8px 0; color: #666;">📍 Luogo</td>
+                        <td style="padding: 8px 0; color: #333; font-weight: bold;">${locationInfo}</td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 8px 0; color: #666;">👨‍🏫 Tutor</td>
+                        <td style="padding: 8px 0; color: #333; font-weight: bold;">${roleplay_data.tutor_name}</td>
+                      </tr>
+                      ${teamsLinkSection}
+                    </table>
+                  </div>
+                  
+                  <p style="color: #555; margin-top: 25px;">Ti aspettiamo!</p>
+                  
+                  <p style="margin-top: 30px; color: #333;">
+                    A presto,<br>
+                    <strong>Il Team Egoless 2026</strong>
+                  </p>
+                </div>
+                
+                <div style="background: #f8fafc; padding: 20px; text-align: center; border-top: 1px solid #e2e8f0;">
+                  <p style="margin: 0; color: #999; font-size: 12px;">
+                    Questa email è stata inviata automaticamente da Primo Up Academy.
+                  </p>
+                </div>
+              </div>
+            </body>
+            </html>
+          `;
+
+          const subjectPrefix = roleplay_data.is_reminder_1d ? "⏰ DOMANI" : "⏰ Reminder";
+          await resend.emails.send({
+            from: FROM_EMAIL,
+            to: [participant.email],
+            subject: `${subjectPrefix} Role Play - ${roleplay_data.date}`,
+            html: htmlContent,
+          });
+
+          sentCount++;
+          console.log(`Roleplay reminder sent to ${participant.email}`);
+        } catch (error: any) {
+          failedCount++;
+          console.error(`Failed to send roleplay reminder to ${participant.email}:`, error);
+        }
+      }
+
+      return new Response(
+        JSON.stringify({ success: true, sent_count: sentCount, failed_count: failedCount }),
+        { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
+      );
+    }
+
+    // ============== EXISTING ACTIONS ==============
 
     if (action === "send-single" || action === "send-test") {
       // Send a single email

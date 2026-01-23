@@ -84,10 +84,19 @@ export interface EgolessGroupMessage {
 export interface EgolessRoleplaySession {
   id: string;
   group_id: string;
+  tutor_id: string | null;
   month_number: number;
   year: number;
   scheduled_date: string | null;
+  session_time: string | null;
   teams_link: string | null;
+  location_type: 'physical' | 'teams' | null;
+  physical_address: string | null;
+  link_requested_at: string | null;
+  link_request_sent: boolean | null;
+  initial_notification_sent: boolean | null;
+  reminder_7d_sent: boolean | null;
+  reminder_1d_sent: boolean | null;
   status: 'scheduled' | 'completed' | 'cancelled';
   created_at: string;
   updated_at: string;

@@ -388,10 +388,19 @@ export type Database = {
           created_at: string | null
           group_id: string
           id: string
+          initial_notification_sent: boolean | null
+          link_request_sent: boolean | null
+          link_requested_at: string | null
+          location_type: string | null
           month_number: number
+          physical_address: string | null
+          reminder_1d_sent: boolean | null
+          reminder_7d_sent: boolean | null
           scheduled_date: string | null
+          session_time: string | null
           status: string | null
           teams_link: string | null
+          tutor_id: string | null
           updated_at: string | null
           year: number
         }
@@ -399,10 +408,19 @@ export type Database = {
           created_at?: string | null
           group_id: string
           id?: string
+          initial_notification_sent?: boolean | null
+          link_request_sent?: boolean | null
+          link_requested_at?: string | null
+          location_type?: string | null
           month_number: number
+          physical_address?: string | null
+          reminder_1d_sent?: boolean | null
+          reminder_7d_sent?: boolean | null
           scheduled_date?: string | null
+          session_time?: string | null
           status?: string | null
           teams_link?: string | null
+          tutor_id?: string | null
           updated_at?: string | null
           year?: number
         }
@@ -410,10 +428,19 @@ export type Database = {
           created_at?: string | null
           group_id?: string
           id?: string
+          initial_notification_sent?: boolean | null
+          link_request_sent?: boolean | null
+          link_requested_at?: string | null
+          location_type?: string | null
           month_number?: number
+          physical_address?: string | null
+          reminder_1d_sent?: boolean | null
+          reminder_7d_sent?: boolean | null
           scheduled_date?: string | null
+          session_time?: string | null
           status?: string | null
           teams_link?: string | null
+          tutor_id?: string | null
           updated_at?: string | null
           year?: number
         }
@@ -423,6 +450,13 @@ export type Database = {
             columns: ["group_id"]
             isOneToOne: false
             referencedRelation: "egoless_groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "egoless_roleplay_sessions_tutor_id_fkey"
+            columns: ["tutor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
