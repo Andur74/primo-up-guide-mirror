@@ -2,89 +2,90 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Design system for DES + Primo Caredent migration app
-   Colors inspired by logos: DES (teal/green) + Primo Caredent (blue/orange)
+/* Design system for Egoless 2026
+   Primary: Dark Blue (#2B3674)
+   Accent: Teal/Cyan (#00B5B5)
    All colors MUST be HSL.
 */
 
 @layer base {
   :root {
-    --background: 210 30% 98%;
-    --foreground: 210 35% 12%;
+    --background: 225 30% 97%;
+    --foreground: 225 45% 20%;
 
     --card: 0 0% 100%;
-    --card-foreground: 210 35% 12%;
+    --card-foreground: 225 45% 20%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 210 35% 12%;
+    --popover-foreground: 225 45% 20%;
 
-    /* Primary: DES teal/aqua - più vivace */
-    --primary: 175 85% 32%;
+    /* Primary: Egoless Dark Blue */
+    --primary: 228 50% 31%;
     --primary-foreground: 0 0% 100%;
 
-    /* Secondary: Primo Caredent blue - più intenso */
-    --secondary: 215 90% 50%;
+    /* Secondary: Lighter blue for contrasts */
+    --secondary: 228 45% 45%;
     --secondary-foreground: 0 0% 100%;
 
-    --muted: 210 25% 94%;
-    --muted-foreground: 210 20% 40%;
+    --muted: 225 25% 92%;
+    --muted-foreground: 225 20% 45%;
 
-    /* Accent: Primo Caredent orange - più brillante */
-    --accent: 24 100% 50%;
+    /* Accent: Teal/Cyan from PCA logo */
+    --accent: 180 100% 35%;
     --accent-foreground: 0 0% 100%;
 
     --destructive: 0 85% 55%;
     --destructive-foreground: 0 0% 100%;
 
-    /* Warning: amber per alerts - più caldo */
+    /* Warning: amber per alerts */
     --warning: 42 100% 50%;
     --warning-foreground: 42 100% 10%;
 
-    /* Success: green - più vibrante */
-    --success: 145 80% 40%;
+    /* Success: green */
+    --success: 160 80% 38%;
     --success-foreground: 0 0% 100%;
 
-    --border: 210 30% 82%;
-    --input: 210 30% 85%;
-    --ring: 175 85% 32%;
+    --border: 225 25% 85%;
+    --input: 225 25% 88%;
+    --ring: 228 50% 31%;
 
     --radius: 0.75rem;
 
-    /* Gradients - più dinamici */
-    --gradient-primary: linear-gradient(135deg, hsl(175 85% 32%), hsl(215 90% 50%));
-    --gradient-hero: linear-gradient(180deg, hsl(210 40% 98%) 0%, hsl(175 40% 94%) 100%);
-    --gradient-accent: linear-gradient(135deg, hsl(24 100% 50%), hsl(38 100% 55%));
+    /* Gradients - Egoless branded */
+    --gradient-primary: linear-gradient(135deg, hsl(228 50% 31%), hsl(228 45% 45%));
+    --gradient-hero: linear-gradient(180deg, hsl(228 50% 31%) 0%, hsl(228 45% 40%) 100%);
+    --gradient-accent: linear-gradient(135deg, hsl(180 100% 35%), hsl(180 80% 45%));
 
-    --sidebar-background: 210 30% 97%;
-    --sidebar-foreground: 210 35% 12%;
-    --sidebar-primary: 175 85% 32%;
+    --sidebar-background: 225 30% 97%;
+    --sidebar-foreground: 225 45% 20%;
+    --sidebar-primary: 228 50% 31%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 210 25% 94%;
-    --sidebar-accent-foreground: 210 35% 12%;
-    --sidebar-border: 210 30% 82%;
-    --sidebar-ring: 175 85% 32%;
+    --sidebar-accent: 225 25% 92%;
+    --sidebar-accent-foreground: 225 45% 20%;
+    --sidebar-border: 225 25% 85%;
+    --sidebar-ring: 228 50% 31%;
   }
 
   .dark {
-    --background: 215 35% 7%;
-    --foreground: 210 25% 96%;
+    --background: 228 40% 8%;
+    --foreground: 225 20% 95%;
 
-    --card: 215 35% 11%;
-    --card-foreground: 210 25% 96%;
+    --card: 228 40% 12%;
+    --card-foreground: 225 20% 95%;
 
-    --popover: 215 35% 11%;
-    --popover-foreground: 210 25% 96%;
+    --popover: 228 40% 12%;
+    --popover-foreground: 225 20% 95%;
 
-    --primary: 175 75% 45%;
+    --primary: 228 50% 50%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 215 80% 58%;
+    --secondary: 228 45% 60%;
     --secondary-foreground: 0 0% 100%;
 
-    --muted: 215 30% 16%;
-    --muted-foreground: 210 20% 65%;
+    --muted: 228 30% 18%;
+    --muted-foreground: 225 20% 65%;
 
-    --accent: 24 95% 58%;
+    --accent: 180 80% 45%;
     --accent-foreground: 0 0% 100%;
 
     --destructive: 0 75% 52%;
@@ -93,21 +94,21 @@
     --warning: 42 95% 52%;
     --warning-foreground: 42 100% 10%;
 
-    --success: 145 75% 48%;
+    --success: 160 75% 45%;
     --success-foreground: 0 0% 100%;
 
-    --border: 215 30% 20%;
-    --input: 215 30% 20%;
-    --ring: 175 75% 45%;
+    --border: 228 30% 22%;
+    --input: 228 30% 22%;
+    --ring: 228 50% 50%;
 
-    --sidebar-background: 215 35% 9%;
-    --sidebar-foreground: 210 25% 96%;
-    --sidebar-primary: 175 75% 45%;
+    --sidebar-background: 228 40% 10%;
+    --sidebar-foreground: 225 20% 95%;
+    --sidebar-primary: 228 50% 50%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 215 30% 16%;
-    --sidebar-accent-foreground: 210 25% 96%;
-    --sidebar-border: 215 30% 20%;
-    --sidebar-ring: 175 75% 45%;
+    --sidebar-accent: 228 30% 18%;
+    --sidebar-accent-foreground: 225 20% 95%;
+    --sidebar-border: 228 30% 22%;
+    --sidebar-ring: 228 50% 50%;
   }
 }
 
@@ -152,16 +153,28 @@
     background: var(--gradient-accent);
   }
 
-  /* Animated gradient background */
+  /* Egoless branded animated gradient */
   .animated-gradient {
     background: linear-gradient(-45deg, 
-      hsl(175 70% 95%), 
-      hsl(210 80% 95%), 
-      hsl(175 60% 90%),
-      hsl(210 70% 92%)
+      hsl(228 50% 31%), 
+      hsl(228 45% 40%),
+      hsl(228 50% 35%),
+      hsl(228 45% 45%)
     );
     background-size: 400% 400%;
     animation: gradient-shift 15s ease infinite;
+  }
+
+  @keyframes gradient-shift {
+    0% {
+      background-position: 0% 50%;
+    }
+    50% {
+      background-position: 100% 50%;
+    }
+    100% {
+      background-position: 0% 50%;
+    }
   }
 
   /* Card hover effect with tilt */
@@ -201,13 +214,6 @@
     background-size: 20px 20px;
   }
 
-  /* Wave pattern */
-  .pattern-waves {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 320'%3E%3Cpath fill='%230099a8' fill-opacity='0.05' d='M0,96L48,112C96,128,192,160,288,160C384,160,480,128,576,122.7C672,117,768,139,864,149.3C960,160,1056,160,1152,144C1248,128,1344,96,1392,80L1440,64L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z'%3E%3C/path%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: bottom;
-  }
-
   /* Scrollbar hide */
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
@@ -222,9 +228,27 @@
     animation: float 3s ease-in-out infinite;
   }
 
+  @keyframes float {
+    0%, 100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-10px);
+    }
+  }
+
   /* Pulse animation for alerts */
   .pulse-alert {
     animation: pulse-glow 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse-glow {
+    0%, 100% {
+      box-shadow: 0 0 0 0 hsl(var(--primary) / 0.4);
+    }
+    50% {
+      box-shadow: 0 0 0 10px hsl(var(--primary) / 0);
+    }
   }
 
   /* Responsive typography for desktop */
