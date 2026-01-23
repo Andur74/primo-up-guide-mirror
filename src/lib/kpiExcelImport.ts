@@ -191,7 +191,7 @@ export const parseKpiExcel = async (file: File): Promise<KpiImportResult> => {
 
       if (ticketColIndex !== -1 && row[ticketColIndex] !== undefined) {
         const ticketValue = parseCurrencyValue(row[ticketColIndex]);
-        if (ticketValue !== null && ticketValue >= 0) {
+        if (ticketValue !== null) {
           kpi.ticketFatturato = ticketValue;
         } else if (row[ticketColIndex] !== null && row[ticketColIndex] !== '') {
           warnings.push(`Riga ${i + 1}: Valore Ticket Ftt "${row[ticketColIndex]}" non valido`);
@@ -200,10 +200,10 @@ export const parseKpiExcel = async (file: File): Promise<KpiImportResult> => {
 
       if (acceptColIndex !== -1 && row[acceptColIndex] !== undefined) {
         const acceptValue = parsePercentageValue(row[acceptColIndex]);
-        if (acceptValue !== null && acceptValue >= 0 && acceptValue <= 100) {
+        if (acceptValue !== null) {
           kpi.acceptPv = acceptValue;
         } else if (row[acceptColIndex] !== null && row[acceptColIndex] !== '') {
-          warnings.push(`Riga ${i + 1}: Valore Accept "${row[acceptColIndex]}" non valido (deve essere 0-100)`);
+          warnings.push(`Riga ${i + 1}: Valore Accept "${row[acceptColIndex]}" non valido`);
         }
       }
 
