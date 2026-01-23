@@ -1,18 +1,30 @@
 import { motion } from "framer-motion";
-import { BadgeCheck, Pin } from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
+import { BadgeCheck, Pin, Heart, Sparkles } from "lucide-react";
+import { formatDistanceToNow, differenceInHours } from "date-fns";
 import { it } from "date-fns/locale";
 import logoPCA from "@/assets/logo-pca.png";
 import type { Tables } from "@/integrations/supabase/types";
+import { usePostLikes } from "@/hooks/usePostLikes";
+import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
 
 interface DynamicPostProps {
-  post: Tables<"posts">;
+  post: Tables<"posts"> & { likes_count?: number };
 }
 
 const DynamicPost = ({ post }: DynamicPostProps) => {
+  const { hasLiked, toggleLike, isLoading } = usePostLikes(post.id);
+  
   const timestamp = post.created_at
     ? formatDistanceToNow(new Date(post.created_at), { addSuffix: true, locale: it })
     : "Recente";
+
+  // Check if post is new (within last 48 hours)
+  const isNew = post.created_at 
+    ? differenceInHours(new Date(), new Date(post.created_at)) <= 48
+    : false;
+
+  const likesCount = (post as any).likes_count ?? 0;
 
   return (
     <motion.article
@@ -20,7 +32,7 @@ const DynamicPost = ({ post }: DynamicPostProps) => {
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-50px" }}
       transition={{ duration: 0.4 }}
-    className="bg-card rounded-xl border border-border shadow-md mx-2 md:mx-0 mb-3 overflow-hidden"
+      className="bg-card rounded-xl border border-border shadow-md mx-2 md:mx-0 mb-3 overflow-hidden"
     >
       {/* Post Header */}
       <div className="flex items-center gap-2 px-3 py-2">
@@ -41,6 +53,15 @@ const DynamicPost = ({ post }: DynamicPostProps) => {
             <BadgeCheck className="h-3.5 w-3.5 text-primary flex-shrink-0" />
             {post.is_pinned && (
               <Pin className="h-3 w-3 text-amber-500 flex-shrink-0" />
+            )}
+            {isNew && (
+              <Badge 
+                variant="secondary" 
+                className="text-[9px] px-1.5 py-0 h-4 bg-accent text-accent-foreground ml-1"
+              >
+                <Sparkles className="h-2.5 w-2.5 mr-0.5" />
+                Nuovo
+              </Badge>
             )}
           </div>
           <span className="text-[10px] text-muted-foreground">{timestamp}</span>
@@ -77,6 +98,28 @@ const DynamicPost = ({ post }: DynamicPostProps) => {
           )}
         </div>
       )}
+
+      {/* Like Actions */}
+      <div className="flex items-center gap-3 px-3 py-2 border-b border-border/50">
+        <button
+          onClick={toggleLike}
+          disabled={isLoading}
+          className={cn(
+            "flex items-center gap-1.5 transition-all active:scale-90",
+            hasLiked ? "text-destructive" : "text-muted-foreground hover:text-foreground"
+          )}
+        >
+          <Heart 
+            className={cn(
+              "h-5 w-5 transition-all",
+              hasLiked && "fill-current animate-pulse"
+            )} 
+          />
+          {likesCount > 0 && (
+            <span className="text-xs font-medium">{likesCount}</span>
+          )}
+        </button>
+      </div>
 
       {/* Text Content */}
       <div className="px-3 py-2 space-y-1">

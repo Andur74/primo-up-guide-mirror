@@ -874,6 +874,35 @@ export type Database = {
         }
         Relationships: []
       }
+      post_likes: {
+        Row: {
+          created_at: string
+          id: string
+          post_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          post_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          post_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "post_likes_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       posts: {
         Row: {
           author_id: string | null
@@ -883,6 +912,7 @@ export type Database = {
           image_url: string | null
           is_pinned: boolean | null
           is_published: boolean | null
+          likes_count: number
           title: string
           updated_at: string | null
           video_url: string | null
@@ -895,6 +925,7 @@ export type Database = {
           image_url?: string | null
           is_pinned?: boolean | null
           is_published?: boolean | null
+          likes_count?: number
           title: string
           updated_at?: string | null
           video_url?: string | null
@@ -907,6 +938,7 @@ export type Database = {
           image_url?: string | null
           is_pinned?: boolean | null
           is_published?: boolean | null
+          likes_count?: number
           title?: string
           updated_at?: string | null
           video_url?: string | null
