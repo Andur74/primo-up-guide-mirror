@@ -5,22 +5,10 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-interface RoleplaySession {
-  id: string;
-  group_id: string;
-  scheduled_date: string;
-  teams_link: string | null;
-  month_number: number;
-  year: number;
-}
-
-interface MonthlyTheme {
-  id: string;
-  month_number: number;
-  year: number;
-  title: string;
-  is_active: boolean;
-}
+const MONTHS = [
+  'Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno',
+  'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'
+];
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -33,80 +21,162 @@ Deno.serve(async (req) => {
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
     const now = new Date();
-    const tomorrow = new Date(now);
-    tomorrow.setDate(tomorrow.getDate() + 1);
     
-    // Set time boundaries for "tomorrow"
-    const tomorrowStart = new Date(tomorrow);
-    tomorrowStart.setHours(0, 0, 0, 0);
-    const tomorrowEnd = new Date(tomorrow);
-    tomorrowEnd.setHours(23, 59, 59, 999);
-
     const results = {
-      roleplayReminders: { sent: 0, failed: 0 },
+      roleplayReminders24h: { sent: 0, failed: 0 },
+      roleplayReminders7d: { sent: 0, failed: 0 },
       themeNotifications: { sent: 0, failed: 0 },
     };
 
-    // === 1. ROLE PLAY REMINDERS (24h before) ===
-    console.log('Checking for Role Play sessions scheduled for tomorrow...');
+    // === 1. ROLE PLAY REMINDERS (7 days before) ===
+    const sevenDaysFromNow = new Date(now);
+    sevenDaysFromNow.setDate(sevenDaysFromNow.getDate() + 7);
+    const sevenDaysStart = new Date(sevenDaysFromNow);
+    sevenDaysStart.setHours(0, 0, 0, 0);
+    const sevenDaysEnd = new Date(sevenDaysFromNow);
+    sevenDaysEnd.setHours(23, 59, 59, 999);
+
+    console.log('Checking for Role Play sessions 7 days from now...');
     
-    const { data: sessions, error: sessionsError } = await supabase
+    const { data: sessions7d } = await supabase
       .from('egoless_roleplay_sessions')
-      .select('id, group_id, scheduled_date, teams_link, month_number, year')
-      .gte('scheduled_date', tomorrowStart.toISOString())
-      .lte('scheduled_date', tomorrowEnd.toISOString())
-      .eq('status', 'scheduled');
+      .select('*')
+      .gte('scheduled_date', sevenDaysStart.toISOString())
+      .lte('scheduled_date', sevenDaysEnd.toISOString())
+      .eq('status', 'scheduled')
+      .eq('reminder_7d_sent', false);
 
-    if (sessionsError) {
-      console.error('Error fetching sessions:', sessionsError);
-    } else if (sessions && sessions.length > 0) {
-      console.log(`Found ${sessions.length} sessions for tomorrow`);
+    if (sessions7d && sessions7d.length > 0) {
+      console.log(`Found ${sessions7d.length} sessions for 7-day reminder`);
 
-      for (const session of sessions as RoleplaySession[]) {
-        // Get users in the group
-        const { data: userIds } = await supabase.rpc('get_group_user_ids', {
-          p_group_id: session.group_id
-        });
-
+      for (const session of sessions7d) {
+        const { data: userIds } = await supabase.rpc('get_group_user_ids', { p_group_id: session.group_id });
+        
         if (userIds && userIds.length > 0) {
+          const { data: userProfiles } = await supabase.from('profiles').select('id, email, first_name, last_name').in('id', userIds);
+          const { data: tutorProfile } = await supabase.from('profiles').select('first_name, last_name').eq('id', session.tutor_id).single();
+          const { data: group } = await supabase.from('egoless_groups').select('name').eq('id', session.group_id).single();
+
           const sessionDate = new Date(session.scheduled_date);
-          const timeStr = sessionDate.toLocaleTimeString('it-IT', { 
-            hour: '2-digit', 
-            minute: '2-digit' 
-          });
+          const dateFormatted = sessionDate.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+          const timeFormatted = session.session_time || sessionDate.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+
+          // Send email reminder
+          if (userProfiles && userProfiles.length > 0) {
+            await supabase.functions.invoke('send-email', {
+              body: {
+                action: 'send-roleplay-reminder',
+                roleplay_data: {
+                  date: dateFormatted,
+                  time: timeFormatted,
+                  location_type: session.location_type || 'teams',
+                  location: session.physical_address || 'Riunione Microsoft Teams',
+                  tutor_name: tutorProfile ? `${tutorProfile.first_name} ${tutorProfile.last_name}` : 'Tutor',
+                  group_name: group?.name || 'Gruppo',
+                  month_name: MONTHS[session.month_number - 1],
+                  teams_link: session.teams_link,
+                  is_reminder_7d: true,
+                },
+                participants: userProfiles.map(p => ({ email: p.email, name: `${p.first_name} ${p.last_name}` })),
+              }
+            });
+          }
 
           // Send push notification
-          const { error: pushError } = await supabase.functions.invoke('send-push-notification', {
+          await supabase.functions.invoke('send-push-notification', {
             body: {
-              event_type: 'roleplay_reminder_24h',
-              title: '⏰ Role Play Domani',
-              body: `Ricorda: hai una sessione Role Play domani alle ${timeStr}`,
+              event_type: 'roleplay_reminder_7d',
+              title: '📅 Role Play tra 7 giorni',
+              body: `Ricorda: hai una sessione Role Play il ${dateFormatted} alle ${timeFormatted}`,
               url: '/egoless',
               user_ids: userIds,
             }
           });
 
-          if (pushError) {
-            console.error(`Failed to send reminder for session ${session.id}:`, pushError);
-            results.roleplayReminders.failed++;
-          } else {
-            console.log(`Sent reminder for session ${session.id} to ${userIds.length} users`);
-            results.roleplayReminders.sent++;
-          }
+          await supabase.from('egoless_roleplay_sessions').update({ reminder_7d_sent: true }).eq('id', session.id);
+          results.roleplayReminders7d.sent++;
         }
       }
-    } else {
-      console.log('No Role Play sessions scheduled for tomorrow');
     }
 
-    // === 2. MONTHLY THEME NOTIFICATION (1st of month) ===
+    // === 2. ROLE PLAY REMINDERS (24h before) ===
+    const tomorrow = new Date(now);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const tomorrowStart = new Date(tomorrow);
+    tomorrowStart.setHours(0, 0, 0, 0);
+    const tomorrowEnd = new Date(tomorrow);
+    tomorrowEnd.setHours(23, 59, 59, 999);
+
+    console.log('Checking for Role Play sessions for tomorrow...');
+    
+    const { data: sessions1d } = await supabase
+      .from('egoless_roleplay_sessions')
+      .select('*')
+      .gte('scheduled_date', tomorrowStart.toISOString())
+      .lte('scheduled_date', tomorrowEnd.toISOString())
+      .eq('status', 'scheduled')
+      .eq('reminder_1d_sent', false);
+
+    if (sessions1d && sessions1d.length > 0) {
+      console.log(`Found ${sessions1d.length} sessions for 24h reminder`);
+
+      for (const session of sessions1d) {
+        const { data: userIds } = await supabase.rpc('get_group_user_ids', { p_group_id: session.group_id });
+        
+        if (userIds && userIds.length > 0) {
+          const { data: userProfiles } = await supabase.from('profiles').select('id, email, first_name, last_name').in('id', userIds);
+          const { data: tutorProfile } = await supabase.from('profiles').select('first_name, last_name').eq('id', session.tutor_id).single();
+          const { data: group } = await supabase.from('egoless_groups').select('name').eq('id', session.group_id).single();
+
+          const sessionDate = new Date(session.scheduled_date);
+          const dateFormatted = sessionDate.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+          const timeFormatted = session.session_time || sessionDate.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+
+          // Send email reminder
+          if (userProfiles && userProfiles.length > 0) {
+            await supabase.functions.invoke('send-email', {
+              body: {
+                action: 'send-roleplay-reminder',
+                roleplay_data: {
+                  date: dateFormatted,
+                  time: timeFormatted,
+                  location_type: session.location_type || 'teams',
+                  location: session.physical_address || 'Riunione Microsoft Teams',
+                  tutor_name: tutorProfile ? `${tutorProfile.first_name} ${tutorProfile.last_name}` : 'Tutor',
+                  group_name: group?.name || 'Gruppo',
+                  month_name: MONTHS[session.month_number - 1],
+                  teams_link: session.teams_link,
+                  is_reminder_1d: true,
+                },
+                participants: userProfiles.map(p => ({ email: p.email, name: `${p.first_name} ${p.last_name}` })),
+              }
+            });
+          }
+
+          // Send push notification
+          await supabase.functions.invoke('send-push-notification', {
+            body: {
+              event_type: 'roleplay_reminder_24h',
+              title: '⏰ Role Play Domani!',
+              body: `Ricorda: hai una sessione Role Play domani alle ${timeFormatted}`,
+              url: '/egoless',
+              user_ids: userIds,
+            }
+          });
+
+          await supabase.from('egoless_roleplay_sessions').update({ reminder_1d_sent: true }).eq('id', session.id);
+          results.roleplayReminders24h.sent++;
+        }
+      }
+    }
+
+    // === 3. MONTHLY THEME NOTIFICATION (1st of month) ===
     if (now.getDate() === 1) {
       console.log('First day of month - checking for new theme...');
-
       const currentMonth = now.getMonth() + 1;
       const currentYear = now.getFullYear();
 
-      const { data: theme, error: themeError } = await supabase
+      const { data: theme } = await supabase
         .from('egoless_themes')
         .select('id, month_number, year, title, is_active')
         .eq('month_number', currentMonth)
@@ -114,63 +184,32 @@ Deno.serve(async (req) => {
         .eq('is_active', true)
         .single();
 
-      if (themeError && themeError.code !== 'PGRST116') {
-        console.error('Error fetching theme:', themeError);
-      } else if (theme) {
-        console.log(`Found active theme: ${theme.title}`);
-
-        // Get all push subscriptions
-        const { data: subscriptions } = await supabase
-          .from('push_subscriptions')
-          .select('user_id')
-          .not('user_id', 'is', null);
-
+      if (theme) {
+        const { data: subscriptions } = await supabase.from('push_subscriptions').select('user_id').not('user_id', 'is', null);
         if (subscriptions && subscriptions.length > 0) {
           const userIds = [...new Set(subscriptions.map(s => s.user_id).filter(Boolean))];
-
-          const monthNames = [
-            'Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno',
-            'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'
-          ];
-
-          const { error: pushError } = await supabase.functions.invoke('send-push-notification', {
+          await supabase.functions.invoke('send-push-notification', {
             body: {
               event_type: 'new_theme',
               title: '📚 Tema del Mese',
-              body: `È online il tema di ${monthNames[currentMonth - 1]}: ${theme.title}`,
+              body: `È online il tema di ${MONTHS[currentMonth - 1]}: ${theme.title}`,
               url: '/egoless',
               user_ids: userIds,
             }
           });
-
-          if (pushError) {
-            console.error('Failed to send theme notification:', pushError);
-            results.themeNotifications.failed++;
-          } else {
-            console.log(`Sent theme notification to ${userIds.length} users`);
-            results.themeNotifications.sent++;
-          }
+          results.themeNotifications.sent++;
         }
-      } else {
-        console.log('No active theme found for this month');
       }
     }
 
-    return new Response(JSON.stringify({
-      success: true,
-      timestamp: now.toISOString(),
-      results,
-    }), {
+    return new Response(JSON.stringify({ success: true, timestamp: now.toISOString(), results }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
 
   } catch (error: unknown) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     console.error('Error in send-scheduled-reminders:', error);
-    return new Response(JSON.stringify({ 
-      success: false, 
-      error: errorMessage 
-    }), {
+    return new Response(JSON.stringify({ success: false, error: errorMessage }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
