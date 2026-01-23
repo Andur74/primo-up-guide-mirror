@@ -3,7 +3,7 @@ import logoEgolessSales from "@/assets/logo-egoless-sales.jpeg";
 import { Link } from "react-router-dom";
 import { 
   Settings, LogOut, User, Building2, Key, 
-  MessageCircle, Menu, TrendingUp, Calendar, BookOpen
+  MessageCircle, Menu, TrendingUp, Calendar, BookOpen, UserCog
 } from "lucide-react";
 import NotificationBell from "@/components/notifications/NotificationBell";
 import { useAuth } from "@/contexts/AuthContext";
@@ -74,6 +74,8 @@ const MobileHeader = () => {
   const [showPasswordDialog, setShowPasswordDialog] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   
+  const isTutor = role === 'tutor';
+  
   const handleLogout = async () => {
     await signOut();
   };
@@ -113,6 +115,30 @@ const MobileHeader = () => {
                   </div>
                 </Link>
               ))}
+              
+              {/* Area Tutor per i tutor */}
+              {isTutor && (
+                <>
+                  <div className="border-t mt-4 pt-4">
+                    <p className="text-xs text-muted-foreground uppercase tracking-wider mb-3">
+                      Gestione
+                    </p>
+                    <Link
+                      to="/tutor-admin"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-3 p-3 rounded-xl hover:bg-muted transition-colors"
+                    >
+                      <div className="w-10 h-10 rounded-full bg-emerald-500/10 flex items-center justify-center">
+                        <UserCog className="w-5 h-5 text-emerald-500" />
+                      </div>
+                      <div>
+                        <p className="font-medium text-foreground">Area Tutor</p>
+                        <p className="text-xs text-muted-foreground">Gestisci il tuo gruppo</p>
+                      </div>
+                    </Link>
+                  </div>
+                </>
+              )}
             </div>
           </SheetContent>
         </Sheet>
@@ -206,6 +232,11 @@ const MobileHeader = () => {
             onOpenChange={setShowPasswordDialog} 
           />
 
+          {/* Tutor Area - solo per tutor */}
+          {isTutor && <Link to="/tutor-admin" className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-muted transition-colors">
+              <UserCog className="h-5 w-5 text-emerald-500" />
+            </Link>}
+          
           {/* Admin Settings - solo per admin */}
           {isAdmin && <Link to="/admin" className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-muted transition-colors">
               <Settings className="h-5 w-5 text-muted-foreground" />
