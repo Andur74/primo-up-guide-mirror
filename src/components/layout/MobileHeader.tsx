@@ -75,7 +75,7 @@ const MobileHeader = () => {
   return <header className="sticky top-0 z-40 bg-card/95 backdrop-blur-lg border-b border-border pt-12">
       <div className="flex items-center justify-between h-16 px-4">
         <Link to="/" className="flex items-center flex-shrink min-w-0">
-          <img src={logoEgolessSales} alt="Egoless for Sales" className="h-10 w-auto flex-shrink-0" />
+          <img src={logoEgolessSales} alt="Egoless for Sales" className="h-14 w-auto flex-shrink-0" />
         </Link>
 
         <div className="flex items-center gap-0.5 flex-shrink-0">

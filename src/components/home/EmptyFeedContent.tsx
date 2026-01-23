@@ -1,47 +1,64 @@
 import { motion } from "framer-motion";
-import { Fingerprint, Video, Sparkles, Heart, Users } from "lucide-react";
+import { Target, Video, Sparkles, Heart, Users, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import logoDesSrc from "@/assets/logo-des.png";
+import logoEgolessSales from "@/assets/logo-egoless-sales.jpeg";
 
 interface EmptyFeedContentProps {
   onAddVideo?: () => void;
 }
 
 const tags = [
-  "Processi personalizzati",
-  "Flessibilità operativa", 
-  "Identità preservata"
+  "Formazione commerciale",
+  "Role Play mensili", 
+  "KPI misurabili"
 ];
 
 const suggestions = [
   { icon: Users, text: "Momenti del team" },
-  { icon: Heart, text: "Preparativi" },
-  { icon: Sparkles, text: "Entusiasmo" },
+  { icon: Heart, text: "Successi commerciali" },
+  { icon: Sparkles, text: "Best practices" },
 ];
 
 const EmptyFeedContent = ({ onAddVideo }: EmptyFeedContentProps) => {
   return (
     <div className="px-4 py-6 space-y-6">
-      {/* Sezione Identità */}
+      {/* Sezione Obiettivi */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-gradient-to-br from-primary/5 via-primary/10 to-transparent rounded-2xl p-5 border border-primary/10"
+        className="bg-gradient-to-br from-primary/5 via-accent/10 to-transparent rounded-2xl p-5 border border-primary/10"
       >
         <div className="flex items-center gap-3 mb-4">
           <div className="p-2 rounded-xl bg-primary/10">
-            <Fingerprint className="h-5 w-5 text-primary" />
+            <Target className="h-5 w-5 text-primary" />
           </div>
           <h3 className="font-semibold text-foreground">
-            Stessa piattaforma, identità diverse
+            I tuoi obiettivi Egoless
           </h3>
         </div>
         
         <p className="text-muted-foreground text-sm leading-relaxed mb-4">
-          Entrare in Primo Up non significa diventare tutti uguali. 
-          Il gestionale è <strong className="text-foreground">personalizzabile</strong> e 
-          rispetta le <strong className="text-foreground">specificità di ogni clinica</strong> Denti e Salute.
+          Il programma <strong className="text-foreground">Egoless for Sales</strong> ti aiuta a migliorare 
+          le tue <strong className="text-foreground">performance commerciali</strong> con formazione 
+          pratica e role play mensili.
         </p>
+
+        <div className="grid grid-cols-2 gap-3 mb-4">
+          <div className="flex items-center gap-2 p-3 bg-primary/10 rounded-lg">
+            <Target className="h-4 w-4 text-primary" />
+            <div>
+              <p className="text-xs text-muted-foreground">Obiettivo</p>
+              <p className="text-sm font-medium text-foreground">Ticket Medio ↑</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 p-3 bg-accent/10 rounded-lg">
+            <TrendingUp className="h-4 w-4 text-accent" />
+            <div>
+              <p className="text-xs text-muted-foreground">Obiettivo</p>
+              <p className="text-sm font-medium text-foreground">Accettazione PV ↑</p>
+            </div>
+          </div>
+        </div>
 
         <div className="flex flex-wrap gap-2">
           {tags.map((tag, index) => (
@@ -58,7 +75,7 @@ const EmptyFeedContent = ({ onAddVideo }: EmptyFeedContentProps) => {
         </div>
       </motion.div>
 
-      {/* Logo DES */}
+      {/* Logo Egoless */}
       <motion.div
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
@@ -66,9 +83,9 @@ const EmptyFeedContent = ({ onAddVideo }: EmptyFeedContentProps) => {
         className="flex justify-center py-4"
       >
         <img 
-          src={logoDesSrc} 
-          alt="Denti e Salute" 
-          className="h-16 object-contain opacity-60"
+          src={logoEgolessSales} 
+          alt="Egoless for Sales" 
+          className="h-20 object-contain"
         />
       </motion.div>
 
@@ -84,7 +101,7 @@ const EmptyFeedContent = ({ onAddVideo }: EmptyFeedContentProps) => {
             Condividi la tua esperienza!
           </h3>
           <p className="text-muted-foreground text-sm">
-            Racconta come stai vivendo la migrazione nella tua clinica
+            Racconta i tuoi successi commerciali e le best practices
           </p>
         </div>
 
