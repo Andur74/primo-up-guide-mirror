@@ -312,6 +312,7 @@ export type Database = {
           is_active: boolean | null
           materials_url: string | null
           month_number: number
+          pdf_path: string | null
           title: string
           updated_at: string | null
           year: number
@@ -324,6 +325,7 @@ export type Database = {
           is_active?: boolean | null
           materials_url?: string | null
           month_number: number
+          pdf_path?: string | null
           title: string
           updated_at?: string | null
           year?: number
@@ -336,6 +338,7 @@ export type Database = {
           is_active?: boolean | null
           materials_url?: string | null
           month_number?: number
+          pdf_path?: string | null
           title?: string
           updated_at?: string | null
           year?: number
