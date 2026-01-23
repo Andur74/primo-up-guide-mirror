@@ -21,9 +21,9 @@ export default defineConfig(({ mode }) => ({
       injectRegister: false,
       includeAssets: ["favicon.ico", "robots.txt", "apple-touch-icon.png"],
       manifest: {
-        name: "DES->PrimoUP",
-        short_name: "DES->PrimoUP",
-        description: "La migrazione verso il futuro - App per le cliniche Primo Caredent",
+        name: "Egoless 2026",
+        short_name: "Egoless",
+        description: "Programma formativo commerciale per Clinic Manager - Primo Caredent",
         theme_color: "#ffffff",
         background_color: "#ffffff",
         display: "standalone",
