@@ -178,49 +178,6 @@ const EgolessHome = () => {
           </Card>
         ) : null}
 
-        {/* Quick Actions */}
-        <div className="space-y-2">
-          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
-            Azioni Rapide
-          </h2>
-          <div className="grid gap-2">
-            <Button asChild variant="outline" className="justify-start h-auto py-3">
-              <Link to="/group" className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                  <MessageCircle className="w-5 h-5 text-primary" />
-                </div>
-                <div className="text-left">
-                  <p className="font-medium">Chat del Gruppo</p>
-                  <p className="text-xs text-muted-foreground">Discuti con il tuo team</p>
-                </div>
-              </Link>
-            </Button>
-
-            <Button asChild variant="outline" className="justify-start h-auto py-3">
-              <Link to="/leaderboard" className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-accent/10 flex items-center justify-center">
-                  <TrendingUp className="w-5 h-5 text-accent" />
-                </div>
-                <div className="text-left">
-                  <p className="font-medium">Classifiche</p>
-                  <p className="text-xs text-muted-foreground">Vedi il ranking cliniche e gruppi</p>
-                </div>
-              </Link>
-            </Button>
-
-            <Button asChild variant="outline" className="justify-start h-auto py-3">
-              <Link to="/roleplay" className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-secondary/10 flex items-center justify-center">
-                  <Calendar className="w-5 h-5 text-secondary" />
-                </div>
-                <div className="text-left">
-                  <p className="font-medium">Role Play Sessions</p>
-                  <p className="text-xs text-muted-foreground">Calendario sessioni formative</p>
-                </div>
-              </Link>
-            </Button>
-          </div>
-        </div>
 
         {/* Announcements Section */}
         <EgolessAnnouncements />
