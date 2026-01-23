@@ -1,39 +1,21 @@
 import { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Search, Users, Mail, Building2 } from 'lucide-react';
-import { useClinicUsers, ClinicUser } from '@/hooks/useClinicUsers';
-import { supabase } from '@/integrations/supabase/client';
-import { useQuery } from '@tanstack/react-query';
+import { useClinicUsers } from '@/hooks/useClinicUsers';
 
 interface ClinicUsersDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  clinicId: string;
   clinicName: string;
 }
 
-export function ClinicUsersDialog({ open, onOpenChange, clinicName }: ClinicUsersDialogProps) {
+export function ClinicUsersDialog({ open, onOpenChange, clinicId, clinicName }: ClinicUsersDialogProps) {
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Get clinic ID by name
-  const { data: clinic } = useQuery({
-    queryKey: ['clinic-by-name', clinicName],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('clinics')
-        .select('id, name')
-        .eq('name', clinicName)
-        .maybeSingle();
-      
-      if (error) throw error;
-      return data;
-    },
-    enabled: open && !!clinicName,
-  });
-
-  const { data: users = [], isLoading } = useClinicUsers(clinic?.id ? [clinic.id] : []);
+  const { data: users = [], isLoading } = useClinicUsers(clinicId ? [clinicId] : []);
 
   const filteredUsers = users.filter((user) =>
     !searchQuery ||

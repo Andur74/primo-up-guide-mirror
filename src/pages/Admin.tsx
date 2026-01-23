@@ -37,7 +37,7 @@ import StorageAlert from "@/components/admin/StorageAlert";
 import UsersManager from "@/components/admin/UsersManager";
 import NotificationsManager from "@/components/admin/NotificationsManager";
 import SurveyManager from "@/components/admin/SurveyManager";
-import { ClinicUsersDialog } from "@/components/admin/ClinicUsersDialog";
+
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -103,7 +103,7 @@ const Admin = () => {
   const { stories } = useActiveStories();
   const { posts, addPost, deletePost, togglePin } = usePosts();
   const [activeTab, setActiveTab] = useState("stats");
-  const [selectedClinicForUsers, setSelectedClinicForUsers] = useState<string | null>(null);
+  // Note: ClinicUsersDialog is now managed inside ClinicsManager component
   
   const { toast } = useToast();
 
@@ -1602,12 +1602,6 @@ const Admin = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Clinic Users Dialog */}
-      <ClinicUsersDialog
-        open={!!selectedClinicForUsers}
-        onOpenChange={(open) => !open && setSelectedClinicForUsers(null)}
-        clinicName={selectedClinicForUsers || ''}
-      />
     </div>
   );
 };

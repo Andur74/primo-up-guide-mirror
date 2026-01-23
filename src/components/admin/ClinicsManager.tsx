@@ -62,7 +62,7 @@ const ClinicsManager = () => {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [newClinicName, setNewClinicName] = useState("");
   const [newClinicArea, setNewClinicArea] = useState("");
-  const [selectedClinicForUsers, setSelectedClinicForUsers] = useState<string | null>(null);
+  const [selectedClinicForUsers, setSelectedClinicForUsers] = useState<{ id: string; name: string } | null>(null);
 
   // Filter clinics by search
   const filteredClinics = clinics.filter(clinic => 
@@ -216,7 +216,7 @@ const ClinicsManager = () => {
                       <TableCell className="font-medium">
                         <button
                           className="text-left font-medium hover:text-primary hover:underline transition-colors cursor-pointer flex items-center gap-2"
-                          onClick={() => setSelectedClinicForUsers(clinic.clinic)}
+                          onClick={() => setSelectedClinicForUsers({ id: clinic.id, name: clinic.clinic })}
                         >
                           <Users className="w-4 h-4 text-muted-foreground" />
                           {clinic.clinic}
@@ -351,7 +351,8 @@ const ClinicsManager = () => {
       <ClinicUsersDialog
         open={!!selectedClinicForUsers}
         onOpenChange={(open) => !open && setSelectedClinicForUsers(null)}
-        clinicName={selectedClinicForUsers || ""}
+        clinicId={selectedClinicForUsers?.id || ""}
+        clinicName={selectedClinicForUsers?.name || ""}
       />
     </>
   );
