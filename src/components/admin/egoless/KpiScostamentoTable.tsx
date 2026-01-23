@@ -20,12 +20,13 @@ interface ClinicScostamento {
   clinicName: string;
   baselineTicket: number | null;
   baselineAccept: number | null;
-  avgTicket: number | null;
-  avgAccept: number | null;
+  baselinePeriod: string | null;
+  currentTicket: number | null;
+  currentAccept: number | null;
+  currentPeriod: string | null;
   deltaTicketPct: number | null;
   deltaAcceptPct: number | null;
   score: number;
-  monthsCount: number;
 }
 
 interface KpiScostamentoTableProps {
@@ -38,21 +39,15 @@ const MONTHS = [
   "Lug", "Ago", "Set", "Ott", "Nov", "Dic"
 ];
 
-const calculateDeltaPercent = (baseline: number | null, avg: number | null): number | null => {
-  if (baseline === null || avg === null || baseline === 0) return null;
-  return ((avg - baseline) / baseline) * 100;
+const calculateDeltaPercent = (baseline: number | null, current: number | null): number | null => {
+  if (baseline === null || current === null || baseline === 0) return null;
+  return ((current - baseline) / baseline) * 100;
 };
 
 const calculateScore = (deltaTicket: number | null, deltaAccept: number | null): number => {
   const ticketScore = deltaTicket ?? 0;
   const acceptScore = deltaAccept ?? 0;
   return (ticketScore * 0.7) + (acceptScore * 0.3);
-};
-
-const calculateAverage = (values: (number | null)[]): number | null => {
-  const validValues = values.filter((v): v is number => v !== null);
-  if (validValues.length === 0) return null;
-  return validValues.reduce((sum, v) => sum + v, 0) / validValues.length;
 };
 
 export const KpiScostamentoTable = ({ kpis, months }: KpiScostamentoTableProps) => {
@@ -72,36 +67,51 @@ export const KpiScostamentoTable = ({ kpis, months }: KpiScostamentoTableProps) 
       // Find baseline
       const baseline = clinicKpis.find(k => k.is_baseline);
       
-      // Get all non-baseline KPIs
+      // Get all non-baseline KPIs and find the LATEST one (media mobile a 5 mesi)
       const nonBaseline = clinicKpis.filter(k => !k.is_baseline);
+      const sortedNonBaseline = nonBaseline.sort((a, b) => {
+        const dateA = a.year * 100 + a.month_number;
+        const dateB = b.year * 100 + b.month_number;
+        return dateB - dateA; // Descending
+      });
+      const latestKpi = sortedNonBaseline[0] || null;
       
       const clinicName = clinicKpis[0]?.clinic?.name || 'Clinica';
 
       const baselineTicket = baseline?.ticket_medio_accettato ?? null;
       const baselineAccept = baseline?.accept_pv_percentage ?? null;
       
-      // Calculate AVERAGE of all monthly KPIs
-      const ticketValues = nonBaseline.map(k => k.ticket_medio_accettato);
-      const acceptValues = nonBaseline.map(k => k.accept_pv_percentage);
-      
-      const avgTicket = calculateAverage(ticketValues);
-      const avgAccept = calculateAverage(acceptValues);
+      // Use LATEST period values
+      const currentTicket = latestKpi?.ticket_medio_accettato ?? null;
+      const currentAccept = latestKpi?.accept_pv_percentage ?? null;
 
-      const deltaTicketPct = calculateDeltaPercent(baselineTicket, avgTicket);
-      const deltaAcceptPct = calculateDeltaPercent(baselineAccept, avgAccept);
+      const deltaTicketPct = calculateDeltaPercent(baselineTicket, currentTicket);
+      const deltaAcceptPct = calculateDeltaPercent(baselineAccept, currentAccept);
       const score = calculateScore(deltaTicketPct, deltaAcceptPct);
+
+      // Format periods for display
+      let baselinePeriod: string | null = null;
+      if (baseline) {
+        baselinePeriod = `${MONTHS[baseline.month_number - 1]} ${baseline.year}`;
+      }
+      
+      let currentPeriod: string | null = null;
+      if (latestKpi) {
+        currentPeriod = `${MONTHS[latestKpi.month_number - 1]} ${latestKpi.year}`;
+      }
 
       results.push({
         clinicId,
         clinicName,
         baselineTicket,
         baselineAccept,
-        avgTicket,
-        avgAccept,
+        baselinePeriod,
+        currentTicket,
+        currentAccept,
+        currentPeriod,
         deltaTicketPct,
         deltaAcceptPct,
         score,
-        monthsCount: nonBaseline.length,
       });
     });
 
@@ -166,7 +176,7 @@ export const KpiScostamentoTable = ({ kpis, months }: KpiScostamentoTableProps) 
       <div className="text-center py-12 text-muted-foreground">
         <Trophy className="w-12 h-12 mx-auto mb-4 opacity-50" />
         <p>Nessun dato disponibile per calcolare lo scostamento.</p>
-        <p className="text-sm mt-2">Importa i dati baseline e almeno un mese di KPI.</p>
+        <p className="text-sm mt-2">Importa i dati baseline e almeno una rilevazione.</p>
       </div>
     );
   }
@@ -178,14 +188,14 @@ export const KpiScostamentoTable = ({ kpis, months }: KpiScostamentoTableProps) 
           <TableRow>
             <TableHead className="w-12 text-center">#</TableHead>
             <TableHead>Clinica</TableHead>
-            <TableHead className="text-right">Baseline Ticket Ftt</TableHead>
-            <TableHead className="text-right">Media Ticket Ftt</TableHead>
-            <TableHead className="text-center">Δ% Ticket Ftt</TableHead>
+            <TableHead className="text-right">Baseline Ticket</TableHead>
+            <TableHead className="text-right">Ultimo Ticket</TableHead>
+            <TableHead className="text-center">Δ% Ticket</TableHead>
             <TableHead className="text-right">Baseline Accept</TableHead>
-            <TableHead className="text-right">Media Accept</TableHead>
+            <TableHead className="text-right">Ultimo Accept</TableHead>
             <TableHead className="text-center">Δ% Accept</TableHead>
             <TableHead className="text-center">Score</TableHead>
-            <TableHead>Mesi</TableHead>
+            <TableHead className="text-center">Periodo</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -201,7 +211,7 @@ export const KpiScostamentoTable = ({ kpis, months }: KpiScostamentoTableProps) 
                 {item.baselineTicket ? `€${item.baselineTicket.toFixed(0)}` : '—'}
               </TableCell>
               <TableCell className="text-right">
-                {item.avgTicket ? `€${item.avgTicket.toFixed(0)}` : '—'}
+                {item.currentTicket ? `€${item.currentTicket.toFixed(0)}` : '—'}
               </TableCell>
               <TableCell className="text-center">
                 {getDeltaDisplay(item.deltaTicketPct)}
@@ -210,7 +220,7 @@ export const KpiScostamentoTable = ({ kpis, months }: KpiScostamentoTableProps) 
                 {item.baselineAccept ? `${item.baselineAccept.toFixed(1)}%` : '—'}
               </TableCell>
               <TableCell className="text-right">
-                {item.avgAccept ? `${item.avgAccept.toFixed(1)}%` : '—'}
+                {item.currentAccept ? `${item.currentAccept.toFixed(1)}%` : '—'}
               </TableCell>
               <TableCell className="text-center">
                 {getDeltaDisplay(item.deltaAcceptPct)}
@@ -219,7 +229,7 @@ export const KpiScostamentoTable = ({ kpis, months }: KpiScostamentoTableProps) 
                 {getScoreDisplay(item.score)}
               </TableCell>
               <TableCell className="text-muted-foreground text-sm text-center">
-                {item.monthsCount}
+                {item.currentPeriod || '—'}
               </TableCell>
             </TableRow>
           ))}
@@ -227,7 +237,7 @@ export const KpiScostamentoTable = ({ kpis, months }: KpiScostamentoTableProps) 
       </Table>
       
       <div className="text-xs text-muted-foreground text-center border-t pt-4">
-        <strong>Formula Score:</strong> (Δ% Media Ticket Ftt × 0.70) + (Δ% Media Accept PV × 0.30)
+        <strong>Formula Score:</strong> (Δ% Ticket Ftt × 0.70) + (Δ% Accept PV × 0.30) — Ultimo periodo vs Baseline (media mobile 5 mesi)
       </div>
     </div>
   );

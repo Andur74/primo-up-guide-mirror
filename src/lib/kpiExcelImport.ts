@@ -129,37 +129,36 @@ export const parseKpiExcel = async (file: File): Promise<KpiImportResult> => {
     const headerRow = jsonData[0] as unknown[];
     const headers = headerRow.map(h => String(h || '').toLowerCase().trim());
     
-    // Find column indexes - support multiple naming conventions
+    // Find column indexes - EXACT match for specified column names
     const nameColIndex = headers.findIndex(h => 
-      h.includes('nome') || h.includes('clinica') || h.includes('clinic')
+      h === 'nome clinica'
     );
     
-    // Ticket Fatturato column: "ticket ftt", "ticket fatturato"
+    // Ticket Fatturato column: exact match "ticket ftt"
     const ticketColIndex = headers.findIndex(h => 
-      h.includes('ticket ftt') || h.includes('ticket fatturato')
+      h === 'ticket ftt'
     );
     
-    // Accept PV column: "acc medio pv fatt", "acc medio pv pdc", "accept pv", etc.
+    // Accept PV column: exact match "acc medio pv fatt"
     const acceptColIndex = headers.findIndex(h => 
-      h.includes('acc') && (h.includes('pv') || h.includes('pdc') || h.includes('fatt') || h.includes('medio')) ||
-      h.includes('accept')
+      h === 'acc medio pv fatt'
     );
 
     if (nameColIndex === -1) {
       return { 
         success: false, 
         data: [], 
-        errors: ['Colonna "Nome Clinica" non trovata. Assicurati che il file abbia una colonna con questo nome.'], 
+        errors: ['Colonna "Nome Clinica" non trovata. Assicurati che il file abbia una colonna esattamente con questo nome.'], 
         warnings: [] 
       };
     }
 
     if (ticketColIndex === -1) {
-      warnings.push('Colonna "Ticket Ftt" non trovata. I valori Ticket Fatturato saranno vuoti.');
+      warnings.push('Colonna "Ticket Ftt" non trovata (nome esatto richiesto). I valori Ticket Fatturato saranno vuoti.');
     }
 
     if (acceptColIndex === -1) {
-      warnings.push('Colonna "Accept PV" non trovata. I valori Accept PV saranno vuoti.');
+      warnings.push('Colonna "Acc Medio PV Fatt" non trovata (nome esatto richiesto). I valori Accept PV saranno vuoti.');
     }
 
     // Process data rows
@@ -237,7 +236,7 @@ export const parseKpiExcel = async (file: File): Promise<KpiImportResult> => {
  */
 export const generateKpiTemplate = (): Blob => {
   const data = [
-    ['Nome Clinica', 'Ticket Ftt', 'Acc Medio PV Pdc'],
+    ['Nome Clinica', 'Ticket Ftt', 'Acc Medio PV Fatt'],
     ['ALBA', '€ 715', '65.63%'],
     ['ROMA', '€ 520', '72.50%'],
     ['MILANO', '€ 890', '68.00%'],

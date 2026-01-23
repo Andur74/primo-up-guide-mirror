@@ -9,15 +9,15 @@ export interface ClinicScore {
   group_name: string | null;
   baseline_ticket: number | null;
   baseline_accept: number | null;
-  // Average of all monthly KPIs
-  avg_ticket: number | null;
-  avg_accept: number | null;
+  // Current KPI (latest period - media mobile 5 mesi)
+  current_ticket: number | null;
+  current_accept: number | null;
   // Delta percentages from baseline
   delta_ticket: number | null;
   delta_accept: number | null;
-  // Number of months used for calculation
-  months_count: number;
-  // Score based on average KPIs
+  // Latest period label (e.g., "Nov 2025")
+  latest_period: string | null;
+  // Score based on latest vs baseline
   score: number;
   rank?: number;
 }
@@ -32,23 +32,29 @@ export interface GroupScore {
   rank?: number;
 }
 
-// Calculate score based on formula using AVERAGE of all monthly KPIs
-const calculateScoreFromAverage = (
+// Month names for display
+const MONTH_NAMES = [
+  "Gen", "Feb", "Mar", "Apr", "Mag", "Giu",
+  "Lug", "Ago", "Set", "Ott", "Nov", "Dic"
+];
+
+// Calculate score based on formula: latest period vs baseline (media mobile a 5 mesi)
+const calculateScoreFromLatest = (
   baselineTicket: number | null,
   baselineAccept: number | null,
-  avgTicket: number | null,
-  avgAccept: number | null
+  currentTicket: number | null,
+  currentAccept: number | null
 ): { score: number; deltaTicket: number | null; deltaAccept: number | null } => {
   if (!baselineTicket || !baselineAccept || baselineTicket === 0 || baselineAccept === 0) {
     return { score: 0, deltaTicket: null, deltaAccept: null };
   }
 
-  const deltaTicket = avgTicket !== null
-    ? ((avgTicket - baselineTicket) / baselineTicket) * 100 
+  const deltaTicket = currentTicket !== null
+    ? ((currentTicket - baselineTicket) / baselineTicket) * 100 
     : null;
   
-  const deltaAccept = avgAccept !== null
-    ? ((avgAccept - baselineAccept) / baselineAccept) * 100 
+  const deltaAccept = currentAccept !== null
+    ? ((currentAccept - baselineAccept) / baselineAccept) * 100 
     : null;
 
   const score = ((deltaTicket ?? 0) * 0.70) + ((deltaAccept ?? 0) * 0.30);
@@ -56,14 +62,7 @@ const calculateScoreFromAverage = (
   return { score, deltaTicket, deltaAccept };
 };
 
-// Helper to calculate average of an array of numbers (ignoring nulls)
-const calculateAverage = (values: (number | null)[]): number | null => {
-  const validValues = values.filter((v): v is number => v !== null);
-  if (validValues.length === 0) return null;
-  return validValues.reduce((sum, v) => sum + v, 0) / validValues.length;
-};
-
-// Get clinic leaderboard
+// Get clinic leaderboard - uses LATEST period vs baseline (media mobile a 5 mesi)
 export const useClinicLeaderboard = () => {
   return useQuery({
     queryKey: ['clinic-leaderboard'],
@@ -90,34 +89,40 @@ export const useClinicLeaderboard = () => {
       const { data: kpis, error: kpisError } = await supabase
         .from('egoless_clinic_kpi')
         .select('*')
-        .order('year')
-        .order('month_number');
+        .order('year', { ascending: false })
+        .order('month_number', { ascending: false });
 
       if (kpisError) throw kpisError;
 
-      // Process clinics with scores based on AVERAGE of monthly KPIs
+      // Process clinics with scores based on LATEST period vs baseline
       const clinicScores: ClinicScore[] = (clinicsWithGroups || []).map(clinic => {
         const clinicKpis = kpis?.filter(k => k.clinic_id === clinic.id) || [];
         const baseline = clinicKpis.find(k => k.is_baseline);
-        const monthlyKpis = clinicKpis.filter(k => !k.is_baseline);
+        const nonBaseline = clinicKpis.filter(k => !k.is_baseline);
 
         const groupInfo = (clinic.egoless_group_clinics as any)?.[0];
         const group = groupInfo?.egoless_groups as { id: string; name: string } | undefined;
 
-        // Calculate average of all monthly KPIs
-        const ticketValues = monthlyKpis.map(k => k.ticket_medio_accettato);
-        const acceptValues = monthlyKpis.map(k => k.accept_pv_percentage);
-        
-        const avgTicket = calculateAverage(ticketValues);
-        const avgAccept = calculateAverage(acceptValues);
+        // Get the LATEST period (most recent month/year) - already sorted desc
+        const latestKpi = nonBaseline[0] || null;
 
-        // Calculate score based on average values vs baseline
-        const { score, deltaTicket, deltaAccept } = calculateScoreFromAverage(
+        // Get current values from latest period
+        const currentTicket = latestKpi?.ticket_medio_accettato ?? null;
+        const currentAccept = latestKpi?.accept_pv_percentage ?? null;
+
+        // Calculate score based on latest vs baseline
+        const { score, deltaTicket, deltaAccept } = calculateScoreFromLatest(
           baseline?.ticket_medio_accettato ?? null,
           baseline?.accept_pv_percentage ?? null,
-          avgTicket,
-          avgAccept
+          currentTicket,
+          currentAccept
         );
+
+        // Format latest period for display
+        let latestPeriod: string | null = null;
+        if (latestKpi) {
+          latestPeriod = `${MONTH_NAMES[latestKpi.month_number - 1]} ${latestKpi.year}`;
+        }
 
         return {
           clinic_id: clinic.id,
@@ -127,11 +132,11 @@ export const useClinicLeaderboard = () => {
           group_name: group?.name ?? null,
           baseline_ticket: baseline?.ticket_medio_accettato ?? null,
           baseline_accept: baseline?.accept_pv_percentage ?? null,
-          avg_ticket: avgTicket,
-          avg_accept: avgAccept,
+          current_ticket: currentTicket,
+          current_accept: currentAccept,
           delta_ticket: deltaTicket,
           delta_accept: deltaAccept,
-          months_count: monthlyKpis.length,
+          latest_period: latestPeriod,
           score
         };
       });
