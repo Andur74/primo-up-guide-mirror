@@ -2,7 +2,7 @@ import * as XLSX from 'xlsx';
 
 export interface ImportedKpi {
   clinicName: string;
-  ticketMedio: number | null;
+  ticketFatturato: number | null;
   acceptPv: number | null;
 }
 
@@ -134,9 +134,9 @@ export const parseKpiExcel = async (file: File): Promise<KpiImportResult> => {
       h.includes('nome') || h.includes('clinica') || h.includes('clinic')
     );
     
-    // Ticket Medio column: "ticket acc", "ticket medio", "ticket"
+    // Ticket Fatturato column: "ticket ftt", "ticket fatturato"
     const ticketColIndex = headers.findIndex(h => 
-      h.includes('ticket')
+      h.includes('ticket ftt') || h.includes('ticket fatturato')
     );
     
     // Accept PV column: "acc medio pv fatt", "acc medio pv pdc", "accept pv", etc.
@@ -155,7 +155,7 @@ export const parseKpiExcel = async (file: File): Promise<KpiImportResult> => {
     }
 
     if (ticketColIndex === -1) {
-      warnings.push('Colonna "Ticket" non trovata. I valori Ticket Medio saranno vuoti.');
+      warnings.push('Colonna "Ticket Ftt" non trovata. I valori Ticket Fatturato saranno vuoti.');
     }
 
     if (acceptColIndex === -1) {
@@ -185,16 +185,16 @@ export const parseKpiExcel = async (file: File): Promise<KpiImportResult> => {
 
       const kpi: ImportedKpi = { 
         clinicName: rawName, // Keep original name for display
-        ticketMedio: null,
+        ticketFatturato: null,
         acceptPv: null
       };
 
       if (ticketColIndex !== -1 && row[ticketColIndex] !== undefined) {
         const ticketValue = parseCurrencyValue(row[ticketColIndex]);
         if (ticketValue !== null && ticketValue >= 0) {
-          kpi.ticketMedio = ticketValue;
+          kpi.ticketFatturato = ticketValue;
         } else if (row[ticketColIndex] !== null && row[ticketColIndex] !== '') {
-          warnings.push(`Riga ${i + 1}: Valore Ticket "${row[ticketColIndex]}" non valido`);
+          warnings.push(`Riga ${i + 1}: Valore Ticket Ftt "${row[ticketColIndex]}" non valido`);
         }
       }
 
@@ -208,7 +208,7 @@ export const parseKpiExcel = async (file: File): Promise<KpiImportResult> => {
       }
 
       // Only add if at least one KPI value is present
-      if (kpi.ticketMedio !== null || kpi.acceptPv !== null) {
+      if (kpi.ticketFatturato !== null || kpi.acceptPv !== null) {
         data.push(kpi);
       } else {
         warnings.push(`Riga ${i + 1}: "${rawName}" - nessun valore KPI valido, riga saltata`);
@@ -237,7 +237,7 @@ export const parseKpiExcel = async (file: File): Promise<KpiImportResult> => {
  */
 export const generateKpiTemplate = (): Blob => {
   const data = [
-    ['Nome Clinica', 'Ticket Acc', 'Acc Medio PV Pdc'],
+    ['Nome Clinica', 'Ticket Ftt', 'Acc Medio PV Pdc'],
     ['ALBA', '€ 715', '65.63%'],
     ['ROMA', '€ 520', '72.50%'],
     ['MILANO', '€ 890', '68.00%'],
@@ -248,7 +248,7 @@ export const generateKpiTemplate = (): Blob => {
   // Set column widths
   worksheet['!cols'] = [
     { wch: 25 }, // Nome Clinica
-    { wch: 15 }, // Ticket Acc
+    { wch: 15 }, // Ticket Ftt
     { wch: 20 }, // Acc Medio PV Pdc
   ];
   
