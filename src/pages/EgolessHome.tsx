@@ -3,6 +3,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useUserEgolessGroup, useCurrentTheme, useEgolessProgram } from "@/hooks/useEgolessProgram";
 import { useClinicLeaderboard } from "@/hooks/useLeaderboard";
 import { useUserClinics } from "@/hooks/useUserClinics";
+import { useRankingTrend } from "@/hooks/useRankingTrend";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -14,9 +15,8 @@ import {
   Users, 
   Trophy, 
   BookOpen, 
-  MessageCircle, 
-  Calendar,
   TrendingUp,
+  TrendingDown,
   ArrowRight,
   Target
 } from "lucide-react";
@@ -33,6 +33,9 @@ const EgolessHome = () => {
 
   const userClinic = userClinicAssociations?.[0];
   const userClinicRank = clinicLeaderboard?.find(c => c.clinic_id === userClinic?.clinic_id);
+  
+  // Ranking trend indicator
+  const rankingTrend = useRankingTrend(userClinic?.clinic_id, userClinicRank?.rank);
 
   const daysRemaining = program?.end_date 
     ? differenceInDays(new Date(program.end_date), new Date())
@@ -110,9 +113,23 @@ const EgolessHome = () => {
               </div>
               {userClinicRank ? (
                 <>
-                  <p className="text-2xl font-bold text-foreground">
-                    #{userClinicRank.rank}
-                  </p>
+                  <div className="flex items-center gap-1.5">
+                    <p className="text-2xl font-bold text-foreground">
+                      #{userClinicRank.rank}
+                    </p>
+                    {rankingTrend.direction === 'up' && (
+                      <span className="flex items-center text-xs font-medium text-accent">
+                        <TrendingUp className="w-3 h-3 mr-0.5" />
+                        +{rankingTrend.difference}
+                      </span>
+                    )}
+                    {rankingTrend.direction === 'down' && (
+                      <span className="flex items-center text-xs font-medium text-destructive">
+                        <TrendingDown className="w-3 h-3 mr-0.5" />
+                        -{rankingTrend.difference}
+                      </span>
+                    )}
+                  </div>
                   <p className="text-xs text-muted-foreground truncate">
                     {userClinicRank.clinic_name}
                   </p>
