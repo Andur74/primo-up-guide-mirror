@@ -10,6 +10,7 @@ import {
   Calendar as CalendarIcon,
   Pencil,
   FileSpreadsheet,
+  Video,
 } from "lucide-react";
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, addMonths, subMonths, parseISO, isToday } from "date-fns";
 import { it } from "date-fns/locale";
@@ -29,6 +30,7 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import ParticipantSelector from "./ParticipantSelector";
 import { exportTrainingCalendarToExcel } from "@/lib/excelExport";
+import EgolessRoleplayTab from "./egoless/EgolessRoleplayTab";
 
 interface DayEventsProps {
   date: Date;
@@ -879,6 +881,19 @@ const TrainingCalendar = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Egoless Role Play Sessions Section */}
+      <Card className="mt-8">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Video className="w-5 h-5" />
+            Sessioni Role Play Egoless
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <EgolessRoleplayTab />
+        </CardContent>
+      </Card>
     </div>
   );
 };
