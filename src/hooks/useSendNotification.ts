@@ -57,6 +57,6 @@ export const notifyNewCourse = async (courseTitle: string) => {
     event_type: "new_course",
     title: "🎓 Nuovo corso disponibile",
     body: courseTitle,
-    url: "/guide",
+    url: "/materials",
   });
 };
