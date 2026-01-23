@@ -48,6 +48,7 @@ interface UserWithDetails {
   created_at: string;
   role?: string;
   clinics?: string[];
+  clinicIds?: string[];
   // Primo Up credentials fields
   fiscal_code?: string | null;
   has_primoup_credentials?: boolean;
@@ -58,6 +59,8 @@ interface UserWithDetails {
   activation_confirmed_at?: string | null;
   // Push notification
   hasPushSubscription?: boolean;
+  // Egoless group
+  egolessGroup?: string | null;
 }
 
 const ROLE_LABELS: Record<string, string> = {
@@ -115,11 +118,12 @@ const UsersManager = () => {
       .from('user_roles')
       .select('user_id, role');
 
-    // Fetch clinic associations
+    // Fetch clinic associations with clinic_id
     const { data: associations } = await supabase
       .from('user_clinic_associations')
       .select(`
         user_id,
+        clinic_id,
         clinics (name)
       `);
 
@@ -127,6 +131,26 @@ const UsersManager = () => {
     const { data: pushSubs } = await supabase
       .from('push_subscriptions')
       .select('user_id');
+
+    // Fetch egoless groups and their clinics
+    const { data: egolessGroups } = await supabase
+      .from('egoless_groups')
+      .select('id, name');
+
+    const { data: groupClinics } = await supabase
+      .from('egoless_group_clinics')
+      .select('group_id, clinic_id');
+
+    // Create a map of clinic_id -> group name
+    const clinicToGroupMap: Record<string, string> = {};
+    if (groupClinics && egolessGroups) {
+      groupClinics.forEach(gc => {
+        const group = egolessGroups.find(g => g.id === gc.group_id);
+        if (group) {
+          clinicToGroupMap[gc.clinic_id] = group.name;
+        }
+      });
+    }
 
     const usersWithPush = new Set(pushSubs?.map(s => s.user_id).filter(Boolean) || []);
 
@@ -137,12 +161,26 @@ const UsersManager = () => {
       const clinicNames = userAssociations
         ?.map(a => (a.clinics as any)?.name)
         .filter(Boolean) || [];
+      const clinicIds = userAssociations
+        ?.map(a => a.clinic_id)
+        .filter(Boolean) || [];
+
+      // Find the egoless group for this user based on their clinics
+      let egolessGroup: string | null = null;
+      for (const clinicId of clinicIds) {
+        if (clinicToGroupMap[clinicId]) {
+          egolessGroup = clinicToGroupMap[clinicId];
+          break;
+        }
+      }
 
       return {
         ...profile,
         role: userRole?.role,
         clinics: clinicNames,
+        clinicIds,
         hasPushSubscription: usersWithPush.has(profile.id),
+        egolessGroup,
       };
     });
 
@@ -472,8 +510,7 @@ const UsersManager = () => {
                   <TableHead>Utente</TableHead>
                   <TableHead>Ruolo</TableHead>
                   <TableHead>Cliniche</TableHead>
-                  <TableHead>Stato Credenziali</TableHead>
-                  <TableHead>Username Primo Up</TableHead>
+                  <TableHead>Gruppo Egoless</TableHead>
                   <TableHead>Notifiche</TableHead>
                   <TableHead>Registrato</TableHead>
                   <TableHead className="w-[120px]">Azioni</TableHead>
@@ -555,33 +592,10 @@ const UsersManager = () => {
                         )}
                       </TableCell>
                       <TableCell>
-                        <TooltipProvider>
-                          <Tooltip>
-                            <TooltipTrigger>
-                              <Badge className={`${statusConfig.color} flex items-center gap-1`} variant="outline">
-                                {statusConfig.icon}
-                                {statusConfig.label}
-                              </Badge>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              {credStatus === 'email_sent' && user.welcome_email_sent_at && (
-                                <p>Email inviata il {format(new Date(user.welcome_email_sent_at), 'dd/MM/yyyy HH:mm')}</p>
-                              )}
-                              {credStatus === 'activated' && user.activation_confirmed_at && (
-                                <p>Attivato il {format(new Date(user.activation_confirmed_at), 'dd/MM/yyyy HH:mm')}</p>
-                              )}
-                              {credStatus === 'conflict' && (
-                                <p>Username in conflitto - intervento manuale richiesto</p>
-                              )}
-                            </TooltipContent>
-                          </Tooltip>
-                        </TooltipProvider>
-                      </TableCell>
-                      <TableCell>
-                        {user.primoup_username ? (
-                          <code className="text-xs bg-muted px-2 py-1 rounded">
-                            {user.primoup_username}
-                          </code>
+                        {user.egolessGroup ? (
+                          <Badge variant="secondary" className="text-xs">
+                            {user.egolessGroup}
+                          </Badge>
                         ) : (
                           <span className="text-muted-foreground text-sm">-</span>
                         )}
