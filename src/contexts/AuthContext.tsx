@@ -51,7 +51,7 @@ interface SignUpData {
   lastName: string;
   role: AppRole;
   clinicIds: string[];
-  inviteCode: string;
+  inviteCode?: string; // Made optional - no longer required for registration
   adminKey?: string;
 }
 
