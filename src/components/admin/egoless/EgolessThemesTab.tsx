@@ -1,11 +1,10 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -16,7 +15,7 @@ import { useCourses } from "@/hooks/useCourses";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
-import { Plus, Pencil, Trash2, BookOpen, Loader2 } from "lucide-react";
+import { Plus, Pencil, Trash2, BookOpen, Loader2, FileText, Upload, X } from "lucide-react";
 
 const MONTHS = [
   "Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno",
@@ -33,6 +32,10 @@ const EgolessThemesTab = () => {
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [pdfFile, setPdfFile] = useState<File | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [existingPdfPath, setExistingPdfPath] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [formData, setFormData] = useState({
     month_number: 1,
     year: 2026,
@@ -54,6 +57,11 @@ const EgolessThemesTab = () => {
       is_active: false,
     });
     setEditingId(null);
+    setPdfFile(null);
+    setExistingPdfPath(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
   };
 
   const openCreateDialog = () => {
@@ -72,7 +80,37 @@ const EgolessThemesTab = () => {
       is_active: theme.is_active,
     });
     setEditingId(theme.id);
+    setExistingPdfPath((theme as any).pdf_path || null);
+    setPdfFile(null);
     setIsDialogOpen(true);
+  };
+
+  const uploadPdf = async (file: File): Promise<string> => {
+    const fileExt = file.name.split(".").pop();
+    const fileName = `${crypto.randomUUID()}.${fileExt}`;
+    const filePath = `themes/${fileName}`;
+
+    const { error } = await supabase.storage
+      .from("theme-materials")
+      .upload(filePath, file, {
+        cacheControl: "3600",
+        upsert: false,
+      });
+
+    if (error) throw error;
+    return filePath;
+  };
+
+  const deletePdf = async (path: string) => {
+    const { error } = await supabase.storage
+      .from("theme-materials")
+      .remove([path]);
+    if (error) console.error("Error deleting PDF:", error);
+  };
+
+  const getPdfUrl = (path: string): string => {
+    const { data } = supabase.storage.from("theme-materials").getPublicUrl(path);
+    return data.publicUrl;
   };
 
   const handleSave = async () => {
@@ -85,7 +123,20 @@ const EgolessThemesTab = () => {
       return;
     }
 
+    setIsUploading(true);
+
     try {
+      let pdfPath = existingPdfPath;
+
+      // Upload new PDF if selected
+      if (pdfFile) {
+        // Delete old PDF if exists
+        if (existingPdfPath) {
+          await deletePdf(existingPdfPath);
+        }
+        pdfPath = await uploadPdf(pdfFile);
+      }
+
       const payload = {
         ...formData,
         description: formData.description || null,
@@ -94,10 +145,21 @@ const EgolessThemesTab = () => {
       };
 
       if (editingId) {
-        await updateTheme.mutateAsync({ id: editingId, ...payload });
+        // Update with PDF path directly via supabase
+        const { error } = await supabase
+          .from('egoless_monthly_themes')
+          .update({ ...payload, pdf_path: pdfPath })
+          .eq('id', editingId);
+        if (error) throw error;
+        queryClient.invalidateQueries({ queryKey: ['egoless-monthly-themes'] });
         toast({ title: "Tema aggiornato" });
       } else {
-        await createTheme.mutateAsync(payload);
+        // Create with PDF path
+        const { error } = await supabase
+          .from('egoless_monthly_themes')
+          .insert({ ...payload, pdf_path: pdfPath });
+        if (error) throw error;
+        queryClient.invalidateQueries({ queryKey: ['egoless-monthly-themes'] });
         toast({ title: "Tema creato" });
       }
 
@@ -110,6 +172,27 @@ const EgolessThemesTab = () => {
         description: "Impossibile salvare il tema",
         variant: "destructive",
       });
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleRemovePdf = async () => {
+    if (existingPdfPath && editingId) {
+      await deletePdf(existingPdfPath);
+      const { error } = await supabase
+        .from('egoless_monthly_themes')
+        .update({ pdf_path: null })
+        .eq('id', editingId);
+      if (!error) {
+        setExistingPdfPath(null);
+        queryClient.invalidateQueries({ queryKey: ['egoless-monthly-themes'] });
+        toast({ title: "PDF rimosso" });
+      }
+    }
+    setPdfFile(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
     }
   };
 
@@ -178,6 +261,7 @@ const EgolessThemesTab = () => {
                 <TableRow>
                   <TableHead>Mese</TableHead>
                   <TableHead>Titolo</TableHead>
+                  <TableHead>PDF</TableHead>
                   <TableHead>Corso</TableHead>
                   <TableHead>Stato</TableHead>
                   <TableHead className="text-right">Azioni</TableHead>
@@ -190,6 +274,21 @@ const EgolessThemesTab = () => {
                       {MONTHS[theme.month_number - 1]} {theme.year}
                     </TableCell>
                     <TableCell>{theme.title}</TableCell>
+                    <TableCell>
+                      {(theme as any).pdf_path ? (
+                        <a 
+                          href={getPdfUrl((theme as any).pdf_path)} 
+                          target="_blank" 
+                          rel="noopener noreferrer"
+                          className="text-primary hover:underline inline-flex items-center gap-1"
+                        >
+                          <FileText className="w-4 h-4" />
+                          PDF
+                        </a>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
+                    </TableCell>
                     <TableCell>
                       {courses?.find(c => c.id === theme.course_id)?.title || '—'}
                     </TableCell>
@@ -292,7 +391,64 @@ const EgolessThemesTab = () => {
             </div>
 
             <div className="space-y-2">
-              <Label>Link Materiali</Label>
+              <Label>Allegato PDF</Label>
+              <div className="flex items-center gap-2">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".pdf"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      if (file.type !== 'application/pdf') {
+                        toast({
+                          title: "Errore",
+                          description: "Seleziona un file PDF",
+                          variant: "destructive",
+                        });
+                        return;
+                      }
+                      setPdfFile(file);
+                    }
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="flex-1"
+                >
+                  <Upload className="w-4 h-4 mr-2" />
+                  {pdfFile ? pdfFile.name : existingPdfPath ? "Sostituisci PDF" : "Carica PDF"}
+                </Button>
+                {(pdfFile || existingPdfPath) && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={handleRemovePdf}
+                    className="text-destructive"
+                  >
+                    <X className="w-4 h-4" />
+                  </Button>
+                )}
+              </div>
+              {existingPdfPath && !pdfFile && (
+                <a 
+                  href={getPdfUrl(existingPdfPath)} 
+                  target="_blank" 
+                  rel="noopener noreferrer"
+                  className="text-sm text-primary hover:underline inline-flex items-center gap-1"
+                >
+                  <FileText className="w-3 h-3" />
+                  Visualizza PDF attuale
+                </a>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <Label>Link Materiali (URL esterno)</Label>
               <Input
                 value={formData.materials_url}
                 onChange={(e) => setFormData({ ...formData, materials_url: e.target.value })}
@@ -323,8 +479,8 @@ const EgolessThemesTab = () => {
 
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsDialogOpen(false)}>Annulla</Button>
-            <Button onClick={handleSave} disabled={createTheme.isPending || updateTheme.isPending}>
-              {(createTheme.isPending || updateTheme.isPending) && (
+            <Button onClick={handleSave} disabled={isUploading}>
+              {isUploading && (
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
               )}
               {editingId ? "Salva" : "Crea"}
