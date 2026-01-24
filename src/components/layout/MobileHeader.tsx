@@ -30,7 +30,7 @@ const ROLE_COLORS: Record<string, string> = {
 
 const quickActions = [
   {
-    to: "/group",
+    to: "/group?tab=chat",
     icon: MessageCircle,
     iconBg: "bg-primary/10",
     iconColor: "text-primary",
@@ -38,11 +38,11 @@ const quickActions = [
     description: "Discuti con il tuo team"
   },
   {
-    to: "/leaderboard",
+    to: "/group?tab=ranking",
     icon: TrendingUp,
     iconBg: "bg-accent/10",
     iconColor: "text-accent",
-    title: "Classifiche",
+    title: "Classifica Generale",
     description: "Ranking cliniche e gruppi"
   },
   {
