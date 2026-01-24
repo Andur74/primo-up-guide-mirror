@@ -46,17 +46,36 @@ serve(async (req) => {
       }
     }
 
-    const systemPrompt = `Sei un esperto formatore commerciale per cliniche dentali. 
-Genera esattamente 10 domande a risposta multipla per un quiz formativo sul tema: "${themeInfo.title}".
-${themeInfo.description ? `Contesto aggiuntivo: ${themeInfo.description}` : ''}
+    const { custom_prompt } = await req.json().catch(() => ({}));
 
-REGOLE IMPORTANTI:
+    // Build system prompt - use custom prompt if provided, otherwise default
+    const basePrompt = custom_prompt || `Sei un esperto formatore commerciale per Clinic Manager di cliniche dentali.
+
+CONTESTO DEL MESE: "${themeInfo.title}"
+${themeInfo.description ? `Descrizione: ${themeInfo.description}` : ''}
+
+FOCUS:
+- Tecniche di vendita e comunicazione in clinica
+- Gestione obiezioni dei pazienti
+- Costruzione del valore percepito
+- Dialoghi realistici paziente-CM
+
+STILE DOMANDE:
+- 70% situazioni pratiche di vendita in reception/studio
+- 30% teoria e concetti chiave
+- Dialoghi da completare
+- Scelte tra diverse risposte a obiezioni comuni
+
+DIFFICOLTÀ: 3 facili, 4 medie, 3 difficili`;
+
+    const systemPrompt = `${basePrompt}
+
+REGOLE TECNICHE:
+- Genera esattamente 10 domande a risposta multipla
 - Ogni domanda deve avere esattamente 4 risposte possibili
 - Una sola risposta deve essere corretta
-- Le domande devono essere pratiche e applicabili al contesto commerciale delle cliniche dentali
-- Usa un linguaggio professionale ma accessibile
 - Le risposte sbagliate devono essere plausibili (non ovviamente errate)
-- Varia la difficoltà: 3 facili, 4 medie, 3 difficili
+- Usa un linguaggio professionale ma accessibile
 
 FORMATO OUTPUT (JSON valido):
 {

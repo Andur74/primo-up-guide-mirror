@@ -40,6 +40,12 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs";
+import {
   useAllQuizzes,
   useCreateQuiz,
   useUpdateQuiz,
@@ -53,6 +59,7 @@ import {
 import { useMonthlyThemes } from "@/hooks/useEgolessProgram";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { 
   Plus, 
   Trash2, 
@@ -65,7 +72,12 @@ import {
   Users,
   Eye,
   Loader2,
-  Send
+  Send,
+  Bot,
+  Calendar,
+  Clock,
+  Rocket,
+  Settings
 } from "lucide-react";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
@@ -75,14 +87,68 @@ const MONTHS = [
   "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"
 ];
 
+const DAYS_OF_WEEK = [
+  { value: 0, label: "Domenica" },
+  { value: 1, label: "Lunedì" },
+  { value: 2, label: "Martedì" },
+  { value: 3, label: "Mercoledì" },
+  { value: 4, label: "Giovedì" },
+  { value: 5, label: "Venerdì" },
+  { value: 6, label: "Sabato" },
+];
+
+interface QuizSchedule {
+  id: string;
+  theme_id: string;
+  month_number: number;
+  year: number;
+  week_number: number;
+  scheduled_start: string;
+  scheduled_end: string;
+  quiz_id: string | null;
+  status: string;
+  notification_start_sent: boolean;
+  notification_reminder_sent: boolean;
+  notification_results_sent: boolean;
+  theme?: { title: string };
+  quiz?: any;
+}
+
+// Hook for quiz schedules
+const useQuizSchedules = (themeId?: string, month?: number, year?: number) => {
+  return useQuery({
+    queryKey: ['quiz-schedules', themeId, month, year],
+    queryFn: async () => {
+      let query = (supabase as any)
+        .from('egoless_quiz_schedule')
+        .select('*, quiz:egoless_quizzes(*), theme:egoless_monthly_themes(title)')
+        .order('scheduled_start', { ascending: true });
+      
+      if (themeId) query = query.eq('theme_id', themeId);
+      if (month) query = query.eq('month_number', month);
+      if (year) query = query.eq('year', year);
+      
+      const { data, error } = await query;
+      if (error) throw error;
+      return data as QuizSchedule[];
+    },
+    enabled: !!themeId || (!!month && !!year),
+  });
+};
+
 const EgolessQuizTab = () => {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const { data: quizzes, isLoading } = useAllQuizzes();
   const { data: themes } = useMonthlyThemes();
   const createQuiz = useCreateQuiz();
   const updateQuiz = useUpdateQuiz();
   const deleteQuiz = useDeleteQuiz();
 
+  // Tab state
+  const [activeTab, setActiveTab] = useState("manual");
+
+  // Manual quiz dialog state
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingQuiz, setEditingQuiz] = useState<Quiz | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
@@ -120,6 +186,60 @@ const EgolessQuizTab = () => {
   // Attempts viewing
   const { data: attempts } = useQuizAttempts(viewingQuizId || undefined);
   const [showAttempts, setShowAttempts] = useState(false);
+
+  // Automation state
+  const [automationConfig, setAutomationConfig] = useState({
+    theme_id: "",
+    month_number: new Date().getMonth() + 2 > 12 ? 1 : new Date().getMonth() + 2,
+    year: new Date().getMonth() + 2 > 12 ? new Date().getFullYear() + 1 : new Date().getFullYear(),
+    ai_prompt: "",
+    quiz_day_of_week: 1,
+    quiz_duration_days: 3,
+    quiz_time_limit_minutes: 10
+  });
+  const [isPlanningMonth, setIsPlanningMonth] = useState(false);
+  const [showPreviewCalendar, setShowPreviewCalendar] = useState(false);
+
+  // Query schedules for selected theme/month
+  const { data: schedules, refetch: refetchSchedules } = useQuizSchedules(
+    automationConfig.theme_id || undefined,
+    automationConfig.month_number,
+    automationConfig.year
+  );
+
+  // Get selected theme details
+  const selectedTheme = themes?.find(t => t.id === automationConfig.theme_id);
+
+  // Calculate preview dates
+  const getPreviewDates = () => {
+    const dates: { weekNumber: number; start: Date; end: Date }[] = [];
+    const { year, month_number, quiz_day_of_week, quiz_duration_days } = automationConfig;
+    
+    const firstDay = new Date(year, month_number - 1, 1);
+    const lastDay = new Date(year, month_number, 0);
+    
+    let current = new Date(firstDay);
+    while (current.getDay() !== quiz_day_of_week) {
+      current.setDate(current.getDate() + 1);
+    }
+    
+    let weekNum = 1;
+    while (current <= lastDay) {
+      const start = new Date(current);
+      start.setHours(7, 0, 0, 0);
+      
+      const end = new Date(start);
+      end.setDate(end.getDate() + quiz_duration_days);
+      end.setHours(23, 59, 59, 999);
+      
+      dates.push({ weekNumber: weekNum, start, end });
+      
+      current.setDate(current.getDate() + 7);
+      weekNum++;
+    }
+    
+    return dates;
+  };
 
   const resetForm = () => {
     setFormData({
@@ -262,7 +382,6 @@ const EgolessQuizTab = () => {
 
   const handleSendNotification = async (quiz: Quiz) => {
     try {
-      // Send push notification to all users
       const { error } = await supabase.functions.invoke('send-push-notification', {
         body: {
           event_type: 'quiz_available',
@@ -281,12 +400,117 @@ const EgolessQuizTab = () => {
     }
   };
 
+  // Automation handlers
+  const handleSaveThemeSettings = async () => {
+    if (!automationConfig.theme_id) {
+      toast({ title: "Seleziona un tema", variant: "destructive" });
+      return;
+    }
+
+    try {
+      const { error } = await supabase
+        .from('egoless_monthly_themes')
+        .update({
+          ai_prompt: automationConfig.ai_prompt,
+          quiz_day_of_week: automationConfig.quiz_day_of_week,
+          quiz_duration_days: automationConfig.quiz_duration_days,
+          quiz_time_limit_minutes: automationConfig.quiz_time_limit_minutes,
+        })
+        .eq('id', automationConfig.theme_id);
+
+      if (error) throw error;
+      toast({ title: "Configurazione salvata" });
+    } catch (error: any) {
+      toast({ title: "Errore", description: error.message, variant: "destructive" });
+    }
+  };
+
+  const handlePlanMonth = async () => {
+    if (!automationConfig.theme_id) {
+      toast({ title: "Seleziona un tema", variant: "destructive" });
+      return;
+    }
+
+    // First save theme settings
+    await handleSaveThemeSettings();
+
+    setIsPlanningMonth(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('plan-monthly-quizzes', {
+        body: {
+          theme_id: automationConfig.theme_id,
+          month_number: automationConfig.month_number,
+          year: automationConfig.year
+        }
+      });
+
+      if (error) throw error;
+
+      toast({ 
+        title: "Mese pianificato!", 
+        description: data.message 
+      });
+
+      refetchSchedules();
+      queryClient.invalidateQueries({ queryKey: ['quiz-schedules'] });
+    } catch (error: any) {
+      toast({ 
+        title: "Errore pianificazione", 
+        description: error.message,
+        variant: "destructive" 
+      });
+    } finally {
+      setIsPlanningMonth(false);
+    }
+  };
+
+  const handleCancelSchedule = async (scheduleId: string) => {
+    try {
+      const { error } = await supabase
+        .from('egoless_quiz_schedule')
+        .update({ status: 'cancelled' })
+        .eq('id', scheduleId);
+
+      if (error) throw error;
+      toast({ title: "Schedulazione annullata" });
+      refetchSchedules();
+    } catch (error: any) {
+      toast({ title: "Errore", description: error.message, variant: "destructive" });
+    }
+  };
+
+  // Load theme settings when theme changes
+  const handleThemeChange = (themeId: string) => {
+    const theme = themes?.find(t => t.id === themeId);
+    if (theme) {
+      setAutomationConfig({
+        ...automationConfig,
+        theme_id: themeId,
+        ai_prompt: (theme as any).ai_prompt || "",
+        quiz_day_of_week: (theme as any).quiz_day_of_week ?? 1,
+        quiz_duration_days: (theme as any).quiz_duration_days ?? 3,
+        quiz_time_limit_minutes: (theme as any).quiz_time_limit_minutes ?? 10,
+      });
+    } else {
+      setAutomationConfig({
+        ...automationConfig,
+        theme_id: themeId,
+      });
+    }
+  };
+
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'active':
         return <Badge className="bg-accent text-accent-foreground">Attivo</Badge>;
       case 'completed':
         return <Badge variant="secondary">Completato</Badge>;
+      case 'generated':
+        return <Badge className="bg-blue-500 text-white">Generato</Badge>;
+      case 'cancelled':
+        return <Badge variant="destructive">Annullato</Badge>;
+      case 'pending':
+        return <Badge variant="outline">In attesa</Badge>;
       default:
         return <Badge variant="outline">Bozza</Badge>;
     }
@@ -303,48 +527,286 @@ const EgolessQuizTab = () => {
 
   return (
     <div className="space-y-4">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <h3 className="text-lg font-semibold">Quiz Settimanali</h3>
-        <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) resetForm(); }}>
-          <DialogTrigger asChild>
-            <Button>
-              <Plus className="w-4 h-4 mr-2" />
-              Nuovo Quiz
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle>{editingQuiz ? 'Modifica Quiz' : 'Crea Nuovo Quiz'}</DialogTitle>
-            </DialogHeader>
-            <div className="space-y-4">
-              <div>
-                <Label>Titolo *</Label>
-                <Input
-                  value={formData.title}
-                  onChange={e => setFormData({ ...formData, title: e.target.value })}
-                  placeholder="Es: Quiz Comunicazione Efficace"
-                />
-              </div>
-              <div>
-                <Label>Descrizione</Label>
-                <Textarea
-                  value={formData.description}
-                  onChange={e => setFormData({ ...formData, description: e.target.value })}
-                  placeholder="Breve descrizione del quiz..."
-                />
-              </div>
-              <div className="grid grid-cols-3 gap-3">
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="manual" className="flex items-center gap-2">
+            <Brain className="w-4 h-4" />
+            Quiz Manuali
+          </TabsTrigger>
+          <TabsTrigger value="automation" className="flex items-center gap-2">
+            <Bot className="w-4 h-4" />
+            Automazione Mensile
+          </TabsTrigger>
+        </TabsList>
+
+        {/* Manual Quiz Tab */}
+        <TabsContent value="manual" className="space-y-4">
+          {/* Header */}
+          <div className="flex items-center justify-between">
+            <h3 className="text-lg font-semibold">Quiz Settimanali</h3>
+            <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) resetForm(); }}>
+              <DialogTrigger asChild>
+                <Button>
+                  <Plus className="w-4 h-4 mr-2" />
+                  Nuovo Quiz
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle>{editingQuiz ? 'Modifica Quiz' : 'Crea Nuovo Quiz'}</DialogTitle>
+                </DialogHeader>
+                <div className="space-y-4">
+                  <div>
+                    <Label>Titolo *</Label>
+                    <Input
+                      value={formData.title}
+                      onChange={e => setFormData({ ...formData, title: e.target.value })}
+                      placeholder="Es: Quiz Comunicazione Efficace"
+                    />
+                  </div>
+                  <div>
+                    <Label>Descrizione</Label>
+                    <Textarea
+                      value={formData.description}
+                      onChange={e => setFormData({ ...formData, description: e.target.value })}
+                      placeholder="Breve descrizione del quiz..."
+                    />
+                  </div>
+                  <div className="grid grid-cols-3 gap-3">
+                    <div>
+                      <Label>Settimana</Label>
+                      <Select
+                        value={formData.week_number.toString()}
+                        onValueChange={v => setFormData({ ...formData, week_number: parseInt(v) })}
+                      >
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {[1, 2, 3, 4, 5].map(w => (
+                            <SelectItem key={w} value={w.toString()}>Sett. {w}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label>Mese</Label>
+                      <Select
+                        value={formData.month_number.toString()}
+                        onValueChange={v => setFormData({ ...formData, month_number: parseInt(v) })}
+                      >
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {MONTHS.map((m, i) => (
+                            <SelectItem key={i} value={(i + 1).toString()}>{m}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label>Anno</Label>
+                      <Input
+                        type="number"
+                        value={formData.year}
+                        onChange={e => setFormData({ ...formData, year: parseInt(e.target.value) })}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <Label>Tema collegato (per generazione AI)</Label>
+                    <Select
+                      value={formData.theme_id || "_none"}
+                      onValueChange={v => setFormData({ ...formData, theme_id: v === "_none" ? "" : v })}
+                    >
+                      <SelectTrigger><SelectValue placeholder="Seleziona tema..." /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="_none">Nessun tema</SelectItem>
+                        {themes?.map(t => (
+                          <SelectItem key={t.id} value={t.id}>{t.title}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <Label>Inizio *</Label>
+                      <Input
+                        type="datetime-local"
+                        value={formData.starts_at}
+                        onChange={e => setFormData({ ...formData, starts_at: e.target.value })}
+                      />
+                    </div>
+                    <div>
+                      <Label>Fine *</Label>
+                      <Input
+                        type="datetime-local"
+                        value={formData.ends_at}
+                        onChange={e => setFormData({ ...formData, ends_at: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <Label>Tempo limite (minuti)</Label>
+                    <Input
+                      type="number"
+                      value={formData.time_limit_minutes}
+                      onChange={e => setFormData({ ...formData, time_limit_minutes: parseInt(e.target.value) })}
+                      min={1}
+                      max={60}
+                    />
+                  </div>
+                  <Button onClick={handleSaveQuiz} className="w-full">
+                    {editingQuiz ? 'Salva Modifiche' : 'Crea Quiz'}
+                  </Button>
+                </div>
+              </DialogContent>
+            </Dialog>
+          </div>
+
+          {/* Quizzes Table */}
+          <Card>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Quiz</TableHead>
+                  <TableHead>Periodo</TableHead>
+                  <TableHead>Stato</TableHead>
+                  <TableHead>Partecipanti</TableHead>
+                  <TableHead className="text-right">Azioni</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {quizzes?.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={5} className="text-center text-muted-foreground">
+                      Nessun quiz creato
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  quizzes?.map(quiz => (
+                    <TableRow key={quiz.id}>
+                      <TableCell>
+                        <div>
+                          <p className="font-medium">{quiz.title}</p>
+                          <p className="text-xs text-muted-foreground">
+                            Sett. {quiz.week_number} - {MONTHS[quiz.month_number - 1]} {quiz.year}
+                          </p>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-sm">
+                        {format(new Date(quiz.starts_at), 'dd/MM HH:mm', { locale: it })} -<br />
+                        {format(new Date(quiz.ends_at), 'dd/MM HH:mm', { locale: it })}
+                      </TableCell>
+                      <TableCell>
+                        {getStatusBadge(quiz.status)}
+                        {quiz.is_ai_generated && (
+                          <Badge variant="outline" className="ml-1">
+                            <Sparkles className="w-3 h-3 mr-1" />
+                            AI
+                          </Badge>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => { setViewingQuizId(quiz.id); setShowAttempts(true); }}
+                        >
+                          <Users className="w-4 h-4 mr-1" />
+                          Vedi
+                        </Button>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          {quiz.status === 'draft' && (
+                            <>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => { setViewingQuizId(quiz.id); setQuestionsDialogOpen(true); }}
+                                title="Gestisci domande"
+                              >
+                                <Brain className="w-4 h-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleStatusChange(quiz, 'active')}
+                                title="Attiva quiz"
+                              >
+                                <Play className="w-4 h-4 text-accent" />
+                              </Button>
+                            </>
+                          )}
+                          {quiz.status === 'active' && (
+                            <>
+                              {!quiz.notification_sent && (
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => handleSendNotification(quiz)}
+                                  title="Invia notifica"
+                                >
+                                  <Send className="w-4 h-4" />
+                                </Button>
+                              )}
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleStatusChange(quiz, 'completed')}
+                                title="Completa quiz"
+                              >
+                                <CheckCircle className="w-4 h-4" />
+                              </Button>
+                            </>
+                          )}
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openEditDialog(quiz)}
+                          >
+                            <Edit className="w-4 h-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => setDeleteId(quiz.id)}
+                          >
+                            <Trash2 className="w-4 h-4 text-destructive" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </Card>
+        </TabsContent>
+
+        {/* Automation Tab */}
+        <TabsContent value="automation" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Bot className="w-5 h-5" />
+                Automazione Quiz Mensile
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              {/* Theme & Month Selection */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <Label>Settimana</Label>
+                  <Label>Tema del mese *</Label>
                   <Select
-                    value={formData.week_number.toString()}
-                    onValueChange={v => setFormData({ ...formData, week_number: parseInt(v) })}
+                    value={automationConfig.theme_id || "_none"}
+                    onValueChange={v => handleThemeChange(v === "_none" ? "" : v)}
                   >
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectTrigger><SelectValue placeholder="Seleziona tema..." /></SelectTrigger>
                     <SelectContent>
-                      {[1, 2, 3, 4, 5].map(w => (
-                        <SelectItem key={w} value={w.toString()}>Sett. {w}</SelectItem>
+                      <SelectItem value="_none">Seleziona tema...</SelectItem>
+                      {themes?.filter(t => t.is_active).map(t => (
+                        <SelectItem key={t.id} value={t.id}>
+                          {MONTHS[t.month_number - 1]} {t.year} - {t.title}
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -352,8 +814,8 @@ const EgolessQuizTab = () => {
                 <div>
                   <Label>Mese</Label>
                   <Select
-                    value={formData.month_number.toString()}
-                    onValueChange={v => setFormData({ ...formData, month_number: parseInt(v) })}
+                    value={automationConfig.month_number.toString()}
+                    onValueChange={v => setAutomationConfig({ ...automationConfig, month_number: parseInt(v) })}
                   >
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -367,181 +829,215 @@ const EgolessQuizTab = () => {
                   <Label>Anno</Label>
                   <Input
                     type="number"
-                    value={formData.year}
-                    onChange={e => setFormData({ ...formData, year: parseInt(e.target.value) })}
+                    value={automationConfig.year}
+                    onChange={e => setAutomationConfig({ ...automationConfig, year: parseInt(e.target.value) })}
                   />
                 </div>
               </div>
-              <div>
-                <Label>Tema collegato (per generazione AI)</Label>
-                <Select
-                  value={formData.theme_id || "_none"}
-                  onValueChange={v => setFormData({ ...formData, theme_id: v === "_none" ? "" : v })}
-                >
-                  <SelectTrigger><SelectValue placeholder="Seleziona tema..." /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="_none">Nessun tema</SelectItem>
-                    {themes?.map(t => (
-                      <SelectItem key={t.id} value={t.id}>{t.title}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <Label>Inizio *</Label>
-                  <Input
-                    type="datetime-local"
-                    value={formData.starts_at}
-                    onChange={e => setFormData({ ...formData, starts_at: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <Label>Fine *</Label>
-                  <Input
-                    type="datetime-local"
-                    value={formData.ends_at}
-                    onChange={e => setFormData({ ...formData, ends_at: e.target.value })}
-                  />
-                </div>
-              </div>
-              <div>
-                <Label>Tempo limite (minuti)</Label>
-                <Input
-                  type="number"
-                  value={formData.time_limit_minutes}
-                  onChange={e => setFormData({ ...formData, time_limit_minutes: parseInt(e.target.value) })}
-                  min={1}
-                  max={60}
-                />
-              </div>
-              <Button onClick={handleSaveQuiz} className="w-full">
-                {editingQuiz ? 'Salva Modifiche' : 'Crea Quiz'}
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
-      </div>
 
-      {/* Quizzes Table */}
-      <Card>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Quiz</TableHead>
-              <TableHead>Periodo</TableHead>
-              <TableHead>Stato</TableHead>
-              <TableHead>Partecipanti</TableHead>
-              <TableHead className="text-right">Azioni</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {quizzes?.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={5} className="text-center text-muted-foreground">
-                  Nessun quiz creato
-                </TableCell>
-              </TableRow>
-            ) : (
-              quizzes?.map(quiz => (
-                <TableRow key={quiz.id}>
-                  <TableCell>
-                    <div>
-                      <p className="font-medium">{quiz.title}</p>
-                      <p className="text-xs text-muted-foreground">
-                        Sett. {quiz.week_number} - {MONTHS[quiz.month_number - 1]} {quiz.year}
-                      </p>
+              {/* AI Prompt */}
+              <div>
+                <Label className="flex items-center gap-2">
+                  <Sparkles className="w-4 h-4" />
+                  Prompt AI Personalizzato
+                </Label>
+                <Textarea
+                  value={automationConfig.ai_prompt}
+                  onChange={e => setAutomationConfig({ ...automationConfig, ai_prompt: e.target.value })}
+                  placeholder={`Sei un esperto formatore commerciale per Clinic Manager di cliniche dentali.
+
+CONTESTO DEL MESE: "${selectedTheme?.title || 'Tema del mese'}"
+- Focus su tecniche specifiche
+- Esempi pratici di vendita in clinica
+- Dialoghi paziente-CM realistici
+
+STILE DOMANDE:
+- Situazioni reali (70% pratica, 30% teoria)
+- Mix difficoltà: 3 facili, 4 medie, 3 difficili`}
+                  rows={8}
+                  className="font-mono text-sm"
+                />
+                <p className="text-xs text-muted-foreground mt-1">
+                  Questo prompt viene usato dall'AI per generare domande contestualizzate ogni settimana
+                </p>
+              </div>
+
+              {/* Configuration */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <Label className="flex items-center gap-2">
+                    <Calendar className="w-4 h-4" />
+                    Giorno avvio quiz
+                  </Label>
+                  <Select
+                    value={automationConfig.quiz_day_of_week.toString()}
+                    onValueChange={v => setAutomationConfig({ ...automationConfig, quiz_day_of_week: parseInt(v) })}
+                  >
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {DAYS_OF_WEEK.map(d => (
+                        <SelectItem key={d.value} value={d.value.toString()}>{d.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label className="flex items-center gap-2">
+                    <Clock className="w-4 h-4" />
+                    Durata quiz (giorni)
+                  </Label>
+                  <Select
+                    value={automationConfig.quiz_duration_days.toString()}
+                    onValueChange={v => setAutomationConfig({ ...automationConfig, quiz_duration_days: parseInt(v) })}
+                  >
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {[1, 2, 3, 4, 5, 6, 7].map(d => (
+                        <SelectItem key={d} value={d.toString()}>{d} {d === 1 ? 'giorno' : 'giorni'}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label className="flex items-center gap-2">
+                    <Settings className="w-4 h-4" />
+                    Tempo limite (minuti)
+                  </Label>
+                  <Input
+                    type="number"
+                    value={automationConfig.quiz_time_limit_minutes}
+                    onChange={e => setAutomationConfig({ ...automationConfig, quiz_time_limit_minutes: parseInt(e.target.value) })}
+                    min={5}
+                    max={30}
+                  />
+                </div>
+              </div>
+
+              {/* Preview Calendar */}
+              {automationConfig.theme_id && (
+                <Card className="bg-muted/50">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm flex items-center gap-2">
+                      <Calendar className="w-4 h-4" />
+                      Anteprima Calendario - {MONTHS[automationConfig.month_number - 1]} {automationConfig.year}
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-2">
+                      {getPreviewDates().map((date, idx) => {
+                        const existingSchedule = schedules?.find(s => s.week_number === date.weekNumber);
+                        return (
+                          <div key={idx} className="flex items-center justify-between p-2 bg-background rounded border">
+                            <div className="flex items-center gap-3">
+                              <span className="font-bold text-muted-foreground">Sett. {date.weekNumber}</span>
+                              <span className="text-sm">
+                                {format(date.start, 'EEE dd/MM', { locale: it })} → {format(date.end, 'EEE dd/MM HH:mm', { locale: it })}
+                              </span>
+                            </div>
+                            {existingSchedule ? (
+                              <div className="flex items-center gap-2">
+                                {getStatusBadge(existingSchedule.status)}
+                                {existingSchedule.status === 'pending' && (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => handleCancelSchedule(existingSchedule.id)}
+                                  >
+                                    <Trash2 className="w-4 h-4 text-destructive" />
+                                  </Button>
+                                )}
+                              </div>
+                            ) : (
+                              <Badge variant="outline">Da pianificare</Badge>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
-                  </TableCell>
-                  <TableCell className="text-sm">
-                    {format(new Date(quiz.starts_at), 'dd/MM HH:mm', { locale: it })} -<br />
-                    {format(new Date(quiz.ends_at), 'dd/MM HH:mm', { locale: it })}
-                  </TableCell>
-                  <TableCell>
-                    {getStatusBadge(quiz.status)}
-                    {quiz.is_ai_generated && (
-                      <Badge variant="outline" className="ml-1">
-                        <Sparkles className="w-3 h-3 mr-1" />
-                        AI
-                      </Badge>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => { setViewingQuizId(quiz.id); setShowAttempts(true); }}
-                    >
-                      <Users className="w-4 h-4 mr-1" />
-                      Vedi
-                    </Button>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      {quiz.status === 'draft' && (
-                        <>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => { setViewingQuizId(quiz.id); setQuestionsDialogOpen(true); }}
-                            title="Gestisci domande"
-                          >
-                            <Brain className="w-4 h-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleStatusChange(quiz, 'active')}
-                            title="Attiva quiz"
-                          >
-                            <Play className="w-4 h-4 text-accent" />
-                          </Button>
-                        </>
-                      )}
-                      {quiz.status === 'active' && (
-                        <>
-                          {!quiz.notification_sent && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => handleSendNotification(quiz)}
-                              title="Invia notifica"
-                            >
-                              <Send className="w-4 h-4" />
-                            </Button>
-                          )}
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleStatusChange(quiz, 'completed')}
-                            title="Completa quiz"
-                          >
-                            <CheckCircle className="w-4 h-4" />
-                          </Button>
-                        </>
-                      )}
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => openEditDialog(quiz)}
-                      >
-                        <Edit className="w-4 h-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => setDeleteId(quiz.id)}
-                      >
-                        <Trash2 className="w-4 h-4 text-destructive" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </Card>
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* Action Buttons */}
+              <div className="flex gap-3">
+                <Button
+                  variant="outline"
+                  onClick={handleSaveThemeSettings}
+                  disabled={!automationConfig.theme_id}
+                >
+                  Salva Configurazione
+                </Button>
+                <Button
+                  onClick={handlePlanMonth}
+                  disabled={!automationConfig.theme_id || isPlanningMonth}
+                  className="flex-1"
+                >
+                  {isPlanningMonth ? (
+                    <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                  ) : (
+                    <Rocket className="w-4 h-4 mr-2" />
+                  )}
+                  Pianifica Mese
+                </Button>
+              </div>
+
+              {/* Info Box */}
+              <div className="bg-primary/5 border border-primary/20 rounded-lg p-4 text-sm">
+                <h4 className="font-medium mb-2">🤖 Come funziona l'automazione:</h4>
+                <ol className="list-decimal list-inside space-y-1 text-muted-foreground">
+                  <li>Ogni <strong>{DAYS_OF_WEEK.find(d => d.value === automationConfig.quiz_day_of_week)?.label}</strong> alle 07:00 l'AI genera 10 domande usando il prompt</li>
+                  <li>Il quiz viene attivato automaticamente e inviata la notifica</li>
+                  <li>24h prima della scadenza, reminder automatico a chi non ha completato</li>
+                  <li>Alla scadenza, il quiz si chiude e viene inviata la classifica</li>
+                </ol>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Active Schedules */}
+          {schedules && schedules.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Quiz Schedulati</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Settimana</TableHead>
+                      <TableHead>Periodo</TableHead>
+                      <TableHead>Stato</TableHead>
+                      <TableHead>Notifiche</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {schedules.map(schedule => (
+                      <TableRow key={schedule.id}>
+                        <TableCell>
+                          <span className="font-medium">Settimana {schedule.week_number}</span>
+                          <p className="text-xs text-muted-foreground">{(schedule.theme as any)?.title}</p>
+                        </TableCell>
+                        <TableCell className="text-sm">
+                          {format(new Date(schedule.scheduled_start), 'dd/MM HH:mm', { locale: it })} -<br />
+                          {format(new Date(schedule.scheduled_end), 'dd/MM HH:mm', { locale: it })}
+                        </TableCell>
+                        <TableCell>{getStatusBadge(schedule.status)}</TableCell>
+                        <TableCell>
+                          <div className="flex gap-1">
+                            {schedule.notification_start_sent && <Badge variant="outline" className="text-xs">Start ✓</Badge>}
+                            {schedule.notification_reminder_sent && <Badge variant="outline" className="text-xs">Reminder ✓</Badge>}
+                            {schedule.notification_results_sent && <Badge variant="outline" className="text-xs">Risultati ✓</Badge>}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          )}
+        </TabsContent>
+      </Tabs>
 
       {/* Questions Dialog */}
       <Dialog open={questionsDialogOpen} onOpenChange={setQuestionsDialogOpen}>

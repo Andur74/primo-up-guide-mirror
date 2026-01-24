@@ -1,1 +1,40 @@
 project_id = "tlrxmavwbgqlexmxflji"
+
+[functions.ai-search]
+verify_jwt = false
+
+[functions.delete-user]
+verify_jwt = false
+
+[functions.reset-password]
+verify_jwt = false
+
+[functions.send-pending-users-report]
+verify_jwt = false
+
+[functions.send-scheduled-reminders]
+verify_jwt = false
+
+[functions.send-survey]
+verify_jwt = false
+
+[functions.send-training-feedback-request]
+verify_jwt = false
+
+[functions.validate-registration]
+verify_jwt = false
+
+[functions.generate-quiz-questions]
+verify_jwt = false
+
+[functions.send-email]
+verify_jwt = false
+
+[functions.send-push-notification]
+verify_jwt = false
+
+[functions.plan-monthly-quizzes]
+verify_jwt = false
+
+[functions.process-scheduled-quizzes]
+verify_jwt = false
