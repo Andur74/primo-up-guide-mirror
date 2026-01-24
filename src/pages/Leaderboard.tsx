@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -61,8 +61,8 @@ const Leaderboard = () => {
         .from('egoless_clinic_kpi')
         .select('*')
         .eq('clinic_id', primaryClinic.id)
-        .order('year', { ascending: false })
-        .order('month_number', { ascending: false });
+        .order('year', { ascending: true })
+        .order('month_number', { ascending: true });
 
       if (error) throw error;
       return data;
@@ -70,12 +70,32 @@ const Leaderboard = () => {
     enabled: !!primaryClinic?.id && role !== 'am'
   });
 
-  // Process KPI data
+  // Process KPI data with cumulative average logic
   const baseline = clinicKpis?.find(k => k.is_baseline);
-  const detections = clinicKpis?.filter(k => !k.is_baseline) || [];
-  const latestDetection = detections[0];
+  const detections = useMemo(() => {
+    return clinicKpis?.filter(k => !k.is_baseline)
+      .sort((a, b) => (a.year * 100 + a.month_number) - (b.year * 100 + b.month_number)) || [];
+  }, [clinicKpis]);
 
-  // Calculate deltas
+  // Calculate cumulative average for ticket
+  const cumulativeTicket = useMemo(() => {
+    if (detections.length === 0) return null;
+    const validDetections = detections.filter(d => d.ticket_medio_accettato !== null);
+    if (validDetections.length === 0) return null;
+    const sum = validDetections.reduce((acc, d) => acc + Number(d.ticket_medio_accettato || 0), 0);
+    return sum / validDetections.length;
+  }, [detections]);
+
+  // Calculate cumulative average for accept
+  const cumulativeAccept = useMemo(() => {
+    if (detections.length === 0) return null;
+    const validDetections = detections.filter(d => d.accept_pv_percentage !== null);
+    if (validDetections.length === 0) return null;
+    const sum = validDetections.reduce((acc, d) => acc + Number(d.accept_pv_percentage || 0), 0);
+    return sum / validDetections.length;
+  }, [detections]);
+
+  // Calculate deltas from cumulative average
   const calculateDelta = (base: number | null, current: number | null) => {
     if (!base || !current || base === 0) return null;
     return ((current - base) / base) * 100;
@@ -83,12 +103,12 @@ const Leaderboard = () => {
 
   const deltaTicket = calculateDelta(
     baseline?.ticket_medio_accettato ? Number(baseline.ticket_medio_accettato) : null,
-    latestDetection?.ticket_medio_accettato ? Number(latestDetection.ticket_medio_accettato) : null
+    cumulativeTicket
   );
 
   const deltaAccept = calculateDelta(
     baseline?.accept_pv_percentage ? Number(baseline.accept_pv_percentage) : null,
-    latestDetection?.accept_pv_percentage ? Number(latestDetection.accept_pv_percentage) : null
+    cumulativeAccept
   );
 
   const score = deltaTicket !== null && deltaAccept !== null
@@ -102,6 +122,17 @@ const Leaderboard = () => {
     if (!kpi) return null;
     return `${MONTH_NAMES[kpi.month_number - 1]} ${kpi.year}`;
   };
+
+  // Get period range for display
+  const periodRange = useMemo(() => {
+    if (detections.length === 0) return null;
+    const first = detections[0];
+    const last = detections[detections.length - 1];
+    const firstPeriod = `${MONTH_NAMES[first.month_number - 1]} ${first.year}`;
+    const lastPeriod = `${MONTH_NAMES[last.month_number - 1]} ${last.year}`;
+    if (detections.length === 1) return firstPeriod;
+    return `${firstPeriod} - ${lastPeriod}`;
+  }, [detections]);
 
   const formatDelta = (delta: number | null) => {
     if (delta === null) return <span className="text-muted-foreground">—</span>;
@@ -231,29 +262,32 @@ const Leaderboard = () => {
             </CardContent>
           </Card>
 
-          {/* Latest Detection Card */}
+          {/* Cumulative Average Card */}
           <Card className={cn(score !== null && score > 0 && "border-emerald-500/30 bg-emerald-500/5")}>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm flex items-center gap-2">
                 <TrendingUp className="w-4 h-4 text-primary" />
-                Ultima Rilevazione ({formatPeriod(latestDetection) || 'Non disponibile'})
+                Media Cumulativa ({detections.length} {detections.length === 1 ? 'mese' : 'mesi'})
               </CardTitle>
+              {periodRange && (
+                <p className="text-xs text-muted-foreground">{periodRange}</p>
+              )}
             </CardHeader>
             <CardContent>
-              {latestDetection ? (
+              {detections.length > 0 ? (
                 <div className="space-y-4">
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <p className="text-xs text-muted-foreground">Ticket Ftt</p>
+                      <p className="text-xs text-muted-foreground">Media Ticket Ftt</p>
                       <p className="text-xl font-bold text-foreground">
-                        €{Number(latestDetection.ticket_medio_accettato || 0).toFixed(0)}
+                        €{cumulativeTicket !== null ? cumulativeTicket.toFixed(0) : '—'}
                       </p>
                       {formatDelta(deltaTicket)}
                     </div>
                     <div>
-                      <p className="text-xs text-muted-foreground">Accept PV</p>
+                      <p className="text-xs text-muted-foreground">Media Accept PV</p>
                       <p className="text-xl font-bold text-foreground">
-                        {Number(latestDetection.accept_pv_percentage || 0).toFixed(1)}%
+                        {cumulativeAccept !== null ? `${cumulativeAccept.toFixed(1)}%` : '—'}
                       </p>
                       {formatDelta(deltaAccept)}
                     </div>
@@ -288,12 +322,12 @@ const Leaderboard = () => {
             </CardContent>
           </Card>
 
-          {/* Historical Table */}
+          {/* Historical Table - Shows cumulative progression */}
           {detections.length > 0 && (
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm text-muted-foreground">
-                  Storico Rilevazioni
+                  Progressione Cumulativa
                 </CardTitle>
               </CardHeader>
               <CardContent className="pt-0">
@@ -302,20 +336,36 @@ const Leaderboard = () => {
                     <TableHeader>
                       <TableRow>
                         <TableHead>Periodo</TableHead>
-                        <TableHead className="text-right">Ticket</TableHead>
-                        <TableHead className="text-right">Accept</TableHead>
+                        <TableHead className="text-right">Mesi</TableHead>
+                        <TableHead className="text-right">Media Ticket</TableHead>
+                        <TableHead className="text-right">Media Accept</TableHead>
                         <TableHead className="text-right">Score</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {detections.map((detection) => {
+                      {detections.map((detection, index) => {
+                        // Calculate cumulative average up to this point
+                        const detectionsUpToNow = detections.slice(0, index + 1);
+                        const ticketSum = detectionsUpToNow
+                          .filter(d => d.ticket_medio_accettato !== null)
+                          .reduce((acc, d) => acc + Number(d.ticket_medio_accettato || 0), 0);
+                        const acceptSum = detectionsUpToNow
+                          .filter(d => d.accept_pv_percentage !== null)
+                          .reduce((acc, d) => acc + Number(d.accept_pv_percentage || 0), 0);
+                        
+                        const ticketCount = detectionsUpToNow.filter(d => d.ticket_medio_accettato !== null).length;
+                        const acceptCount = detectionsUpToNow.filter(d => d.accept_pv_percentage !== null).length;
+                        
+                        const avgTicket = ticketCount > 0 ? ticketSum / ticketCount : null;
+                        const avgAccept = acceptCount > 0 ? acceptSum / acceptCount : null;
+
                         const dTicket = calculateDelta(
                           baseline?.ticket_medio_accettato ? Number(baseline.ticket_medio_accettato) : null,
-                          detection.ticket_medio_accettato ? Number(detection.ticket_medio_accettato) : null
+                          avgTicket
                         );
                         const dAccept = calculateDelta(
                           baseline?.accept_pv_percentage ? Number(baseline.accept_pv_percentage) : null,
-                          detection.accept_pv_percentage ? Number(detection.accept_pv_percentage) : null
+                          avgAccept
                         );
                         const dScore = dTicket !== null && dAccept !== null
                           ? (dTicket * 0.70) + (dAccept * 0.30)
@@ -326,11 +376,14 @@ const Leaderboard = () => {
                             <TableCell className="font-medium">
                               {formatPeriod(detection)}
                             </TableCell>
-                            <TableCell className="text-right">
-                              €{Number(detection.ticket_medio_accettato || 0).toFixed(0)}
+                            <TableCell className="text-right text-muted-foreground">
+                              {index + 1}
                             </TableCell>
                             <TableCell className="text-right">
-                              {Number(detection.accept_pv_percentage || 0).toFixed(1)}%
+                              €{avgTicket !== null ? avgTicket.toFixed(0) : '—'}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {avgAccept !== null ? `${avgAccept.toFixed(1)}%` : '—'}
                             </TableCell>
                             <TableCell className="text-right">
                               {dScore !== null ? (
@@ -355,7 +408,7 @@ const Leaderboard = () => {
 
           {/* Formula note */}
           <p className="text-xs text-muted-foreground text-center">
-            Score = (Δ% Ticket Ftt × 0.70) + (Δ% Accept PV × 0.30)
+            Score = (Δ% Ticket Ftt × 0.70) + (Δ% Accept PV × 0.30) — Media cumulativa vs Baseline
           </p>
         </div>
       </ScrollArea>

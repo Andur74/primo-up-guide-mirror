@@ -9,15 +9,17 @@ export interface ClinicScore {
   group_name: string | null;
   baseline_ticket: number | null;
   baseline_accept: number | null;
-  // Current KPI (latest period - media mobile 5 mesi)
+  // Current KPI (cumulative average of all months)
   current_ticket: number | null;
   current_accept: number | null;
   // Delta percentages from baseline
   delta_ticket: number | null;
   delta_accept: number | null;
-  // Latest period label (e.g., "Nov 2025")
-  latest_period: string | null;
-  // Score based on latest vs baseline
+  // Number of months in cumulative average
+  months_count: number;
+  // Period range (e.g., "Nov 2025 - Gen 2026")
+  period_range: string | null;
+  // Score based on cumulative average vs baseline
   score: number;
   rank?: number;
 }
@@ -38,8 +40,53 @@ const MONTH_NAMES = [
   "Lug", "Ago", "Set", "Ott", "Nov", "Dic"
 ];
 
-// Calculate score based on formula: latest period vs baseline (media mobile a 5 mesi)
-const calculateScoreFromLatest = (
+interface KpiRecord {
+  id: string;
+  clinic_id: string;
+  month_number: number;
+  year: number;
+  ticket_medio_accettato: number | null;
+  accept_pv_percentage: number | null;
+  is_baseline: boolean;
+}
+
+// Calculate cumulative average of all non-baseline months
+const calculateCumulativeAverage = (
+  kpis: KpiRecord[],
+  field: 'ticket_medio_accettato' | 'accept_pv_percentage'
+): { average: number | null; count: number } => {
+  // Filter non-baseline with valid values and sort by date ascending
+  const sorted = kpis
+    .filter(k => !k.is_baseline && k[field] !== null)
+    .sort((a, b) => (a.year * 100 + a.month_number) - (b.year * 100 + b.month_number));
+  
+  if (sorted.length === 0) return { average: null, count: 0 };
+  
+  // Sum all values and divide by the number of months
+  const sum = sorted.reduce((acc, kpi) => acc + (kpi[field] || 0), 0);
+  return { average: sum / sorted.length, count: sorted.length };
+};
+
+// Get period range string (e.g., "Nov 2025 - Gen 2026")
+const getPeriodRange = (kpis: KpiRecord[]): string | null => {
+  const nonBaseline = kpis
+    .filter(k => !k.is_baseline)
+    .sort((a, b) => (a.year * 100 + a.month_number) - (b.year * 100 + b.month_number));
+  
+  if (nonBaseline.length === 0) return null;
+  
+  const first = nonBaseline[0];
+  const last = nonBaseline[nonBaseline.length - 1];
+  
+  const firstPeriod = `${MONTH_NAMES[first.month_number - 1]} ${first.year}`;
+  const lastPeriod = `${MONTH_NAMES[last.month_number - 1]} ${last.year}`;
+  
+  if (nonBaseline.length === 1) return firstPeriod;
+  return `${firstPeriod} - ${lastPeriod}`;
+};
+
+// Calculate score based on cumulative average vs baseline
+const calculateScoreFromCumulativeAverage = (
   baselineTicket: number | null,
   baselineAccept: number | null,
   currentTicket: number | null,
@@ -62,7 +109,7 @@ const calculateScoreFromLatest = (
   return { score, deltaTicket, deltaAccept };
 };
 
-// Get clinic leaderboard - uses LATEST period vs baseline (media mobile a 5 mesi)
+// Get clinic leaderboard - uses CUMULATIVE AVERAGE of all months vs baseline
 export const useClinicLeaderboard = () => {
   return useQuery({
     queryKey: ['clinic-leaderboard'],
@@ -89,40 +136,33 @@ export const useClinicLeaderboard = () => {
       const { data: kpis, error: kpisError } = await supabase
         .from('egoless_clinic_kpi')
         .select('*')
-        .order('year', { ascending: false })
-        .order('month_number', { ascending: false });
+        .order('year', { ascending: true })
+        .order('month_number', { ascending: true });
 
       if (kpisError) throw kpisError;
 
-      // Process clinics with scores based on LATEST period vs baseline
+      // Process clinics with scores based on CUMULATIVE AVERAGE vs baseline
       const clinicScores: ClinicScore[] = (clinicsWithGroups || []).map(clinic => {
-        const clinicKpis = kpis?.filter(k => k.clinic_id === clinic.id) || [];
+        const clinicKpis = (kpis?.filter(k => k.clinic_id === clinic.id) || []) as KpiRecord[];
         const baseline = clinicKpis.find(k => k.is_baseline);
-        const nonBaseline = clinicKpis.filter(k => !k.is_baseline);
 
         const groupInfo = (clinic.egoless_group_clinics as any)?.[0];
         const group = groupInfo?.egoless_groups as { id: string; name: string } | undefined;
 
-        // Get the LATEST period (most recent month/year) - already sorted desc
-        const latestKpi = nonBaseline[0] || null;
+        // Calculate cumulative average for both metrics
+        const ticketResult = calculateCumulativeAverage(clinicKpis, 'ticket_medio_accettato');
+        const acceptResult = calculateCumulativeAverage(clinicKpis, 'accept_pv_percentage');
 
-        // Get current values from latest period
-        const currentTicket = latestKpi?.ticket_medio_accettato ?? null;
-        const currentAccept = latestKpi?.accept_pv_percentage ?? null;
-
-        // Calculate score based on latest vs baseline
-        const { score, deltaTicket, deltaAccept } = calculateScoreFromLatest(
+        // Calculate score based on cumulative average vs baseline
+        const { score, deltaTicket, deltaAccept } = calculateScoreFromCumulativeAverage(
           baseline?.ticket_medio_accettato ?? null,
           baseline?.accept_pv_percentage ?? null,
-          currentTicket,
-          currentAccept
+          ticketResult.average,
+          acceptResult.average
         );
 
-        // Format latest period for display
-        let latestPeriod: string | null = null;
-        if (latestKpi) {
-          latestPeriod = `${MONTH_NAMES[latestKpi.month_number - 1]} ${latestKpi.year}`;
-        }
+        // Get period range for display
+        const periodRange = getPeriodRange(clinicKpis);
 
         return {
           clinic_id: clinic.id,
@@ -132,11 +172,12 @@ export const useClinicLeaderboard = () => {
           group_name: group?.name ?? null,
           baseline_ticket: baseline?.ticket_medio_accettato ?? null,
           baseline_accept: baseline?.accept_pv_percentage ?? null,
-          current_ticket: currentTicket,
-          current_accept: currentAccept,
+          current_ticket: ticketResult.average,
+          current_accept: acceptResult.average,
           delta_ticket: deltaTicket,
           delta_accept: deltaAccept,
-          latest_period: latestPeriod,
+          months_count: ticketResult.count,
+          period_range: periodRange,
           score
         };
       });
