@@ -87,39 +87,44 @@ const QuizLeaderboard = ({ compact = false, showTitle = true }: QuizLeaderboardP
   return (
     <Card className="border-0 shadow-sm">
       {showTitle && (
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base flex items-center gap-2">
-            <Brain className="w-5 h-5 text-primary" />
-            Classifica Quiz Mensile
+        <CardHeader className="py-2 px-4">
+          <CardTitle className="text-sm flex items-center gap-2">
+            <Brain className="w-4 h-4 text-primary" />
+            Classifica Quiz
           </CardTitle>
         </CardHeader>
       )}
-      <CardContent className={compact ? "pt-2" : ""}>
-        <div className="space-y-1">
+      <CardContent className={cn("px-3", compact ? "pt-1 pb-3" : "")}>
+        <div className="space-y-0.5">
           {displayLeaderboard.map((entry, index) => {
             const rank = index + 1;
             const isCurrentUser = entry.user_id === user?.id;
             const profile = entry.profiles as { first_name?: string; last_name?: string; email?: string } | null;
-            const statusConfig = STATUS_CONFIG[entry.current_status as keyof typeof STATUS_CONFIG];
 
             return (
               <div
                 key={entry.id}
                 className={cn(
-                  "flex items-center gap-3 p-2 rounded-lg transition-colors",
+                  "flex items-center gap-2 py-1.5 px-2 rounded-md transition-colors",
                   isCurrentUser && "bg-primary/10 border border-primary/20",
                   rank <= 3 && !isCurrentUser && "bg-muted/50"
                 )}
               >
                 {/* Rank */}
-                <div className="w-6 flex justify-center">
-                  {getRankIcon(rank)}
+                <div className="w-5 flex justify-center shrink-0">
+                  {rank <= 3 ? (
+                    rank === 1 ? <Trophy className="w-3.5 h-3.5 text-yellow-500" /> :
+                    rank === 2 ? <Medal className="w-3.5 h-3.5 text-gray-400" /> :
+                    <Award className="w-3.5 h-3.5 text-amber-600" />
+                  ) : (
+                    <span className="text-xs font-medium text-muted-foreground">{rank}</span>
+                  )}
                 </div>
 
-                {/* Avatar */}
-                <Avatar className="w-8 h-8">
+                {/* Avatar - smaller */}
+                <Avatar className="w-6 h-6">
                   <AvatarFallback className={cn(
-                    "text-xs",
+                    "text-[10px]",
                     rank === 1 && "bg-yellow-100 text-yellow-700",
                     rank === 2 && "bg-gray-100 text-gray-700",
                     rank === 3 && "bg-amber-100 text-amber-700"
@@ -128,35 +133,29 @@ const QuizLeaderboard = ({ compact = false, showTitle = true }: QuizLeaderboardP
                   </AvatarFallback>
                 </Avatar>
 
-                {/* Name & Status */}
+                {/* Name */}
                 <div className="flex-1 min-w-0">
                   <p className={cn(
-                    "text-sm font-medium truncate",
+                    "text-xs font-medium truncate",
                     isCurrentUser && "text-primary"
                   )}>
-                    {profile?.first_name || 'Utente'} {profile?.last_name || ''}
-                    {isCurrentUser && <span className="text-xs ml-1">(tu)</span>}
+                    {profile?.first_name || 'Utente'} {profile?.last_name?.charAt(0) || ''}.
+                    {isCurrentUser && <span className="text-[10px] ml-1">(tu)</span>}
                   </p>
-                  {!compact && statusConfig && (
-                    <div className="flex items-center gap-1">
-                      <span className="text-xs">{statusConfig.emoji}</span>
-                      <span className="text-xs text-muted-foreground">{entry.current_status}</span>
-                    </div>
-                  )}
                 </div>
 
                 {/* Points */}
-                <div className="text-right">
-                  <p className={cn(
-                    "font-bold",
+                <div className="text-right shrink-0">
+                  <span className={cn(
+                    "text-xs font-bold",
                     rank === 1 && "text-yellow-600",
                     rank === 2 && "text-gray-600",
                     rank === 3 && "text-amber-600",
                     rank > 3 && "text-foreground"
                   )}>
                     {entry.total_points || 0}
-                  </p>
-                  <p className="text-xs text-muted-foreground">pt</p>
+                  </span>
+                  <span className="text-[10px] text-muted-foreground ml-0.5">pt</span>
                 </div>
               </div>
             );
