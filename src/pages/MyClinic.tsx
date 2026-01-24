@@ -21,12 +21,22 @@ import { useClinicsQuery } from "@/hooks/useClinicsData";
 import { cn } from "@/lib/utils";
 import TrainingSearch from "@/components/clinic/TrainingSearch";
 import ClinicManager from "@/components/clinic/ClinicManager";
+import AreaManagerDashboard from "@/components/am/AreaManagerDashboard";
 
 const MyClinic = () => {
-  const { clinics: userClinics } = useAuth();
+  const { clinics: userClinics, role } = useAuth();
   const [selectedClinicForSearch, setSelectedClinicForSearch] = useState<string>("");
   const [isClinicSearchOpen, setIsClinicSearchOpen] = useState(false);
   const { data: allClinics = [] } = useClinicsQuery();
+
+  // Se l'utente è un AM, mostra la dashboard dedicata
+  if (role === 'am') {
+    return (
+      <div className="h-full pb-24">
+        <AreaManagerDashboard />
+      </div>
+    );
+  }
 
   const hasUserClinics = userClinics.length > 0;
 
