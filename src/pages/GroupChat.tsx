@@ -25,7 +25,8 @@ import {
   Trophy,
   Eye,
   Lock,
-  X
+  X,
+  Brain
 } from "lucide-react";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
@@ -34,6 +35,7 @@ import GroupKpiSection from "@/components/group/GroupKpiSection";
 import GroupClinicsTable from "@/components/group/GroupClinicsTable";
 import GroupMeetingsSection from "@/components/group/GroupMeetingsSection";
 import GeneralLeaderboard from "@/components/group/GeneralLeaderboard";
+import QuizLeaderboard from "@/components/quiz/QuizLeaderboard";
 import AreaManagerDashboard from "@/components/am/AreaManagerDashboard";
 import AdminViewAsSelector from "@/components/admin/AdminViewAsSelector";
 
@@ -68,7 +70,7 @@ const GroupChat = () => {
 
   // Get tab from URL or default to "kpi"
   const tabFromUrl = searchParams.get("tab");
-  const validTabs = ["kpi", "clinics", "meetings", "chat", "ranking"];
+  const validTabs = ["kpi", "clinics", "meetings", "chat", "ranking", "quiz"];
   const initialTab = tabFromUrl && validTabs.includes(tabFromUrl) ? tabFromUrl : "kpi";
   
   const [activeTab, setActiveTab] = useState(initialTab);
@@ -334,6 +336,13 @@ const GroupChat = () => {
               <Trophy className="w-4 h-4 mr-2" />
               Classifica
             </TabsTrigger>
+            <TabsTrigger 
+              value="quiz" 
+              className="h-10 px-0 pb-3 pt-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none bg-transparent data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+            >
+              <Brain className="w-4 h-4 mr-2" />
+              Quiz
+            </TabsTrigger>
           </TabsList>
         </div>
 
@@ -355,6 +364,11 @@ const GroupChat = () => {
         {/* General Ranking Tab */}
         <TabsContent value="ranking" className="flex-1 m-0 overflow-auto data-[state=inactive]:hidden">
           <GeneralLeaderboard />
+        </TabsContent>
+
+        {/* Quiz Leaderboard Tab */}
+        <TabsContent value="quiz" className="flex-1 m-0 p-4 overflow-auto data-[state=inactive]:hidden">
+          <QuizLeaderboard showTitle={false} />
         </TabsContent>
 
         {/* Chat Tab */}
