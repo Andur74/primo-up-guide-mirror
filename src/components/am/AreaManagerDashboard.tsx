@@ -9,9 +9,15 @@ import AMKpiTable from "./AMKpiTable";
 import AMClinicsTable from "./AMClinicsTable";
 import GeneralLeaderboard from "@/components/group/GeneralLeaderboard";
 
-const AreaManagerDashboard = () => {
+interface AreaManagerDashboardProps {
+  // For admin "view as" mode
+  adminViewUserId?: string;
+  adminViewClinics?: { id: string; name: string }[];
+}
+
+const AreaManagerDashboard = ({ adminViewUserId, adminViewClinics }: AreaManagerDashboardProps = {}) => {
   const [searchParams] = useSearchParams();
-  const { stats, isLoading } = useAMStats();
+  const { stats, isLoading } = useAMStats(adminViewClinics?.map(c => c.id));
 
   // Get tab from URL or default to "kpi"
   const tabFromUrl = searchParams.get("tab");
@@ -48,7 +54,7 @@ const AreaManagerDashboard = () => {
                   <BarChart3 className="w-3.5 h-3.5" />
                   <span className="text-xs">Score Medio Area</span>
                 </div>
-                <p className={`text-xl font-bold ${stats.averageScore > 0 ? 'text-green-600' : stats.averageScore < 0 ? 'text-red-600' : ''}`}>
+                <p className={`text-xl font-bold ${stats.averageScore > 0 ? 'text-chart-2' : stats.averageScore < 0 ? 'text-destructive' : ''}`}>
                   {stats.clinicsWithData > 0 
                     ? `${stats.averageScore > 0 ? '+' : ''}${stats.averageScore.toFixed(1)}%`
                     : 'N/D'
@@ -63,22 +69,22 @@ const AreaManagerDashboard = () => {
                 <div className="space-y-1">
                   {stats.bestPerformer && (
                     <div className="flex items-center gap-2">
-                      <TrendingUp className="w-3.5 h-3.5 text-green-600" />
+                      <TrendingUp className="w-3.5 h-3.5 text-chart-2" />
                       <span className="text-xs truncate">
                         {stats.bestPerformer.clinic_name}
                       </span>
-                      <span className="text-xs font-medium text-green-600 ml-auto">
+                      <span className="text-xs font-medium text-chart-2 ml-auto">
                         +{stats.bestPerformer.score?.toFixed(1)}%
                       </span>
                     </div>
                   )}
                   {stats.worstPerformer && stats.worstPerformer !== stats.bestPerformer && (
                     <div className="flex items-center gap-2">
-                      <TrendingDown className="w-3.5 h-3.5 text-red-600" />
+                      <TrendingDown className="w-3.5 h-3.5 text-destructive" />
                       <span className="text-xs truncate">
                         {stats.worstPerformer.clinic_name}
                       </span>
-                      <span className="text-xs font-medium text-red-600 ml-auto">
+                      <span className="text-xs font-medium text-destructive ml-auto">
                         {stats.worstPerformer.score?.toFixed(1)}%
                       </span>
                     </div>
@@ -123,12 +129,12 @@ const AreaManagerDashboard = () => {
 
         {/* KPI Tab */}
         <TabsContent value="kpi" className="flex-1 m-0 p-4 overflow-auto data-[state=inactive]:hidden">
-          <AMKpiTable />
+          <AMKpiTable clinicIds={adminViewClinics?.map(c => c.id)} />
         </TabsContent>
 
         {/* Clinics Tab */}
         <TabsContent value="clinics" className="flex-1 m-0 p-4 overflow-auto data-[state=inactive]:hidden">
-          <AMClinicsTable />
+          <AMClinicsTable clinicIds={adminViewClinics?.map(c => c.id)} />
         </TabsContent>
 
         {/* General Ranking Tab */}
