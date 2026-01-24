@@ -62,11 +62,41 @@ Deno.serve(async (req) => {
       );
     }
 
-    const { userId } = await req.json();
+    const { userId: requestedUserId, email: requestedEmail } = await req.json();
+
+    let userId = requestedUserId;
+
+    // If email is provided instead of userId, find the user by email in auth.users
+    if (!userId && requestedEmail) {
+      console.log(`[delete-user] Looking up user by email: ${requestedEmail}`);
+      
+      // Use admin API to list users and find by email
+      const { data: usersData, error: listError } = await supabaseAdmin.auth.admin.listUsers();
+      
+      if (listError) {
+        console.error('[delete-user] Error listing users:', listError);
+        return new Response(
+          JSON.stringify({ error: 'Errore durante la ricerca dell\'utente' }),
+          { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+
+      const foundUser = usersData.users.find(u => u.email?.toLowerCase() === requestedEmail.toLowerCase());
+      
+      if (!foundUser) {
+        return new Response(
+          JSON.stringify({ error: 'Email non trovata nel sistema di autenticazione' }),
+          { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+
+      userId = foundUser.id;
+      console.log(`[delete-user] Found user ID for email: ${userId}`);
+    }
 
     if (!userId) {
       return new Response(
-        JSON.stringify({ error: 'userId richiesto' }),
+        JSON.stringify({ error: 'userId o email richiesto' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
