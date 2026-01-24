@@ -978,6 +978,22 @@ const EgolessQuizTab = () => {
                             </TableCell>
                             <TableCell className="text-right">
                               <div className="flex items-center justify-end gap-1">
+                                {/* Genera domande AI - sempre visibile */}
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => { setViewingQuizId(quiz.id); handleGenerateAI(); }}
+                                  title="Genera domande con AI"
+                                  className="text-primary"
+                                  disabled={isGenerating}
+                                >
+                                  {isGenerating && viewingQuizId === quiz.id ? (
+                                    <Loader2 className="w-4 h-4 animate-spin" />
+                                  ) : (
+                                    <Sparkles className="w-4 h-4" />
+                                  )}
+                                </Button>
+
                                 {/* Gestisci domande - sempre visibile */}
                                 <Button
                                   variant="ghost"
@@ -988,6 +1004,19 @@ const EgolessQuizTab = () => {
                                   <Brain className="w-4 h-4" />
                                 </Button>
                                 
+                                {/* Invia notifica - visibile per draft e active se non già inviata */}
+                                {(quiz.status === 'draft' || quiz.status === 'active') && !quiz.notification_sent && (
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => handleSendNotification(quiz)}
+                                    title="Invia email e notifiche"
+                                    className="text-primary"
+                                  >
+                                    <Send className="w-4 h-4" />
+                                  </Button>
+                                )}
+
                                 {/* Attiva quiz - solo per draft */}
                                 {quiz.status === 'draft' && (
                                   <Button
@@ -1001,29 +1030,16 @@ const EgolessQuizTab = () => {
                                   </Button>
                                 )}
                                 
-                                {/* Quiz attivo - invia notifica e completa */}
+                                {/* Quiz attivo - completa */}
                                 {quiz.status === 'active' && (
-                                  <>
-                                    {!quiz.notification_sent && (
-                                      <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        onClick={() => handleSendNotification(quiz)}
-                                        title="Invia notifica"
-                                        className="text-primary"
-                                      >
-                                        <Send className="w-4 h-4" />
-                                      </Button>
-                                    )}
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      onClick={() => handleStatusChange(quiz, 'completed')}
-                                      title="Completa quiz"
-                                    >
-                                      <CheckCircle className="w-4 h-4" />
-                                    </Button>
-                                  </>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => handleStatusChange(quiz, 'completed')}
+                                    title="Completa quiz"
+                                  >
+                                    <CheckCircle className="w-4 h-4" />
+                                  </Button>
                                 )}
                                 
                                 {/* Quiz completato - riporta in bozza */}
