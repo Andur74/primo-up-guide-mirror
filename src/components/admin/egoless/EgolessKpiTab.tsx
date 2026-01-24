@@ -19,16 +19,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { Plus, Loader2, Upload, Download, FileSpreadsheet, AlertTriangle, CheckCircle2, XCircle, TrendingUp, Star, Calendar, Trash2 } from "lucide-react";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { parseKpiExcel, generateKpiTemplate, matchClinicsWithDatabase, ImportedKpi } from "@/lib/kpiExcelImport";
 import { KpiScostamentoTable } from "./KpiScostamentoTable";
 import { KpiMonthTable } from "./KpiMonthTable";
@@ -65,8 +55,14 @@ const EgolessKpiTab = () => {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [activeTab, setActiveTab] = useState("scostamento");
-  const [isDeleteAllDialogOpen, setIsDeleteAllDialogOpen] = useState(false);
-  const [isDeletingAll, setIsDeletingAll] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteMode, setDeleteMode] = useState<"all" | "period">("all");
+  const [deletePeriod, setDeletePeriod] = useState<{ month: number; year: number; isBaseline: boolean }>({
+    month: 1,
+    year: 2026,
+    isBaseline: false,
+  });
 
   // Single KPI Dialog
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -343,25 +339,51 @@ const EgolessKpiTab = () => {
     setTimeout(resetImportDialog, 200);
   };
 
-  const handleDeleteAllKpis = async () => {
-    setIsDeletingAll(true);
+  const handleDeleteKpis = async () => {
+    setIsDeleting(true);
     try {
-      const { error } = await supabase.from('egoless_clinic_kpi').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+      let query = supabase.from('egoless_clinic_kpi').delete();
+      
+      if (deleteMode === "all") {
+        query = query.neq('id', '00000000-0000-0000-0000-000000000000');
+      } else if (deletePeriod.isBaseline) {
+        query = query.eq('is_baseline', true);
+      } else {
+        query = query
+          .eq('month_number', deletePeriod.month)
+          .eq('year', deletePeriod.year)
+          .eq('is_baseline', false);
+      }
+      
+      const { error } = await query;
       if (error) throw error;
       
       queryClient.invalidateQueries({ queryKey: ['egoless-all-kpis'] });
-      toast({ title: "Tutti i KPI eliminati", description: "I dati KPI sono stati cancellati con successo." });
-      setIsDeleteAllDialogOpen(false);
+      
+      const message = deleteMode === "all" 
+        ? "Tutti i KPI eliminati" 
+        : deletePeriod.isBaseline 
+          ? "Baseline eliminata"
+          : `KPI di ${MONTHS[deletePeriod.month - 1]} ${deletePeriod.year} eliminati`;
+      
+      toast({ title: message, description: "I dati sono stati cancellati con successo." });
+      setIsDeleteDialogOpen(false);
     } catch (error) {
-      console.error("Error deleting all KPIs:", error);
+      console.error("Error deleting KPIs:", error);
       toast({
         title: "Errore",
         description: "Impossibile eliminare i KPI",
         variant: "destructive",
       });
     } finally {
-      setIsDeletingAll(false);
+      setIsDeleting(false);
     }
+  };
+
+  const openDeleteDialog = () => {
+    setDeleteMode("all");
+    setDeletePeriod({ month: 1, year: 2026, isBaseline: false });
+    setIsDeleteDialogOpen(true);
   };
 
   if (isLoading) {
@@ -375,9 +397,9 @@ const EgolessKpiTab = () => {
 
       {/* Actions */}
       <div className="flex flex-wrap gap-4 items-center justify-end">
-        <Button variant="destructive" onClick={() => setIsDeleteAllDialogOpen(true)}>
+        <Button variant="destructive" onClick={openDeleteDialog}>
           <Trash2 className="w-4 h-4 mr-2" />
-          Elimina Tutti
+          Elimina KPI
         </Button>
         <Button variant="outline" onClick={() => setIsImportDialogOpen(true)}>
           <Upload className="w-4 h-4 mr-2" />
@@ -760,35 +782,129 @@ const EgolessKpiTab = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Delete All Confirmation Dialog */}
-      <AlertDialog open={isDeleteAllDialogOpen} onOpenChange={setIsDeleteAllDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Eliminare tutti i KPI?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Questa azione eliminerà tutti i dati KPI (baseline e mensili) per tutte le cliniche. 
-              L'operazione non può essere annullata.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isDeletingAll}>Annulla</AlertDialogCancel>
-            <AlertDialogAction 
-              onClick={handleDeleteAllKpis}
-              disabled={isDeletingAll}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Elimina KPI</DialogTitle>
+            <DialogDescription>
+              Scegli se eliminare tutti i dati KPI o solo un periodo specifico.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            <div className="space-y-3">
+              <div 
+                className={`p-3 border rounded-lg cursor-pointer transition-colors ${deleteMode === "all" ? "border-destructive bg-destructive/10" : "border-border hover:border-muted-foreground"}`}
+                onClick={() => setDeleteMode("all")}
+              >
+                <div className="flex items-center gap-2">
+                  <div className={`w-4 h-4 rounded-full border-2 ${deleteMode === "all" ? "border-destructive bg-destructive" : "border-muted-foreground"}`}>
+                    {deleteMode === "all" && <div className="w-full h-full rounded-full bg-destructive" />}
+                  </div>
+                  <span className="font-medium">Elimina tutti i KPI</span>
+                </div>
+                <p className="text-sm text-muted-foreground mt-1 ml-6">
+                  Rimuove tutti i dati (baseline e mensili) per tutte le cliniche
+                </p>
+              </div>
+              
+              <div 
+                className={`p-3 border rounded-lg cursor-pointer transition-colors ${deleteMode === "period" ? "border-destructive bg-destructive/10" : "border-border hover:border-muted-foreground"}`}
+                onClick={() => setDeleteMode("period")}
+              >
+                <div className="flex items-center gap-2">
+                  <div className={`w-4 h-4 rounded-full border-2 ${deleteMode === "period" ? "border-destructive bg-destructive" : "border-muted-foreground"}`}>
+                    {deleteMode === "period" && <div className="w-full h-full rounded-full bg-destructive" />}
+                  </div>
+                  <span className="font-medium">Elimina un periodo specifico</span>
+                </div>
+                <p className="text-sm text-muted-foreground mt-1 ml-6">
+                  Scegli quale mese o baseline eliminare
+                </p>
+              </div>
+            </div>
+            
+            {deleteMode === "period" && (
+              <div className="space-y-3 p-3 bg-muted/50 rounded-lg">
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    id="delete-baseline"
+                    checked={deletePeriod.isBaseline}
+                    onCheckedChange={(checked) => setDeletePeriod({ ...deletePeriod, isBaseline: !!checked })}
+                  />
+                  <Label htmlFor="delete-baseline">Elimina Baseline</Label>
+                </div>
+                
+                {!deletePeriod.isBaseline && (
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label className="text-xs">Mese</Label>
+                      <Select
+                        value={deletePeriod.month.toString()}
+                        onValueChange={(v) => setDeletePeriod({ ...deletePeriod, month: parseInt(v) })}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {MONTHS.map((month, i) => (
+                            <SelectItem key={i + 1} value={(i + 1).toString()}>
+                              {month}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs">Anno</Label>
+                      <Select
+                        value={deletePeriod.year.toString()}
+                        onValueChange={(v) => setDeletePeriod({ ...deletePeriod, year: parseInt(v) })}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {[2025, 2026, 2027].map((year) => (
+                            <SelectItem key={year} value={year.toString()}>
+                              {year}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+          
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsDeleteDialogOpen(false)} disabled={isDeleting}>
+              Annulla
+            </Button>
+            <Button 
+              variant="destructive"
+              onClick={handleDeleteKpis}
+              disabled={isDeleting}
             >
-              {isDeletingAll ? (
+              {isDeleting ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                   Eliminazione...
                 </>
-              ) : (
+              ) : deleteMode === "all" ? (
                 "Elimina Tutti"
+              ) : deletePeriod.isBaseline ? (
+                "Elimina Baseline"
+              ) : (
+                `Elimina ${MONTHS[deletePeriod.month - 1]} ${deletePeriod.year}`
               )}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
