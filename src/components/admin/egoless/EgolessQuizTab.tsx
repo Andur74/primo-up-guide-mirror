@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -56,7 +56,7 @@ import {
   useQuizAttempts,
   Quiz
 } from "@/hooks/useQuiz";
-import { useMonthlyThemes } from "@/hooks/useEgolessProgram";
+import { useMonthlyThemes, useEgolessProgram } from "@/hooks/useEgolessProgram";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -157,6 +157,7 @@ const EgolessQuizTab = () => {
   const queryClient = useQueryClient();
   const { data: quizzes, isLoading } = useAllQuizzes();
   const { data: themes } = useMonthlyThemes();
+  const { data: program } = useEgolessProgram();
   const createQuiz = useCreateQuiz();
   const updateQuiz = useUpdateQuiz();
   const deleteQuiz = useDeleteQuiz();
@@ -203,17 +204,27 @@ const EgolessQuizTab = () => {
   const { data: attempts } = useQuizAttempts(viewingQuizId || undefined);
   const [showAttempts, setShowAttempts] = useState(false);
 
-  // Automation state
+  // Program-level AI prompt (independent of theme)
+  const [aiContextPrompt, setAiContextPrompt] = useState("");
+  const [isSavingPrompt, setIsSavingPrompt] = useState(false);
+  const promptTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  // Load AI prompt from program when it changes
+  useEffect(() => {
+    if (program && (program as any).ai_context_prompt) {
+      setAiContextPrompt((program as any).ai_context_prompt);
+    }
+  }, [program]);
+
+  // Automation state (theme-specific settings)
   const [automationConfig, setAutomationConfig] = useState({
     theme_id: "",
     month_number: new Date().getMonth() + 2 > 12 ? 1 : new Date().getMonth() + 2,
     year: new Date().getMonth() + 2 > 12 ? new Date().getFullYear() + 1 : new Date().getFullYear(),
-    ai_prompt: "",
     quiz_day_of_week: 1,
     quiz_duration_days: 3,
     quiz_time_limit_minutes: 10
   });
-  const promptTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [isPlanningMonth, setIsPlanningMonth] = useState(false);
   const [showPreviewCalendar, setShowPreviewCalendar] = useState(false);
 
@@ -225,7 +236,7 @@ const EgolessQuizTab = () => {
   );
   
   // Query ALL schedules (for overview)
-  const { data: allSchedules } = useAllQuizSchedules();
+  const { data: allSchedules, refetch: refetchAllSchedules } = useAllQuizSchedules();
 
   // Get selected theme details
   const selectedTheme = themes?.find(t => t.id === automationConfig.theme_id);
@@ -483,7 +494,37 @@ const EgolessQuizTab = () => {
     }
   };
 
-  // Automation handlers
+  // Save AI context prompt to program (independent of theme)
+  const handleSaveAiPrompt = async () => {
+    if (!program?.id) {
+      toast({ title: "Nessun programma attivo", variant: "destructive" });
+      return false;
+    }
+
+    setIsSavingPrompt(true);
+    try {
+      const promptToSave = promptTextareaRef.current?.value ?? aiContextPrompt;
+
+      const { error } = await (supabase as any)
+        .from('egoless_program')
+        .update({ ai_context_prompt: promptToSave })
+        .eq('id', program.id);
+
+      if (error) throw error;
+
+      setAiContextPrompt(promptToSave);
+      queryClient.invalidateQueries({ queryKey: ['egoless-program'] });
+      toast({ title: "Prompt AI salvato" });
+      return true;
+    } catch (error: any) {
+      toast({ title: "Errore", description: error.message, variant: "destructive" });
+      return false;
+    } finally {
+      setIsSavingPrompt(false);
+    }
+  };
+
+  // Automation handlers - Save theme-specific settings
   const handleSaveThemeSettings = async () => {
     if (!automationConfig.theme_id) {
       toast({ title: "Seleziona un tema", variant: "destructive" });
@@ -491,39 +532,30 @@ const EgolessQuizTab = () => {
     }
 
     try {
-      // Read from the textarea ref to avoid any race conditions after paste
-      const promptToSave = promptTextareaRef.current?.value ?? automationConfig.ai_prompt;
-
       const { data, error } = await (supabase as any)
         .from('egoless_monthly_themes')
         .update({
-          ai_prompt: promptToSave,
           quiz_day_of_week: automationConfig.quiz_day_of_week,
           quiz_duration_days: automationConfig.quiz_duration_days,
           quiz_time_limit_minutes: automationConfig.quiz_time_limit_minutes,
         })
         .eq('id', automationConfig.theme_id)
-        .select('ai_prompt, quiz_day_of_week, quiz_duration_days, quiz_time_limit_minutes')
+        .select('quiz_day_of_week, quiz_duration_days, quiz_time_limit_minutes')
         .single();
 
       if (error) throw error;
 
-      // Keep local state aligned with what the backend persisted
       if (data) {
         setAutomationConfig((prev) => ({
           ...prev,
-          ai_prompt: data.ai_prompt ?? "",
           quiz_day_of_week: data.quiz_day_of_week ?? prev.quiz_day_of_week,
           quiz_duration_days: data.quiz_duration_days ?? prev.quiz_duration_days,
           quiz_time_limit_minutes: data.quiz_time_limit_minutes ?? prev.quiz_time_limit_minutes,
         }));
       }
 
-      // Ensure theme list refreshes, otherwise selecting the theme again will show stale values
       queryClient.invalidateQueries({ queryKey: ['egoless-monthly-themes'] });
-      queryClient.invalidateQueries({ queryKey: ['egoless-current-theme'] });
-
-      toast({ title: "Configurazione salvata" });
+      toast({ title: "Configurazione tema salvata" });
       return true;
     } catch (error: any) {
       toast({ title: "Errore", description: error.message, variant: "destructive" });
@@ -586,14 +618,13 @@ const EgolessQuizTab = () => {
     }
   };
 
-  // Load theme settings when theme changes
+  // Load theme settings when theme changes (no longer loads ai_prompt - that's program-level)
   const handleThemeChange = (themeId: string) => {
     const theme = themes?.find(t => t.id === themeId);
     if (theme) {
       setAutomationConfig((prev) => ({
         ...prev,
         theme_id: themeId,
-        ai_prompt: (theme as any).ai_prompt || "",
         quiz_day_of_week: (theme as any).quiz_day_of_week ?? 1,
         quiz_duration_days: (theme as any).quiz_duration_days ?? 3,
         quiz_time_limit_minutes: (theme as any).quiz_time_limit_minutes ?? 10,
@@ -943,6 +974,57 @@ const EgolessQuizTab = () => {
               </CardContent>
             </Card>
           )}
+          {/* AI Context Prompt Card - Independent from theme */}
+          <Card className="border-primary/30">
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Sparkles className="w-5 h-5 text-primary" />
+                Prompt AI di Contesto (Programma Egoless)
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                Questo prompt viene usato dall'AI per contestualizzare tutte le domande generate. 
+                È indipendente dal tema mensile selezionato.
+              </p>
+              <Textarea
+                ref={promptTextareaRef}
+                value={aiContextPrompt}
+                onChange={e => setAiContextPrompt(e.target.value)}
+                onPaste={e => {
+                  const target = e.currentTarget;
+                  setTimeout(() => {
+                    setAiContextPrompt(target.value);
+                  }, 10);
+                }}
+                placeholder={`Sei un esperto formatore commerciale per Clinic Manager di cliniche dentali.
+
+CONTESTO PROGRAMMA EGOLESS:
+- Focus su tecniche di vendita etica
+- Esempi pratici di situazioni in clinica
+- Dialoghi paziente-CM realistici
+
+STILE DOMANDE:
+- Situazioni reali (70% pratica, 30% teoria)
+- Mix difficoltà: 3 facili, 4 medie, 3 difficili`}
+                rows={12}
+                className="font-mono text-sm"
+              />
+              <Button
+                onClick={handleSaveAiPrompt}
+                disabled={isSavingPrompt || !program?.id}
+              >
+                {isSavingPrompt ? (
+                  <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                ) : (
+                  <CheckCircle className="w-4 h-4 mr-2" />
+                )}
+                Salva Prompt AI
+              </Button>
+            </CardContent>
+          </Card>
+
+          {/* Theme-specific automation card */}
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -992,42 +1074,6 @@ const EgolessQuizTab = () => {
                     onChange={e => setAutomationConfig({ ...automationConfig, year: parseInt(e.target.value) })}
                   />
                 </div>
-              </div>
-
-              {/* AI Prompt */}
-              <div>
-                <Label className="flex items-center gap-2">
-                  <Sparkles className="w-4 h-4" />
-                  Prompt AI Personalizzato
-                </Label>
-                <Textarea
-                  key={automationConfig.theme_id}
-                  ref={promptTextareaRef}
-                  value={automationConfig.ai_prompt}
-                  onChange={e => setAutomationConfig(prev => ({ ...prev, ai_prompt: e.target.value }))}
-                  onPaste={e => {
-                    // Force update after paste
-                    const target = e.currentTarget;
-                    setTimeout(() => {
-                      setAutomationConfig(prev => ({ ...prev, ai_prompt: target.value }));
-                    }, 10);
-                  }}
-                  placeholder={`Sei un esperto formatore commerciale per Clinic Manager di cliniche dentali.
-
-CONTESTO DEL MESE: "${selectedTheme?.title || 'Tema del mese'}"
-- Focus su tecniche specifiche
-- Esempi pratici di vendita in clinica
-- Dialoghi paziente-CM realistici
-
-STILE DOMANDE:
-- Situazioni reali (70% pratica, 30% teoria)
-- Mix difficoltà: 3 facili, 4 medie, 3 difficili`}
-                  rows={10}
-                  className="font-mono text-sm"
-                />
-                <p className="text-xs text-muted-foreground mt-1">
-                  Questo prompt viene usato dall'AI per generare domande contestualizzate ogni settimana
-                </p>
               </div>
 
               {/* Configuration */}
