@@ -1273,16 +1273,43 @@ STILE DOMANDE:
                     <Calendar className="w-5 h-5 text-primary" />
                     Panoramica Quiz Pianificati ({allSchedules.length} totali)
                   </CardTitle>
-                  {automationConfig.theme_id && schedules && schedules.length > 0 && (
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      onClick={handleDeleteAllPlanning}
-                    >
-                      <Trash2 className="w-4 h-4 mr-2" />
-                      Elimina pianificazione {MONTHS[automationConfig.month_number - 1]}
-                    </Button>
-                  )}
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={async () => {
+                      // Delete all schedules and their quizzes
+                      try {
+                        const quizIds = allSchedules
+                          .filter(s => s.quiz_id)
+                          .map(s => s.quiz_id);
+
+                        if (quizIds.length > 0) {
+                          await (supabase as any)
+                            .from('egoless_quizzes')
+                            .delete()
+                            .in('id', quizIds);
+                        }
+
+                        await (supabase as any)
+                          .from('egoless_quiz_schedule')
+                          .delete()
+                          .in('id', allSchedules.map(s => s.id));
+
+                        toast({ 
+                          title: "Pianificazione eliminata", 
+                          description: `Eliminati ${allSchedules.length} quiz` 
+                        });
+
+                        refetchAllSchedules();
+                        queryClient.invalidateQueries({ queryKey: ['quizzes'] });
+                      } catch (error: any) {
+                        toast({ title: "Errore", description: error.message, variant: "destructive" });
+                      }
+                    }}
+                  >
+                    <Trash2 className="w-4 h-4 mr-2" />
+                    Elimina tutta la pianificazione
+                  </Button>
                 </div>
               </CardHeader>
               <CardContent>
