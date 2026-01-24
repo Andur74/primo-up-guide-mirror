@@ -1,0 +1,129 @@
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { useClinicLeaderboard } from "@/hooks/useLeaderboard";
+
+export interface AMClinicData {
+  clinic_id: string;
+  clinic_name: string;
+  cm_name: string | null;
+  group_name: string | null;
+  group_id: string | null;
+  rank: number | null;
+  score: number | null;
+  deltaTicket: number | null;
+  deltaAccept: number | null;
+  latestPeriod: string | null;
+}
+
+export const useAMClinics = () => {
+  const { user, clinics: userClinics } = useAuth();
+  const { data: leaderboard, isLoading: leaderboardLoading } = useClinicLeaderboard();
+
+  return useQuery({
+    queryKey: ['am-clinics', user?.id, userClinics],
+    queryFn: async () => {
+      if (!user?.id || !userClinics?.length) return [];
+
+      const clinicIds = userClinics.map(c => c.id);
+
+      // Get clinic details with CM
+      const { data: clinicsData, error: clinicsError } = await supabase
+        .from('clinics')
+        .select(`
+          id,
+          name,
+          cm_id,
+          cm:profiles!clinics_cm_id_fkey (
+            id,
+            first_name,
+            last_name
+          )
+        `)
+        .in('id', clinicIds);
+
+      if (clinicsError) throw clinicsError;
+
+      // Get group assignments
+      const { data: groupAssignments, error: groupError } = await supabase
+        .from('egoless_group_clinics')
+        .select(`
+          clinic_id,
+          group:egoless_groups (
+            id,
+            name
+          )
+        `)
+        .in('clinic_id', clinicIds);
+
+      if (groupError) throw groupError;
+
+      // Build clinic data with leaderboard info
+      const clinicData: AMClinicData[] = clinicsData?.map(clinic => {
+        const groupAssignment = groupAssignments?.find(g => g.clinic_id === clinic.id);
+        const leaderboardEntry = leaderboard?.find(l => l.clinic_id === clinic.id);
+
+        // cm is an array, get first item
+        const cmArray = clinic.cm as unknown as Array<{ id: string; first_name: string | null; last_name: string | null }> | null;
+        const cmProfile = cmArray?.[0] || null;
+        const cmName = cmProfile 
+          ? `${cmProfile.first_name || ''} ${cmProfile.last_name || ''}`.trim() || null
+          : null;
+
+        const group = groupAssignment?.group as { id: string; name: string } | null;
+
+        return {
+          clinic_id: clinic.id,
+          clinic_name: clinic.name,
+          cm_name: cmName,
+          group_name: group?.name || null,
+          group_id: group?.id || null,
+          rank: leaderboardEntry?.rank ?? null,
+          score: leaderboardEntry?.score ?? null,
+          deltaTicket: leaderboardEntry?.delta_ticket ?? null,
+          deltaAccept: leaderboardEntry?.delta_accept ?? null,
+          latestPeriod: leaderboardEntry?.latest_period ?? null,
+        };
+      }) || [];
+
+      // Sort by rank (nulls last)
+      return clinicData.sort((a, b) => {
+        if (a.rank === null && b.rank === null) return 0;
+        if (a.rank === null) return 1;
+        if (b.rank === null) return -1;
+        return a.rank - b.rank;
+      });
+    },
+    enabled: !!user?.id && !!userClinics?.length && !leaderboardLoading
+  });
+};
+
+// Summary stats for AM dashboard
+export const useAMStats = () => {
+  const { data: clinics, isLoading } = useAMClinics();
+
+  const stats = {
+    totalClinics: clinics?.length || 0,
+    averageScore: 0,
+    bestPerformer: null as AMClinicData | null,
+    worstPerformer: null as AMClinicData | null,
+    clinicsWithData: 0,
+  };
+
+  if (clinics?.length) {
+    const clinicsWithScore = clinics.filter(c => c.score !== null);
+    stats.clinicsWithData = clinicsWithScore.length;
+
+    if (clinicsWithScore.length > 0) {
+      const totalScore = clinicsWithScore.reduce((sum, c) => sum + (c.score || 0), 0);
+      stats.averageScore = totalScore / clinicsWithScore.length;
+
+      // Best and worst by score
+      const sortedByScore = [...clinicsWithScore].sort((a, b) => (b.score || 0) - (a.score || 0));
+      stats.bestPerformer = sortedByScore[0];
+      stats.worstPerformer = sortedByScore[sortedByScore.length - 1];
+    }
+  }
+
+  return { stats, isLoading };
+};

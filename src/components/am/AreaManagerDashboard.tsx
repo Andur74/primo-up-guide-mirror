@@ -1,0 +1,143 @@
+import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Target, Building2, Trophy, TrendingUp, TrendingDown, BarChart3 } from "lucide-react";
+import { useAMStats } from "@/hooks/useAMClinics";
+import AMKpiTable from "./AMKpiTable";
+import AMClinicsTable from "./AMClinicsTable";
+import GeneralLeaderboard from "@/components/group/GeneralLeaderboard";
+
+const AreaManagerDashboard = () => {
+  const [searchParams] = useSearchParams();
+  const { stats, isLoading } = useAMStats();
+
+  // Get tab from URL or default to "kpi"
+  const tabFromUrl = searchParams.get("tab");
+  const validTabs = ["kpi", "clinics", "ranking"];
+  const initialTab = tabFromUrl && validTabs.includes(tabFromUrl) ? tabFromUrl : "kpi";
+  
+  const [activeTab, setActiveTab] = useState(initialTab);
+
+  return (
+    <div className="flex flex-col h-full">
+      {/* Header */}
+      <div className="border-b border-border bg-card px-4 py-3">
+        <div>
+          <h1 className="text-lg font-semibold text-foreground">Le mie Cliniche</h1>
+          <p className="text-xs text-muted-foreground">
+            {stats.totalClinics} cliniche supervisionate • Egoless 2026
+          </p>
+        </div>
+      </div>
+
+      {/* Summary Cards */}
+      <div className="px-4 py-3 border-b border-border bg-muted/30">
+        {isLoading ? (
+          <div className="grid grid-cols-2 gap-3">
+            <Skeleton className="h-16" />
+            <Skeleton className="h-16" />
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-3">
+            {/* Average Score */}
+            <Card className="border-0 shadow-sm">
+              <CardContent className="p-3">
+                <div className="flex items-center gap-2 text-muted-foreground mb-1">
+                  <BarChart3 className="w-3.5 h-3.5" />
+                  <span className="text-xs">Score Medio Area</span>
+                </div>
+                <p className={`text-xl font-bold ${stats.averageScore > 0 ? 'text-green-600' : stats.averageScore < 0 ? 'text-red-600' : ''}`}>
+                  {stats.clinicsWithData > 0 
+                    ? `${stats.averageScore > 0 ? '+' : ''}${stats.averageScore.toFixed(1)}%`
+                    : 'N/D'
+                  }
+                </p>
+              </CardContent>
+            </Card>
+
+            {/* Best/Worst Performer */}
+            <Card className="border-0 shadow-sm">
+              <CardContent className="p-3">
+                <div className="space-y-1">
+                  {stats.bestPerformer && (
+                    <div className="flex items-center gap-2">
+                      <TrendingUp className="w-3.5 h-3.5 text-green-600" />
+                      <span className="text-xs truncate">
+                        {stats.bestPerformer.clinic_name}
+                      </span>
+                      <span className="text-xs font-medium text-green-600 ml-auto">
+                        +{stats.bestPerformer.score?.toFixed(1)}%
+                      </span>
+                    </div>
+                  )}
+                  {stats.worstPerformer && stats.worstPerformer !== stats.bestPerformer && (
+                    <div className="flex items-center gap-2">
+                      <TrendingDown className="w-3.5 h-3.5 text-red-600" />
+                      <span className="text-xs truncate">
+                        {stats.worstPerformer.clinic_name}
+                      </span>
+                      <span className="text-xs font-medium text-red-600 ml-auto">
+                        {stats.worstPerformer.score?.toFixed(1)}%
+                      </span>
+                    </div>
+                  )}
+                  {!stats.bestPerformer && (
+                    <p className="text-xs text-muted-foreground">Nessun dato disponibile</p>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+      </div>
+
+      {/* Tabs */}
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col">
+        <div className="border-b border-border px-4">
+          <TabsList className="h-10 bg-transparent p-0 gap-4">
+            <TabsTrigger 
+              value="kpi" 
+              className="h-10 px-0 pb-3 pt-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none bg-transparent data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+            >
+              <Target className="w-4 h-4 mr-2" />
+              KPI
+            </TabsTrigger>
+            <TabsTrigger 
+              value="clinics" 
+              className="h-10 px-0 pb-3 pt-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none bg-transparent data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+            >
+              <Building2 className="w-4 h-4 mr-2" />
+              Cliniche
+            </TabsTrigger>
+            <TabsTrigger 
+              value="ranking" 
+              className="h-10 px-0 pb-3 pt-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none bg-transparent data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+            >
+              <Trophy className="w-4 h-4 mr-2" />
+              Classifica
+            </TabsTrigger>
+          </TabsList>
+        </div>
+
+        {/* KPI Tab */}
+        <TabsContent value="kpi" className="flex-1 m-0 p-4 overflow-auto data-[state=inactive]:hidden">
+          <AMKpiTable />
+        </TabsContent>
+
+        {/* Clinics Tab */}
+        <TabsContent value="clinics" className="flex-1 m-0 p-4 overflow-auto data-[state=inactive]:hidden">
+          <AMClinicsTable />
+        </TabsContent>
+
+        {/* General Ranking Tab */}
+        <TabsContent value="ranking" className="flex-1 m-0 overflow-auto data-[state=inactive]:hidden">
+          <GeneralLeaderboard />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+};
+
+export default AreaManagerDashboard;
