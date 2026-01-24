@@ -57,8 +57,12 @@ const formatScore = (score: number | null) => {
   );
 };
 
-const AMKpiTable = () => {
-  const { data: clinics, isLoading } = useAMClinics();
+interface AMKpiTableProps {
+  clinicIds?: string[];
+}
+
+const AMKpiTable = ({ clinicIds }: AMKpiTableProps) => {
+  const { data: clinics, isLoading } = useAMClinics(clinicIds);
 
   if (isLoading) {
     return (

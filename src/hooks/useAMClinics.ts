@@ -16,16 +16,18 @@ export interface AMClinicData {
   latestPeriod: string | null;
 }
 
-export const useAMClinics = () => {
+// Hook that accepts optional clinic IDs for admin view mode
+export const useAMClinics = (overrideClinicIds?: string[]) => {
   const { user, clinics: userClinics } = useAuth();
   const { data: leaderboard, isLoading: leaderboardLoading } = useClinicLeaderboard();
 
-  return useQuery({
-    queryKey: ['am-clinics', user?.id, userClinics],
-    queryFn: async () => {
-      if (!user?.id || !userClinics?.length) return [];
+  // Use override clinic IDs if provided (admin view mode), otherwise use user's clinics
+  const clinicIds = overrideClinicIds || userClinics?.map(c => c.id) || [];
 
-      const clinicIds = userClinics.map(c => c.id);
+  return useQuery({
+    queryKey: ['am-clinics', overrideClinicIds ? 'admin-view' : user?.id, clinicIds],
+    queryFn: async () => {
+      if (!clinicIds.length) return [];
 
       // Get clinic details with CM
       const { data: clinicsData, error: clinicsError } = await supabase
@@ -94,13 +96,13 @@ export const useAMClinics = () => {
         return a.rank - b.rank;
       });
     },
-    enabled: !!user?.id && !!userClinics?.length && !leaderboardLoading
+    enabled: clinicIds.length > 0 && !leaderboardLoading
   });
 };
 
-// Summary stats for AM dashboard
-export const useAMStats = () => {
-  const { data: clinics, isLoading } = useAMClinics();
+// Summary stats for AM dashboard - accepts optional clinic IDs for admin view
+export const useAMStats = (overrideClinicIds?: string[]) => {
+  const { data: clinics, isLoading } = useAMClinics(overrideClinicIds);
 
   const stats = {
     totalClinics: clinics?.length || 0,

@@ -41,8 +41,12 @@ const getRankBadge = (rank: number | null) => {
   }
 };
 
-const AMClinicsTable = () => {
-  const { data: clinics, isLoading } = useAMClinics();
+interface AMClinicsTableProps {
+  clinicIds?: string[];
+}
+
+const AMClinicsTable = ({ clinicIds }: AMClinicsTableProps) => {
+  const { data: clinics, isLoading } = useAMClinics(clinicIds);
 
   if (isLoading) {
     return (
