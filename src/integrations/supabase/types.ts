@@ -370,6 +370,7 @@ export type Database = {
       }
       egoless_program: {
         Row: {
+          ai_context_prompt: string | null
           created_at: string | null
           end_date: string
           id: string
@@ -379,6 +380,7 @@ export type Database = {
           updated_at: string | null
         }
         Insert: {
+          ai_context_prompt?: string | null
           created_at?: string | null
           end_date: string
           id?: string
@@ -388,6 +390,7 @@ export type Database = {
           updated_at?: string | null
         }
         Update: {
+          ai_context_prompt?: string | null
           created_at?: string | null
           end_date?: string
           id?: string
