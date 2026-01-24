@@ -99,6 +99,11 @@ const UsersManager = () => {
   const [credentialsFilter, setCredentialsFilter] = useState<string>('all');
   const [selectedUser, setSelectedUser] = useState<UserWithDetails | null>(null);
   const [isUserDetailsOpen, setIsUserDetailsOpen] = useState(false);
+  
+  // Cleanup orphaned email state
+  const [cleanupEmailOpen, setCleanupEmailOpen] = useState(false);
+  const [cleanupEmail, setCleanupEmail] = useState('');
+  const [cleanupLoading, setCleanupLoading] = useState(false);
 
   const fetchUsers = async () => {
     // Fetch profiles with new credential fields
@@ -377,6 +382,47 @@ const UsersManager = () => {
     }
   };
 
+  // Handle cleanup of orphaned email in auth.users
+  const handleCleanupEmail = async () => {
+    if (!cleanupEmail.trim()) {
+      toast({
+        title: 'Email richiesta',
+        description: 'Inserisci un indirizzo email da ripulire',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    setCleanupLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('delete-user', {
+        body: { email: cleanupEmail.trim() },
+      });
+
+      if (error) throw error;
+
+      if (data?.success) {
+        toast({
+          title: 'Email ripulita',
+          description: `L'email ${cleanupEmail} è stata rimossa dal sistema di autenticazione`,
+        });
+        setCleanupEmail('');
+        setCleanupEmailOpen(false);
+      } else {
+        throw new Error(data?.error || 'Errore durante la pulizia');
+      }
+    } catch (error: any) {
+      console.error('Error cleaning up email:', error);
+      toast({
+        title: 'Errore',
+        description: error.message || 'Impossibile ripulire l\'email',
+        variant: 'destructive',
+      });
+    } finally {
+      setCleanupLoading(false);
+    }
+  };
+
   const filteredUsers = users.filter((user) => {
     const matchesSearch = 
       !searchQuery ||
@@ -454,6 +500,47 @@ const UsersManager = () => {
                 <p className="text-xs text-muted-foreground">Report automatico alle 8:30</p>
               </TooltipContent>
             </Tooltip>
+            
+            {/* Cleanup orphaned email button */}
+            <AlertDialog open={cleanupEmailOpen} onOpenChange={setCleanupEmailOpen}>
+              <AlertDialogTrigger asChild>
+                <Button variant="outline" size="sm">
+                  <XCircle className="w-4 h-4 mr-2" />
+                  Ripulisci email
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Ripulisci email orfana</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Usa questo strumento per rimuovere email "fantasma" che esistono nel sistema di autenticazione ma non hanno un profilo associato. Questo risolve l'errore "email già registrata" durante la registrazione.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <div className="py-4">
+                  <Input
+                    type="email"
+                    placeholder="Inserisci l'email da ripulire..."
+                    value={cleanupEmail}
+                    onChange={(e) => setCleanupEmail(e.target.value)}
+                  />
+                </div>
+                <AlertDialogFooter>
+                  <AlertDialogCancel disabled={cleanupLoading}>Annulla</AlertDialogCancel>
+                  <Button 
+                    onClick={handleCleanupEmail} 
+                    disabled={cleanupLoading || !cleanupEmail.trim()}
+                    variant="destructive"
+                  >
+                    {cleanupLoading ? (
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    ) : (
+                      <Trash2 className="w-4 h-4 mr-2" />
+                    )}
+                    Elimina
+                  </Button>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </div>
         </div>
 
