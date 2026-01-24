@@ -1,205 +1,337 @@
-import { useClinicLeaderboard, useGroupLeaderboard } from "@/hooks/useLeaderboard";
-import { Card, CardContent } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useUserClinics } from "@/hooks/useUserClinics";
+import { useClinicLeaderboard } from "@/hooks/useLeaderboard";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { 
-  Trophy, 
-  Medal, 
-  TrendingUp,
+  Table, 
+  TableBody, 
+  TableCell, 
+  TableHead, 
+  TableHeader, 
+  TableRow 
+} from "@/components/ui/table";
+import { 
   Building2,
-  Users
+  Trophy,
+  Target,
+  TrendingUp,
+  TrendingDown,
+  Minus,
+  AlertCircle
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import KpiDataNote from "@/components/kpi/KpiDataNote";
 
-const getRankIcon = (rank: number) => {
-  switch (rank) {
-    case 1:
-      return <Trophy className="w-5 h-5 text-yellow-500" />;
-    case 2:
-      return <Medal className="w-5 h-5 text-gray-400" />;
-    case 3:
-      return <Medal className="w-5 h-5 text-amber-600" />;
-    default:
-      return <span className="text-sm font-bold text-muted-foreground w-5 text-center">{rank}</span>;
-  }
-};
-
-const getScoreColor = (score: number) => {
-  if (score > 10) return "text-success";
-  if (score > 0) return "text-primary";
-  if (score < -10) return "text-destructive";
-  if (score < 0) return "text-warning";
-  return "text-muted-foreground";
-};
+const MONTH_NAMES = [
+  "Gen", "Feb", "Mar", "Apr", "Mag", "Giu",
+  "Lug", "Ago", "Set", "Ott", "Nov", "Dic"
+];
 
 const Leaderboard = () => {
-  const { data: clinicLeaderboard, isLoading: clinicsLoading } = useClinicLeaderboard();
-  const { data: groupLeaderboard, isLoading: groupsLoading } = useGroupLeaderboard();
+  const { userClinicAssociations, isLoading: clinicsLoading } = useUserClinics();
+  const { data: leaderboard, isLoading: leaderboardLoading } = useClinicLeaderboard();
+
+  // Get primary clinic (or first one)
+  const primaryClinic = userClinicAssociations?.find(a => a.is_primary)?.clinic 
+    || userClinicAssociations?.[0]?.clinic;
+
+  // Fetch KPI data for user's clinic
+  const { data: clinicKpis, isLoading: kpisLoading } = useQuery({
+    queryKey: ['my-clinic-kpis', primaryClinic?.id],
+    queryFn: async () => {
+      if (!primaryClinic?.id) return null;
+      
+      const { data, error } = await supabase
+        .from('egoless_clinic_kpi')
+        .select('*')
+        .eq('clinic_id', primaryClinic.id)
+        .order('year', { ascending: false })
+        .order('month_number', { ascending: false });
+
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!primaryClinic?.id
+  });
+
+  // Process KPI data
+  const baseline = clinicKpis?.find(k => k.is_baseline);
+  const detections = clinicKpis?.filter(k => !k.is_baseline) || [];
+  const latestDetection = detections[0];
+
+  // Calculate deltas
+  const calculateDelta = (base: number | null, current: number | null) => {
+    if (!base || !current || base === 0) return null;
+    return ((current - base) / base) * 100;
+  };
+
+  const deltaTicket = calculateDelta(
+    baseline?.ticket_medio_accettato ? Number(baseline.ticket_medio_accettato) : null,
+    latestDetection?.ticket_medio_accettato ? Number(latestDetection.ticket_medio_accettato) : null
+  );
+
+  const deltaAccept = calculateDelta(
+    baseline?.accept_pv_percentage ? Number(baseline.accept_pv_percentage) : null,
+    latestDetection?.accept_pv_percentage ? Number(latestDetection.accept_pv_percentage) : null
+  );
+
+  const score = deltaTicket !== null && deltaAccept !== null
+    ? (deltaTicket * 0.70) + (deltaAccept * 0.30)
+    : null;
+
+  // Get clinic position from leaderboard
+  const clinicRank = leaderboard?.find(c => c.clinic_id === primaryClinic?.id)?.rank || null;
+
+  const formatPeriod = (kpi: typeof baseline) => {
+    if (!kpi) return null;
+    return `${MONTH_NAMES[kpi.month_number - 1]} ${kpi.year}`;
+  };
+
+  const formatDelta = (delta: number | null) => {
+    if (delta === null) return <span className="text-muted-foreground">—</span>;
+    const isPositive = delta > 0;
+    const isNegative = delta < 0;
+    return (
+      <div className={cn(
+        "flex items-center gap-1 font-medium",
+        isPositive && "text-emerald-600",
+        isNegative && "text-destructive",
+        !isPositive && !isNegative && "text-muted-foreground"
+      )}>
+        {isPositive && <TrendingUp className="w-4 h-4" />}
+        {isNegative && <TrendingDown className="w-4 h-4" />}
+        {!isPositive && !isNegative && <Minus className="w-4 h-4" />}
+        {isPositive ? '+' : ''}{delta.toFixed(1)}%
+      </div>
+    );
+  };
+
+  const isLoading = clinicsLoading || leaderboardLoading || kpisLoading;
+
+  if (isLoading) {
+    return (
+      <div className="flex flex-col h-full">
+        <div className="bg-gradient-to-r from-primary to-secondary px-4 py-6 text-primary-foreground">
+          <Skeleton className="h-8 w-48 bg-primary-foreground/20" />
+        </div>
+        <div className="p-4 space-y-4">
+          <Skeleton className="h-32 w-full" />
+          <Skeleton className="h-48 w-full" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!primaryClinic) {
+    return (
+      <div className="flex flex-col h-full">
+        <div className="bg-gradient-to-r from-primary to-secondary px-4 py-6 text-primary-foreground">
+          <h1 className="text-2xl font-bold flex items-center gap-2">
+            <Building2 className="w-6 h-6" />
+            La mia Clinica
+          </h1>
+        </div>
+        <div className="flex-1 flex items-center justify-center p-4">
+          <div className="text-center">
+            <AlertCircle className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
+            <h2 className="text-xl font-semibold mb-2">Nessuna clinica associata</h2>
+            <p className="text-muted-foreground">
+              Non sei ancora associato a una clinica.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col h-full">
       {/* Header */}
       <div className="bg-gradient-to-r from-primary to-secondary px-4 py-6 text-primary-foreground">
         <h1 className="text-2xl font-bold flex items-center gap-2">
-          <TrendingUp className="w-6 h-6" />
-          Classifiche
+          <Building2 className="w-6 h-6" />
+          La mia Clinica
         </h1>
-        <p className="text-sm opacity-90 mt-1">
-          Egoless 2026 • Media mobile 5 mesi
-        </p>
+        <div className="flex items-center justify-between mt-2">
+          <p className="text-sm opacity-90">{primaryClinic.name}</p>
+          {clinicRank && (
+            <Badge className="bg-primary-foreground/20 text-primary-foreground border-0">
+              <Trophy className="w-3 h-3 mr-1" />
+              Posizione #{clinicRank}
+            </Badge>
+          )}
+        </div>
       </div>
 
-      {/* Tabs Content */}
-      <Tabs defaultValue="clinics" className="flex-1 flex flex-col">
-        <TabsList className="w-full justify-start border-b rounded-none bg-transparent p-0">
-          <TabsTrigger 
-            value="clinics" 
-            className="flex-1 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent"
-          >
-            <Building2 className="w-4 h-4 mr-2" />
-            Cliniche
-          </TabsTrigger>
-          <TabsTrigger 
-            value="groups"
-            className="flex-1 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent"
-          >
-            <Users className="w-4 h-4 mr-2" />
-            Gruppi
-          </TabsTrigger>
-        </TabsList>
+      {/* Content */}
+      <ScrollArea className="flex-1">
+        <div className="p-4 space-y-4">
+          <KpiDataNote />
 
-        {/* Clinics Tab */}
-        <TabsContent value="clinics" className="flex-1 m-0">
-          <ScrollArea className="h-full">
-            <div className="p-4 space-y-2">
-              {clinicsLoading ? (
-                Array.from({ length: 5 }).map((_, i) => (
-                  <Skeleton key={i} className="h-20 w-full" />
-                ))
-              ) : clinicLeaderboard && clinicLeaderboard.length > 0 ? (
-                clinicLeaderboard.map((clinic, index) => (
-                  <Card 
-                    key={clinic.clinic_id} 
-                    className={cn(
-                      "transition-all",
-                      index < 3 && "border-primary/30 bg-primary/5"
-                    )}
-                  >
-                    <CardContent className="py-3 px-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 flex justify-center">
-                          {getRankIcon(index + 1)}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="font-medium text-foreground truncate">
-                            {clinic.clinic_name}
-                          </p>
-                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                            {clinic.area && <span>{clinic.area}</span>}
-                            {clinic.group_name && (
-                              <>
-                                <span>•</span>
-                                <span>{clinic.group_name}</span>
-                              </>
-                            )}
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <p className={cn(
+          {/* Baseline Card */}
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2 text-muted-foreground">
+                <Target className="w-4 h-4" />
+                Baseline ({formatPeriod(baseline) || 'Non disponibile'})
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {baseline ? (
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <p className="text-xs text-muted-foreground">Ticket Ftt</p>
+                    <p className="text-xl font-bold text-foreground">
+                      €{Number(baseline.ticket_medio_accettato || 0).toFixed(0)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Accept PV</p>
+                    <p className="text-xl font-bold text-foreground">
+                      {Number(baseline.accept_pv_percentage || 0).toFixed(1)}%
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Dati baseline non ancora disponibili
+                </p>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Latest Detection Card */}
+          <Card className={cn(score !== null && score > 0 && "border-emerald-500/30 bg-emerald-500/5")}>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2">
+                <TrendingUp className="w-4 h-4 text-primary" />
+                Ultima Rilevazione ({formatPeriod(latestDetection) || 'Non disponibile'})
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {latestDetection ? (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <p className="text-xs text-muted-foreground">Ticket Ftt</p>
+                      <p className="text-xl font-bold text-foreground">
+                        €{Number(latestDetection.ticket_medio_accettato || 0).toFixed(0)}
+                      </p>
+                      {formatDelta(deltaTicket)}
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Accept PV</p>
+                      <p className="text-xl font-bold text-foreground">
+                        {Number(latestDetection.accept_pv_percentage || 0).toFixed(1)}%
+                      </p>
+                      {formatDelta(deltaAccept)}
+                    </div>
+                  </div>
+
+                  {/* Score */}
+                  {score !== null && (
+                    <div className="border-t pt-4">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm text-muted-foreground">Score Totale</span>
+                        <Badge 
+                          variant="outline"
+                          className={cn(
                             "text-lg font-bold",
-                            getScoreColor(clinic.score)
-                          )}>
-                            {clinic.score > 0 ? "+" : ""}{clinic.score.toFixed(1)}%
-                          </p>
-                          {clinic.latest_period && (
-                            <p className="text-xs text-muted-foreground">
-                              {clinic.latest_period}
-                            </p>
+                            score > 10 && "border-emerald-500 bg-emerald-500/10 text-emerald-700",
+                            score > 0 && score <= 10 && "border-emerald-400 bg-emerald-400/10 text-emerald-600",
+                            score < 0 && score >= -10 && "border-orange-400 bg-orange-400/10 text-orange-600",
+                            score < -10 && "border-destructive bg-destructive/10 text-destructive"
                           )}
-                        </div>
+                        >
+                          {score > 0 ? '+' : ''}{score.toFixed(1)}%
+                        </Badge>
                       </div>
-                    </CardContent>
-                  </Card>
-                ))
-              ) : (
-                <div className="text-center py-12">
-                  <Building2 className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-                  <p className="text-muted-foreground">Nessun dato disponibile</p>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-          </ScrollArea>
-        </TabsContent>
-
-        {/* Groups Tab */}
-        <TabsContent value="groups" className="flex-1 m-0">
-          <ScrollArea className="h-full">
-            <div className="p-4 space-y-2">
-              {groupsLoading ? (
-                Array.from({ length: 5 }).map((_, i) => (
-                  <Skeleton key={i} className="h-20 w-full" />
-                ))
-              ) : groupLeaderboard && groupLeaderboard.length > 0 ? (
-                groupLeaderboard.map((group, index) => (
-                  <Card 
-                    key={group.group_id}
-                    className={cn(
-                      "transition-all",
-                      index < 3 && "border-secondary/30 bg-secondary/5"
-                    )}
-                  >
-                    <CardContent className="py-3 px-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 flex justify-center">
-                          {getRankIcon(index + 1)}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="font-medium text-foreground truncate">
-                            {group.group_name}
-                          </p>
-                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                            <span>{group.clinics_count} cliniche</span>
-                            {group.tutor_name && (
-                              <>
-                                <span>•</span>
-                                <span>Tutor: {group.tutor_name}</span>
-                              </>
-                            )}
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <p className={cn(
-                            "text-lg font-bold",
-                            getScoreColor(group.score)
-                          )}>
-                            {group.score > 0 ? "+" : ""}{group.score.toFixed(1)}%
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            media gruppo
-                          </p>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))
               ) : (
-                <div className="text-center py-12">
-                  <Users className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-                  <p className="text-muted-foreground">Nessun gruppo disponibile</p>
-                </div>
+                <p className="text-sm text-muted-foreground">
+                  Nessuna rilevazione disponibile
+                </p>
               )}
-            </div>
-          </ScrollArea>
-        </TabsContent>
-      </Tabs>
+            </CardContent>
+          </Card>
 
-      {/* Legend */}
-      <div className="border-t border-border bg-muted/30 px-4 py-3">
-        <p className="text-xs text-muted-foreground text-center">
-          Score = (Δ% Ticket Ftt × 0.70) + (Δ% Accept PV × 0.30) • Ultimo periodo vs Baseline
-        </p>
-      </div>
+          {/* Historical Table */}
+          {detections.length > 0 && (
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm text-muted-foreground">
+                  Storico Rilevazioni
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="pt-0">
+                <div className="overflow-x-auto -mx-4 sm:mx-0">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Periodo</TableHead>
+                        <TableHead className="text-right">Ticket</TableHead>
+                        <TableHead className="text-right">Accept</TableHead>
+                        <TableHead className="text-right">Score</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {detections.map((detection) => {
+                        const dTicket = calculateDelta(
+                          baseline?.ticket_medio_accettato ? Number(baseline.ticket_medio_accettato) : null,
+                          detection.ticket_medio_accettato ? Number(detection.ticket_medio_accettato) : null
+                        );
+                        const dAccept = calculateDelta(
+                          baseline?.accept_pv_percentage ? Number(baseline.accept_pv_percentage) : null,
+                          detection.accept_pv_percentage ? Number(detection.accept_pv_percentage) : null
+                        );
+                        const dScore = dTicket !== null && dAccept !== null
+                          ? (dTicket * 0.70) + (dAccept * 0.30)
+                          : null;
+
+                        return (
+                          <TableRow key={detection.id}>
+                            <TableCell className="font-medium">
+                              {formatPeriod(detection)}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              €{Number(detection.ticket_medio_accettato || 0).toFixed(0)}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {Number(detection.accept_pv_percentage || 0).toFixed(1)}%
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {dScore !== null ? (
+                                <span className={cn(
+                                  "font-medium",
+                                  dScore > 0 && "text-emerald-600",
+                                  dScore < 0 && "text-destructive"
+                                )}>
+                                  {dScore > 0 ? '+' : ''}{dScore.toFixed(1)}%
+                                </span>
+                              ) : '—'}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Formula note */}
+          <p className="text-xs text-muted-foreground text-center">
+            Score = (Δ% Ticket Ftt × 0.70) + (Δ% Accept PV × 0.30)
+          </p>
+        </div>
+      </ScrollArea>
     </div>
   );
 };

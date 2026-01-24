@@ -10,11 +10,12 @@ import {
   TableHeader, 
   TableRow 
 } from "@/components/ui/table";
-import { Building2, User, Users } from "lucide-react";
+import { Building2, User } from "lucide-react";
 import { useGroupClinics } from "@/hooks/useEgolessProgram";
 import { useClinicLeaderboard } from "@/hooks/useLeaderboard";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import KpiDataNote from "@/components/kpi/KpiDataNote";
 
 interface GroupClinicsTableProps {
   groupId: string;
@@ -137,6 +138,7 @@ const GroupClinicsTable = ({ groupId }: GroupClinicsTableProps) => {
         </CardTitle>
       </CardHeader>
       <CardContent className="pt-0">
+        <KpiDataNote />
         <div className="overflow-x-auto -mx-4 sm:mx-0">
           <Table>
             <TableHeader>

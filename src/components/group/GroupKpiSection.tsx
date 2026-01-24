@@ -13,6 +13,7 @@ import {
 import { TrendingUp, TrendingDown, Minus, Trophy, Target } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useClinicKpis, useGroupClinics, EgolessClinicKpi } from "@/hooks/useEgolessProgram";
+import KpiDataNote from "@/components/kpi/KpiDataNote";
 
 interface GroupKpiSectionProps {
   groupId: string;
@@ -201,6 +202,7 @@ const GroupKpiSection = ({ groupId }: GroupKpiSectionProps) => {
         </div>
       </CardHeader>
       <CardContent className="pt-0">
+        <KpiDataNote />
         {!hasAnyData ? (
           <div className="text-center py-6 text-muted-foreground">
             <Target className="w-10 h-10 mx-auto mb-2 opacity-50" />

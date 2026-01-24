@@ -17,7 +17,8 @@ import {
   PinOff,
   Target,
   Building2,
-  Calendar
+  Calendar,
+  Trophy
 } from "lucide-react";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
@@ -25,6 +26,7 @@ import { cn } from "@/lib/utils";
 import GroupKpiSection from "@/components/group/GroupKpiSection";
 import GroupClinicsTable from "@/components/group/GroupClinicsTable";
 import GroupMeetingsSection from "@/components/group/GroupMeetingsSection";
+import GeneralLeaderboard from "@/components/group/GeneralLeaderboard";
 
 const GroupChat = () => {
   const { user } = useAuth();
@@ -104,9 +106,9 @@ const GroupChat = () => {
       <div className="border-b border-border bg-card px-4 py-3">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-lg font-semibold text-foreground">{userGroup.name}</h1>
+            <h1 className="text-lg font-semibold text-foreground">Gruppo e Classifiche</h1>
             <p className="text-xs text-muted-foreground">
-              Gruppo Egoless 2026
+              {userGroup.name} • Egoless 2026
             </p>
           </div>
         </div>
@@ -164,6 +166,13 @@ const GroupChat = () => {
               <MessageCircle className="w-4 h-4 mr-2" />
               Chat
             </TabsTrigger>
+            <TabsTrigger 
+              value="ranking" 
+              className="h-10 px-0 pb-3 pt-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none bg-transparent data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+            >
+              <Trophy className="w-4 h-4 mr-2" />
+              Classifica
+            </TabsTrigger>
           </TabsList>
         </div>
 
@@ -180,6 +189,11 @@ const GroupChat = () => {
         {/* Meetings Tab */}
         <TabsContent value="meetings" className="flex-1 m-0 p-4 overflow-auto data-[state=inactive]:hidden">
           <GroupMeetingsSection groupId={userGroup.id} />
+        </TabsContent>
+
+        {/* General Ranking Tab */}
+        <TabsContent value="ranking" className="flex-1 m-0 overflow-auto data-[state=inactive]:hidden">
+          <GeneralLeaderboard />
         </TabsContent>
 
         {/* Chat Tab */}

@@ -3,6 +3,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { TrendingUp, TrendingDown, Minus, Trophy } from "lucide-react";
 import { cn } from "@/lib/utils";
+import KpiDataNote from "@/components/kpi/KpiDataNote";
 
 interface KpiData {
   id: string;
@@ -183,6 +184,7 @@ export const KpiScostamentoTable = ({ kpis, months }: KpiScostamentoTableProps) 
 
   return (
     <div className="space-y-4">
+      <KpiDataNote />
       <Table>
         <TableHeader>
           <TableRow>
