@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -213,6 +213,7 @@ const EgolessQuizTab = () => {
     quiz_duration_days: 3,
     quiz_time_limit_minutes: 10
   });
+  const promptTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [isPlanningMonth, setIsPlanningMonth] = useState(false);
   const [showPreviewCalendar, setShowPreviewCalendar] = useState(false);
 
@@ -486,24 +487,47 @@ const EgolessQuizTab = () => {
   const handleSaveThemeSettings = async () => {
     if (!automationConfig.theme_id) {
       toast({ title: "Seleziona un tema", variant: "destructive" });
-      return;
+      return false;
     }
 
     try {
-      const { error } = await (supabase as any)
+      // Read from the textarea ref to avoid any race conditions after paste
+      const promptToSave = promptTextareaRef.current?.value ?? automationConfig.ai_prompt;
+
+      const { data, error } = await (supabase as any)
         .from('egoless_monthly_themes')
         .update({
-          ai_prompt: automationConfig.ai_prompt,
+          ai_prompt: promptToSave,
           quiz_day_of_week: automationConfig.quiz_day_of_week,
           quiz_duration_days: automationConfig.quiz_duration_days,
           quiz_time_limit_minutes: automationConfig.quiz_time_limit_minutes,
         })
-        .eq('id', automationConfig.theme_id);
+        .eq('id', automationConfig.theme_id)
+        .select('ai_prompt, quiz_day_of_week, quiz_duration_days, quiz_time_limit_minutes')
+        .single();
 
       if (error) throw error;
+
+      // Keep local state aligned with what the backend persisted
+      if (data) {
+        setAutomationConfig((prev) => ({
+          ...prev,
+          ai_prompt: data.ai_prompt ?? "",
+          quiz_day_of_week: data.quiz_day_of_week ?? prev.quiz_day_of_week,
+          quiz_duration_days: data.quiz_duration_days ?? prev.quiz_duration_days,
+          quiz_time_limit_minutes: data.quiz_time_limit_minutes ?? prev.quiz_time_limit_minutes,
+        }));
+      }
+
+      // Ensure theme list refreshes, otherwise selecting the theme again will show stale values
+      queryClient.invalidateQueries({ queryKey: ['egoless-monthly-themes'] });
+      queryClient.invalidateQueries({ queryKey: ['egoless-current-theme'] });
+
       toast({ title: "Configurazione salvata" });
+      return true;
     } catch (error: any) {
       toast({ title: "Errore", description: error.message, variant: "destructive" });
+      return false;
     }
   };
 
@@ -514,7 +538,8 @@ const EgolessQuizTab = () => {
     }
 
     // First save theme settings
-    await handleSaveThemeSettings();
+    const saved = await handleSaveThemeSettings();
+    if (!saved) return;
 
     setIsPlanningMonth(true);
     try {
@@ -565,19 +590,19 @@ const EgolessQuizTab = () => {
   const handleThemeChange = (themeId: string) => {
     const theme = themes?.find(t => t.id === themeId);
     if (theme) {
-      setAutomationConfig({
-        ...automationConfig,
+      setAutomationConfig((prev) => ({
+        ...prev,
         theme_id: themeId,
         ai_prompt: (theme as any).ai_prompt || "",
         quiz_day_of_week: (theme as any).quiz_day_of_week ?? 1,
         quiz_duration_days: (theme as any).quiz_duration_days ?? 3,
         quiz_time_limit_minutes: (theme as any).quiz_time_limit_minutes ?? 10,
-      });
+      }));
     } else {
-      setAutomationConfig({
-        ...automationConfig,
+      setAutomationConfig((prev) => ({
+        ...prev,
         theme_id: themeId,
-      });
+      }));
     }
   };
 
@@ -977,12 +1002,13 @@ const EgolessQuizTab = () => {
                 </Label>
                 <Textarea
                   key={automationConfig.theme_id}
+                  ref={promptTextareaRef}
                   value={automationConfig.ai_prompt}
                   onChange={e => setAutomationConfig(prev => ({ ...prev, ai_prompt: e.target.value }))}
                   onPaste={e => {
                     // Force update after paste
+                    const target = e.currentTarget;
                     setTimeout(() => {
-                      const target = e.target as HTMLTextAreaElement;
                       setAutomationConfig(prev => ({ ...prev, ai_prompt: target.value }));
                     }, 10);
                   }}
