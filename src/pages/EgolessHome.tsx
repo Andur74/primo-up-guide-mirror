@@ -16,6 +16,7 @@ import QuizCard from "@/components/quiz/QuizCard";
 import UserQuizStatus from "@/components/quiz/UserQuizStatus";
 import QuizLeaderboard from "@/components/quiz/QuizLeaderboard";
 import CompanyKpiBanner from "@/components/kpi/CompanyKpiBanner";
+import GroupKpiBanner from "@/components/kpi/GroupKpiBanner";
 import { 
   Users, 
   Trophy, 
@@ -111,6 +112,11 @@ const EgolessHome = () => {
       <div className="flex-1 px-4 py-4 space-y-4">
         {/* Company KPI Banner - Visible to all */}
         <CompanyKpiBanner compact />
+        
+        {/* Group KPI Banner - Only for CM users with a group */}
+        {!isAreaManager && userGroup && (
+          <GroupKpiBanner groupId={userGroup.id} compact />
+        )}
 
         {/* Quiz Card - Priority Position */}
         <QuizCard />
