@@ -28,10 +28,16 @@ import GroupKpiSection from "@/components/group/GroupKpiSection";
 import GroupClinicsTable from "@/components/group/GroupClinicsTable";
 import GroupMeetingsSection from "@/components/group/GroupMeetingsSection";
 import GeneralLeaderboard from "@/components/group/GeneralLeaderboard";
+import AreaManagerDashboard from "@/components/am/AreaManagerDashboard";
 
 const GroupChat = () => {
-  const { user } = useAuth();
+  const { user, role } = useAuth();
   const [searchParams] = useSearchParams();
+  
+  // Check if user is Area Manager
+  const isAreaManager = role === 'am';
+  
+  // Only fetch group data if NOT an AM (AMs don't belong to groups)
   const { data: userGroup, isLoading: groupLoading } = useUserEgolessGroup();
   const { data: messages, isLoading: messagesLoading } = useGroupMessages(userGroup?.id);
   const { data: pinnedMessage } = usePinnedMessage(userGroup?.id);
@@ -81,6 +87,11 @@ const GroupChat = () => {
   const getInitials = (firstName?: string | null, lastName?: string | null) => {
     return `${firstName?.charAt(0) || ''}${lastName?.charAt(0) || ''}`.toUpperCase() || '??';
   };
+
+  // Show AM dashboard if user is Area Manager
+  if (isAreaManager) {
+    return <AreaManagerDashboard />;
+  }
 
   if (groupLoading) {
     return (
