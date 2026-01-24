@@ -114,7 +114,7 @@ interface QuizSchedule {
   quiz?: any;
 }
 
-// Hook for quiz schedules
+// Hook for quiz schedules (filtered)
 const useQuizSchedules = (themeId?: string, month?: number, year?: number) => {
   return useQuery({
     queryKey: ['quiz-schedules', themeId, month, year],
@@ -133,6 +133,22 @@ const useQuizSchedules = (themeId?: string, month?: number, year?: number) => {
       return data as QuizSchedule[];
     },
     enabled: !!themeId || (!!month && !!year),
+  });
+};
+
+// Hook for ALL quiz schedules (no filter)
+const useAllQuizSchedules = () => {
+  return useQuery({
+    queryKey: ['all-quiz-schedules'],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from('egoless_quiz_schedule')
+        .select('*, quiz:egoless_quizzes(*), theme:egoless_monthly_themes(title)')
+        .order('scheduled_start', { ascending: true });
+      
+      if (error) throw error;
+      return data as QuizSchedule[];
+    },
   });
 };
 
@@ -206,6 +222,9 @@ const EgolessQuizTab = () => {
     automationConfig.month_number,
     automationConfig.year
   );
+  
+  // Query ALL schedules (for overview)
+  const { data: allSchedules } = useAllQuizSchedules();
 
   // Get selected theme details
   const selectedTheme = themes?.find(t => t.id === automationConfig.theme_id);
@@ -847,6 +866,58 @@ const EgolessQuizTab = () => {
 
         {/* Automation Tab */}
         <TabsContent value="automation" className="space-y-4">
+          {/* Overview of ALL scheduled quizzes */}
+          {allSchedules && allSchedules.length > 0 && (
+            <Card className="border-primary/30 bg-primary/5">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Calendar className="w-5 h-5 text-primary" />
+                  Panoramica Quiz Pianificati ({allSchedules.length} totali)
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Tema</TableHead>
+                      <TableHead>Settimana</TableHead>
+                      <TableHead>Inizio</TableHead>
+                      <TableHead>Fine</TableHead>
+                      <TableHead>Stato</TableHead>
+                      <TableHead>Quiz</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {allSchedules.map(schedule => (
+                      <TableRow key={schedule.id}>
+                        <TableCell className="font-medium">
+                          {(schedule.theme as any)?.title || '-'}
+                        </TableCell>
+                        <TableCell>Sett. {schedule.week_number}</TableCell>
+                        <TableCell className="text-sm">
+                          {format(new Date(schedule.scheduled_start), 'dd/MM/yyyy HH:mm', { locale: it })}
+                        </TableCell>
+                        <TableCell className="text-sm">
+                          {format(new Date(schedule.scheduled_end), 'dd/MM/yyyy HH:mm', { locale: it })}
+                        </TableCell>
+                        <TableCell>{getStatusBadge(schedule.status)}</TableCell>
+                        <TableCell>
+                          {schedule.quiz_id ? (
+                            <Badge variant="default" className="text-xs">
+                              <CheckCircle className="w-3 h-3 mr-1" />
+                              Generato
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className="text-xs">In attesa</Badge>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          )}
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
