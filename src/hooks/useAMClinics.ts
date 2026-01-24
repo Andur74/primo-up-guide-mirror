@@ -40,7 +40,11 @@ export const useAMClinics = (overrideClinicIds?: string[]) => {
           .select('clinic_id')
           .eq('user_id', user.id);
 
-        if (assocError) throw assocError;
+        if (assocError) {
+          console.error('[useAMClinics] RLS blocked user_clinic_associations:', assocError, { userId: user.id });
+          throw assocError;
+        }
+        console.log('[useAMClinics] Fetched clinic IDs:', assocIds?.length || 0, 'for user', user.id);
         clinicIds = (assocIds || []).map(r => r.clinic_id).filter(Boolean);
       }
 
