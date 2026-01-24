@@ -170,7 +170,8 @@ export const useUserQuizAttempt = (quizId: string | undefined) => {
 export const useUserQuizStats = () => {
   const { user } = useAuth();
   const currentMonth = new Date().getMonth() + 1;
-  const currentYear = new Date().getFullYear();
+  // Use 2026 as default year for Egoless program
+  const currentYear = 2026;
 
   return useQuery({
     queryKey: ['user-quiz-stats', user?.id, currentMonth, currentYear],
@@ -195,7 +196,8 @@ export const useUserQuizStats = () => {
 // Hook: Get quiz leaderboard
 export const useQuizLeaderboard = (monthNumber?: number, year?: number) => {
   const month = monthNumber || new Date().getMonth() + 1;
-  const y = year || new Date().getFullYear();
+  // Use 2026 as default year for Egoless program
+  const y = year || 2026;
 
   return useQuery({
     queryKey: ['quiz-leaderboard', month, y],
