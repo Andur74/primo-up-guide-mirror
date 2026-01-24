@@ -43,12 +43,52 @@ serve(async (req) => {
     console.log(`Processing scheduled quizzes for ${today}`);
 
     // ========================================
-    // 1. GENERATE & ACTIVATE QUIZZES (scheduled for today)
+    // 1A. ACTIVATE PRE-GENERATED QUIZZES (from plan-monthly-quizzes)
+    // These are quizzes already generated with status 'generated' or 'draft'
+    // ========================================
+    const { data: readySchedules } = await supabase
+      .from('egoless_quiz_schedule')
+      .select('*, quiz:egoless_quizzes(*), theme:egoless_monthly_themes(*)')
+      .in('status', ['generated', 'pending'])
+      .not('quiz_id', 'is', null)
+      .lte('scheduled_start', now.toISOString());
+
+    for (const schedule of readySchedules || []) {
+      try {
+        const quiz = schedule.quiz;
+        if (!quiz) continue;
+
+        console.log(`Activating pre-generated quiz ${quiz.id} for week ${schedule.week_number}`);
+
+        // Activate the quiz (change status from draft to active)
+        await supabase
+          .from('egoless_quizzes')
+          .update({ status: 'active' })
+          .eq('id', quiz.id);
+
+        // Update schedule status to active
+        await supabase
+          .from('egoless_quiz_schedule')
+          .update({ status: 'active' })
+          .eq('id', schedule.id);
+
+        result.activated++;
+        console.log(`Quiz ${quiz.id} activated`);
+
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Unknown error';
+        result.errors.push(`Activation ${schedule.id}: ${msg}`);
+      }
+    }
+
+    // ========================================
+    // 1B. GENERATE & ACTIVATE QUIZZES ON-THE-FLY (legacy flow for pending without quiz)
     // ========================================
     const { data: pendingSchedules } = await supabase
       .from('egoless_quiz_schedule')
       .select('*, theme:egoless_monthly_themes(*)')
       .eq('status', 'pending')
+      .is('quiz_id', null)
       .lte('scheduled_start', now.toISOString());
 
     for (const schedule of pendingSchedules || []) {
@@ -56,7 +96,7 @@ serve(async (req) => {
         const theme = schedule.theme;
         if (!theme) continue;
 
-        console.log(`Generating quiz for week ${schedule.week_number}, theme: ${theme.title}`);
+        console.log(`Generating quiz on-the-fly for week ${schedule.week_number}, theme: ${theme.title}`);
 
         // Create quiz entry
         const { data: quiz, error: quizError } = await supabase

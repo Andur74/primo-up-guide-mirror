@@ -962,26 +962,18 @@ const EgolessQuizTab = () => {
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
+                          {/* Gestisci domande - sempre visibile per draft */}
                           {quiz.status === 'draft' && (
-                            <>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => { setViewingQuizId(quiz.id); setQuestionsDialogOpen(true); }}
-                                title="Gestisci domande"
-                              >
-                                <Brain className="w-4 h-4" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => handleStatusChange(quiz, 'active')}
-                                title="Attiva quiz"
-                              >
-                                <Play className="w-4 h-4 text-accent" />
-                              </Button>
-                            </>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => { setViewingQuizId(quiz.id); setQuestionsDialogOpen(true); }}
+                              title="Gestisci domande"
+                            >
+                              <Brain className="w-4 h-4" />
+                            </Button>
                           )}
+                          {/* Azioni per quiz attivi (solo notifiche e completamento) */}
                           {quiz.status === 'active' && (
                             <>
                               {!quiz.notification_sent && (
@@ -1004,6 +996,7 @@ const EgolessQuizTab = () => {
                               </Button>
                             </>
                           )}
+                          {/* Modifica ed elimina sempre visibili */}
                           <Button
                             variant="ghost"
                             size="icon"
@@ -1325,53 +1318,81 @@ STILE DOMANDE:
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {allSchedules.map(schedule => (
-                      <TableRow key={schedule.id}>
-                        <TableCell className="font-medium">
-                          {(schedule.theme as any)?.title || '-'}
-                        </TableCell>
-                        <TableCell>Sett. {schedule.week_number}</TableCell>
-                        <TableCell className="text-sm">
-                          {format(new Date(schedule.scheduled_start), 'dd/MM HH:mm', { locale: it })} →<br />
-                          {format(new Date(schedule.scheduled_end), 'dd/MM HH:mm', { locale: it })}
-                        </TableCell>
-                        <TableCell>{getStatusBadge(schedule.status)}</TableCell>
-                        <TableCell>
-                          {schedule.quiz_id ? (
-                            <Badge variant="default" className="text-xs">
-                              <CheckCircle className="w-3 h-3 mr-1" />
-                              Generato
-                            </Badge>
-                          ) : (
-                            <Badge variant="outline" className="text-xs">In attesa</Badge>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex gap-1">
-                            {schedule.quiz_id && (
+                    {allSchedules.map(schedule => {
+                      const now = new Date();
+                      const startDate = new Date(schedule.scheduled_start);
+                      const endDate = new Date(schedule.scheduled_end);
+                      const isUpcoming = startDate > now;
+                      const isActive = startDate <= now && endDate > now;
+                      const isExpired = endDate <= now;
+                      
+                      return (
+                        <TableRow key={schedule.id}>
+                          <TableCell className="font-medium">
+                            {(schedule.theme as any)?.title || '-'}
+                          </TableCell>
+                          <TableCell>Sett. {schedule.week_number}</TableCell>
+                          <TableCell className="text-sm">
+                            {format(new Date(schedule.scheduled_start), 'dd/MM HH:mm', { locale: it })} →<br />
+                            {format(new Date(schedule.scheduled_end), 'dd/MM HH:mm', { locale: it })}
+                          </TableCell>
+                          <TableCell>
+                            {(() => {
+                              if (schedule.status === 'completed' || isExpired) {
+                                return <Badge variant="secondary" className="text-xs">Completato</Badge>;
+                              }
+                              if (schedule.status === 'active' || isActive) {
+                                return <Badge className="text-xs bg-accent text-accent-foreground">Attivo</Badge>;
+                              }
+                              if (isUpcoming) {
+                                const daysUntil = Math.ceil((startDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+                                return (
+                                  <Badge variant="outline" className="text-xs border-primary/50 text-primary">
+                                    <Clock className="w-3 h-3 mr-1" />
+                                    {daysUntil === 0 ? 'Oggi' : daysUntil === 1 ? 'Domani' : `Tra ${daysUntil}gg`}
+                                  </Badge>
+                                );
+                              }
+                              return <Badge variant="outline" className="text-xs">In attesa</Badge>;
+                            })()}
+                          </TableCell>
+                          <TableCell>
+                            {schedule.quiz_id ? (
+                              <Badge variant="default" className="text-xs">
+                                <CheckCircle className="w-3 h-3 mr-1" />
+                                Pronto
+                              </Badge>
+                            ) : (
+                              <Badge variant="outline" className="text-xs">Da generare</Badge>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex gap-1">
+                              {schedule.quiz_id && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => {
+                                    setViewingQuizId(schedule.quiz_id);
+                                    setQuestionsDialogOpen(true);
+                                  }}
+                                >
+                                  <Eye className="w-3 h-3 mr-1" />
+                                  Revisiona
+                                </Button>
+                              )}
                               <Button
                                 variant="ghost"
-                                size="sm"
-                                onClick={() => {
-                                  setViewingQuizId(schedule.quiz_id);
-                                  setQuestionsDialogOpen(true);
-                                }}
+                                size="icon"
+                                onClick={() => handleDeleteSingleSchedule(schedule)}
                               >
-                                <Eye className="w-3 h-3 mr-1" />
-                                Revisiona
+                                <Trash2 className="w-3 h-3 text-destructive" />
                               </Button>
-                            )}
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => handleDeleteSingleSchedule(schedule)}
-                            >
-                              <Trash2 className="w-3 h-3 text-destructive" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
                   </TableBody>
                 </Table>
               </CardContent>
