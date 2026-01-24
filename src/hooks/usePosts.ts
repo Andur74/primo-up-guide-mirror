@@ -26,14 +26,19 @@ export const usePosts = () => {
       // Get unique author IDs
       const authorIds = [...new Set((data || []).map(p => p.author_id).filter(Boolean))] as string[];
       
-      // Fetch author profiles and roles
+      // Fetch author profiles, roles, and clinic associations
       let profilesMap: Record<string, { first_name: string | null; last_name: string | null }> = {};
       let rolesMap: Record<string, string> = {};
+      let clinicsMap: Record<string, string> = {};
       
       if (authorIds.length > 0) {
-        const [profilesRes, rolesRes] = await Promise.all([
+        const [profilesRes, rolesRes, clinicAssocRes] = await Promise.all([
           supabase.from("profiles").select("id, first_name, last_name").in("id", authorIds),
-          supabase.from("user_roles").select("user_id, role").in("user_id", authorIds)
+          supabase.from("user_roles").select("user_id, role").in("user_id", authorIds),
+          supabase
+            .from("user_clinic_associations")
+            .select("user_id, clinic:clinics(name)")
+            .in("user_id", authorIds)
         ]);
         
         profilesMap = (profilesRes.data || []).reduce((acc, p) => {
@@ -45,13 +50,21 @@ export const usePosts = () => {
           acc[r.user_id] = r.role;
           return acc;
         }, {} as Record<string, string>);
+
+        clinicsMap = (clinicAssocRes.data || []).reduce((acc, r) => {
+          if (!acc[r.user_id] && r.clinic) {
+            acc[r.user_id] = (r.clinic as any).name || '';
+          }
+          return acc;
+        }, {} as Record<string, string>);
       }
       
       // Combine data
       return (data || []).map(post => ({
         ...post,
         author: post.author_id ? profilesMap[post.author_id] || null : null,
-        author_role: post.author_id ? rolesMap[post.author_id] || null : null
+        author_role: post.author_id ? rolesMap[post.author_id] || null : null,
+        author_clinic: post.author_id ? clinicsMap[post.author_id] || null : null
       }));
     },
   });
