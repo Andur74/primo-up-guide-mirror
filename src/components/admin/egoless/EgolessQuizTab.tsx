@@ -375,12 +375,12 @@ const EgolessQuizTab = () => {
               <div>
                 <Label>Tema collegato (per generazione AI)</Label>
                 <Select
-                  value={formData.theme_id}
-                  onValueChange={v => setFormData({ ...formData, theme_id: v })}
+                  value={formData.theme_id || "_none"}
+                  onValueChange={v => setFormData({ ...formData, theme_id: v === "_none" ? "" : v })}
                 >
                   <SelectTrigger><SelectValue placeholder="Seleziona tema..." /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">Nessun tema</SelectItem>
+                    <SelectItem value="_none">Nessun tema</SelectItem>
                     {themes?.map(t => (
                       <SelectItem key={t.id} value={t.id}>{t.title}</SelectItem>
                     ))}
