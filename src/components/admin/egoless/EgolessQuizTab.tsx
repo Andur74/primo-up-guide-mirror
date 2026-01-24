@@ -408,7 +408,7 @@ const EgolessQuizTab = () => {
     }
 
     try {
-      const { error } = await supabase
+      const { error } = await (supabase as any)
         .from('egoless_monthly_themes')
         .update({
           ai_prompt: automationConfig.ai_prompt,
@@ -466,7 +466,7 @@ const EgolessQuizTab = () => {
 
   const handleCancelSchedule = async (scheduleId: string) => {
     try {
-      const { error } = await supabase
+      const { error } = await (supabase as any)
         .from('egoless_quiz_schedule')
         .update({ status: 'cancelled' })
         .eq('id', scheduleId);
@@ -506,7 +506,7 @@ const EgolessQuizTab = () => {
       case 'completed':
         return <Badge variant="secondary">Completato</Badge>;
       case 'generated':
-        return <Badge className="bg-blue-500 text-white">Generato</Badge>;
+        return <Badge className="bg-primary/80 text-primary-foreground">Generato</Badge>;
       case 'cancelled':
         return <Badge variant="destructive">Annullato</Badge>;
       case 'pending':
