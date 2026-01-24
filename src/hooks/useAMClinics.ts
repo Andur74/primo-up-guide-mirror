@@ -18,7 +18,7 @@ export interface AMClinicData {
 
 // Hook that accepts optional clinic IDs for admin view mode
 export const useAMClinics = (overrideClinicIds?: string[]) => {
-  const { user, clinics: userClinics } = useAuth();
+  const { user, clinics: userClinics, isLoading: authLoading } = useAuth();
   const { data: leaderboard, isLoading: leaderboardLoading } = useClinicLeaderboard();
 
   // Use override clinic IDs if provided (admin view mode), otherwise use user's clinics
@@ -96,7 +96,9 @@ export const useAMClinics = (overrideClinicIds?: string[]) => {
         return a.rank - b.rank;
       });
     },
-    enabled: clinicIds.length > 0 && !leaderboardLoading
+    // Only enable when we have clinic IDs to fetch and leaderboard is ready
+    // If overrideClinicIds is provided, we don't need to wait for auth
+    enabled: clinicIds.length > 0 && !leaderboardLoading && (!!overrideClinicIds || !authLoading)
   });
 };
 
