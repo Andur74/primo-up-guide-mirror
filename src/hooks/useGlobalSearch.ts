@@ -10,43 +10,43 @@ export interface SearchResult {
   url?: string;
 }
 
-// FAQ items from Guide.tsx - exported for search
+// FAQ items for Egoless 2026 program
 export const faqItems = [
   {
     id: "faq-1",
-    question: "Cosa devo fare entro le 17:00 del giorno prima?",
+    question: "Cos'è Egoless 2026?",
     answer:
-      "Entro le ore 17:00 del giorno precedente alla migrazione, assicurati di completare tutti gli inserimenti su Dentalware. L'estrazione dei dati avviene proprio in quel momento.",
+      "Egoless 2026 è un programma di formazione commerciale di 5 mesi (Feb-Giu) per Clinic Manager, focalizzato su tecniche di vendita efficaci.",
   },
   {
     id: "faq-2",
-    question: "Cosa succede se ho urgenze dopo le 17:00?",
+    question: "Come funzionano i KPI?",
     answer:
-      "Se per necessità urgenti devi inserire qualcosa dopo le 17:00, potrai reinserirlo il giorno successivo direttamente su Primo Up.",
+      "I KPI misurano Ticket Fatturato e Accept PV. Il punteggio è calcolato con media mobile a 5 mesi: 70% Ticket + 30% Accept.",
   },
   {
     id: "faq-3",
-    question: "Quando troverò Primo Up attivo?",
+    question: "Cosa sono i Role Play?",
     answer:
-      "La mattina della data di migrazione indicata, Primo Up sarà già attivo e funzionante. Il passaggio è immediato.",
+      "Sessioni pratiche di simulazione vendita con tutor, per applicare le tecniche apprese nei materiali formativi.",
   },
   {
     id: "faq-4",
-    question: "Potrò ancora consultare Dentalware?",
+    question: "Come accedo ai materiali?",
     answer:
-      "Sì, Dentalware resterà disponibile in modalità consultazione per un periodo di tempo.",
+      "I materiali formativi sono disponibili nella sezione 'Materiali' dell'app, organizzati per tema mensile.",
   },
   {
     id: "faq-5",
-    question: "Quando riceverò la formazione?",
+    question: "Chi è il mio tutor?",
     answer:
-      "Le date della formazione verranno comunicate entro 2 settimane dalla data prevista di migrazione.",
+      "Ogni gruppo Egoless ha un tutor assegnato che coordina i role play e fornisce supporto durante il programma.",
   },
   {
     id: "faq-6",
-    question: "A chi mi rivolgo se ho dubbi?",
+    question: "A chi mi rivolgo per supporto?",
     answer:
-      "Per qualsiasi dubbio, puoi rivolgerti al tuo referente di zona o contattare il team di supporto Primo Caredent.",
+      "Per qualsiasi dubbio puoi contattare il tuo tutor o l'Area Manager. Usa la sezione Messaggi per comunicazioni dirette.",
   },
 ];
 

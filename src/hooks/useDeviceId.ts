@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 
-const DEVICE_ID_KEY = "primoup-device-id";
+const DEVICE_ID_KEY = "egoless-device-id";
 
 export const useDeviceId = () => {
   const [deviceId, setDeviceId] = useState<string>("");

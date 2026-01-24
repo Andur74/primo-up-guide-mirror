@@ -9,28 +9,28 @@ import { motion } from "framer-motion";
 
 const faqItems = [
   {
-    question: "Cosa devo fare entro le 17:00 del giorno prima?",
-    answer: "Entro le ore 17:00 del giorno precedente alla migrazione, assicurati di completare tutti gli inserimenti su Dentalware. L'estrazione dei dati avviene proprio in quel momento, quindi tutto ciò che completi entro le 17:00 sarà migrato correttamente in Primo Up.",
+    question: "Cos'è Egoless 2026?",
+    answer: "Egoless 2026 è un programma di formazione commerciale di 5 mesi (Febbraio-Giugno) dedicato ai Clinic Manager. L'obiettivo è migliorare le performance di vendita attraverso tecniche pratiche e role play guidati.",
   },
   {
-    question: "Cosa succede se ho urgenze dopo le 17:00?",
-    answer: "Se per necessità urgenti devi inserire qualcosa dopo le 17:00, potrai reinserirlo il giorno successivo direttamente su Primo Up. Per questo motivo, ti consigliamo di completare tutti gli inserimenti entro l'orario indicato.",
+    question: "Come vengono calcolati i KPI?",
+    answer: "I KPI misurano Ticket Fatturato Medio e Accept PV. Il punteggio della clinica è calcolato con la formula: (Δ% Ticket × 0.70) + (Δ% Accept × 0.30), basata su una media mobile a 5 mesi.",
   },
   {
-    question: "Quando troverò Primo Up attivo?",
-    answer: "La mattina della data di migrazione indicata, Primo Up sarà già attivo e funzionante. Potrai iniziare subito a lavorare con il nuovo gestionale. Il passaggio è immediato e gestito completamente dal team tecnico.",
+    question: "Cosa sono i Role Play?",
+    answer: "Sono sessioni pratiche di simulazione vendita con il tuo tutor. Ti permettono di applicare le tecniche apprese e ricevere feedback immediato in un ambiente sicuro.",
   },
   {
-    question: "Potrò ancora consultare Dentalware?",
-    answer: "Sì, Dentalware resterà disponibile in modalità consultazione per un periodo di tempo, permettendoti di accedere ai dati storici quando necessario. Tutti i nuovi inserimenti saranno effettuati su Primo Up.",
+    question: "Dove trovo i materiali formativi?",
+    answer: "Tutti i materiali sono disponibili nella sezione 'Materiali' dell'app, organizzati per tema mensile. Puoi accedervi in qualsiasi momento per ripassare i contenuti.",
   },
   {
-    question: "Quando riceverò la formazione?",
-    answer: "Le date della formazione verranno comunicate entro 2 settimane dalla data prevista di migrazione della tua clinica. La formazione sarà condotta da tutor dedicati e sarà specifica per le esigenze della tua struttura.",
+    question: "Chi è il mio tutor?",
+    answer: "Ogni gruppo Egoless ha un tutor dedicato che coordina i role play, fornisce supporto e monitora i progressi. Puoi contattarlo direttamente dalla sezione Messaggi.",
   },
   {
-    question: "A chi mi rivolgo se ho dubbi?",
-    answer: "Per qualsiasi dubbio o chiarimento, puoi rivolgerti al tuo referente di zona o contattare il team di supporto Primo Caredent. Durante la formazione ti verranno forniti tutti i contatti utili. Siamo qui per accompagnarvi in questo passaggio.",
+    question: "A chi mi rivolgo per supporto tecnico?",
+    answer: "Per problemi con l'app o domande sul programma, usa la sezione Messaggi per contattare il tuo tutor o l'Area Manager. Per urgenze, contatta il supporto Primo Caredent.",
   },
 ];
 
@@ -63,7 +63,7 @@ const FAQ = () => {
             Domande frequenti
           </h2>
           <p className="text-primary-foreground/80 max-w-xl mx-auto">
-            Le risposte alle domande più comuni sulla migrazione a Primo Up.
+            Le risposte alle domande più comuni su Egoless 2026.
           </p>
         </motion.div>
 

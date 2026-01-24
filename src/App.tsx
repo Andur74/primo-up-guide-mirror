@@ -18,7 +18,6 @@ import Install from "./pages/Install";
 import Admin from "./pages/Admin";
 import TutorAdmin from "./pages/TutorAdmin";
 import Feed from "./pages/Feed";
-import Index from "./pages/Index";
 import FAQPage from "./pages/FAQ";
 import Auth from "./pages/Auth";
 import Messages from "./pages/Messages";
@@ -63,7 +62,6 @@ const App = () => (
               <Route path="/feedback/:feedbackId" element={<Feedback />} />
               <Route path="/survey/:surveyId" element={<ProtectedRoute><Survey /></ProtectedRoute>} />
               <Route path="/faq" element={<FAQPage />} />
-              <Route path="/website" element={<Index />} />
               
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />
