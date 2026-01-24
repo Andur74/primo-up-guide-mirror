@@ -172,6 +172,7 @@ const EgolessQuizTab = () => {
   const [viewingQuizId, setViewingQuizId] = useState<string | null>(null);
   const [questionsDialogOpen, setQuestionsDialogOpen] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [generatingScheduleId, setGeneratingScheduleId] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
     title: "",
@@ -618,6 +619,72 @@ const EgolessQuizTab = () => {
     }
   };
 
+  // Generate quiz immediately from a schedule
+  const handleGenerateQuizFromSchedule = async (schedule: QuizSchedule) => {
+    setGeneratingScheduleId(schedule.id);
+    try {
+      // Get theme info
+      const theme = themes?.find(t => t.id === schedule.theme_id);
+      if (!theme) throw new Error('Tema non trovato');
+
+      // First, create the quiz record
+      const { data: newQuiz, error: quizError } = await (supabase as any)
+        .from('egoless_quizzes')
+        .insert({
+          title: `Quiz ${theme.title} - Settimana ${schedule.week_number}`,
+          description: theme.description || '',
+          week_number: schedule.week_number,
+          month_number: schedule.month_number,
+          year: schedule.year,
+          theme_id: schedule.theme_id,
+          starts_at: schedule.scheduled_start,
+          ends_at: schedule.scheduled_end,
+          time_limit_minutes: (theme as any).quiz_time_limit_minutes || 10,
+          status: 'draft'
+        })
+        .select('id')
+        .single();
+
+      if (quizError) throw quizError;
+
+      // Generate questions with AI
+      const { data, error } = await supabase.functions.invoke('generate-quiz-questions', {
+        body: {
+          quiz_id: newQuiz.id,
+          theme_id: schedule.theme_id,
+          schedule_id: schedule.id
+        }
+      });
+
+      if (error) throw error;
+
+      // Update schedule with quiz_id
+      await (supabase as any)
+        .from('egoless_quiz_schedule')
+        .update({ quiz_id: newQuiz.id, status: 'generated' })
+        .eq('id', schedule.id);
+
+      toast({ 
+        title: "Quiz generato!", 
+        description: `${data.count} domande create. Clicca "Revisiona" per verificare.` 
+      });
+
+      // Refresh data
+      queryClient.invalidateQueries({ queryKey: ['all-quiz-schedules'] });
+      queryClient.invalidateQueries({ queryKey: ['quiz-schedules'] });
+      queryClient.invalidateQueries({ queryKey: ['quizzes'] });
+
+    } catch (error: any) {
+      toast({ 
+        title: "Errore generazione", 
+        description: error.message,
+        variant: "destructive" 
+      });
+    } finally {
+      setGeneratingScheduleId(null);
+    }
+  };
+
   // Load theme settings when theme changes (no longer loads ai_prompt - that's program-level)
   const handleThemeChange = (themeId: string) => {
     const theme = themes?.find(t => t.id === themeId);
@@ -922,58 +989,6 @@ const EgolessQuizTab = () => {
 
         {/* Automation Tab */}
         <TabsContent value="automation" className="space-y-4">
-          {/* Overview of ALL scheduled quizzes */}
-          {allSchedules && allSchedules.length > 0 && (
-            <Card className="border-primary/30 bg-primary/5">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <Calendar className="w-5 h-5 text-primary" />
-                  Panoramica Quiz Pianificati ({allSchedules.length} totali)
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Tema</TableHead>
-                      <TableHead>Settimana</TableHead>
-                      <TableHead>Inizio</TableHead>
-                      <TableHead>Fine</TableHead>
-                      <TableHead>Stato</TableHead>
-                      <TableHead>Quiz</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {allSchedules.map(schedule => (
-                      <TableRow key={schedule.id}>
-                        <TableCell className="font-medium">
-                          {(schedule.theme as any)?.title || '-'}
-                        </TableCell>
-                        <TableCell>Sett. {schedule.week_number}</TableCell>
-                        <TableCell className="text-sm">
-                          {format(new Date(schedule.scheduled_start), 'dd/MM/yyyy HH:mm', { locale: it })}
-                        </TableCell>
-                        <TableCell className="text-sm">
-                          {format(new Date(schedule.scheduled_end), 'dd/MM/yyyy HH:mm', { locale: it })}
-                        </TableCell>
-                        <TableCell>{getStatusBadge(schedule.status)}</TableCell>
-                        <TableCell>
-                          {schedule.quiz_id ? (
-                            <Badge variant="default" className="text-xs">
-                              <CheckCircle className="w-3 h-3 mr-1" />
-                              Generato
-                            </Badge>
-                          ) : (
-                            <Badge variant="outline" className="text-xs">In attesa</Badge>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
-          )}
           {/* AI Context Prompt Card - Independent from theme */}
           <Card className="border-primary/30">
             <CardHeader className="pb-3">
@@ -1208,39 +1223,88 @@ STILE DOMANDE:
             </CardContent>
           </Card>
 
-          {/* Active Schedules */}
-          {schedules && schedules.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Quiz Schedulati</CardTitle>
+          {/* Panoramica Quiz Pianificati - All schedules */}
+          {allSchedules && allSchedules.length > 0 && (
+            <Card className="border-primary/30">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Calendar className="w-5 h-5 text-primary" />
+                  Panoramica Quiz Pianificati ({allSchedules.length} totali)
+                </CardTitle>
               </CardHeader>
               <CardContent>
                 <Table>
                   <TableHeader>
                     <TableRow>
+                      <TableHead>Tema</TableHead>
                       <TableHead>Settimana</TableHead>
                       <TableHead>Periodo</TableHead>
                       <TableHead>Stato</TableHead>
-                      <TableHead>Notifiche</TableHead>
+                      <TableHead>Quiz</TableHead>
+                      <TableHead>Azioni</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {schedules.map(schedule => (
+                    {allSchedules.map(schedule => (
                       <TableRow key={schedule.id}>
-                        <TableCell>
-                          <span className="font-medium">Settimana {schedule.week_number}</span>
-                          <p className="text-xs text-muted-foreground">{(schedule.theme as any)?.title}</p>
+                        <TableCell className="font-medium">
+                          {(schedule.theme as any)?.title || '-'}
                         </TableCell>
+                        <TableCell>Sett. {schedule.week_number}</TableCell>
                         <TableCell className="text-sm">
-                          {format(new Date(schedule.scheduled_start), 'dd/MM HH:mm', { locale: it })} -<br />
+                          {format(new Date(schedule.scheduled_start), 'dd/MM HH:mm', { locale: it })} →<br />
                           {format(new Date(schedule.scheduled_end), 'dd/MM HH:mm', { locale: it })}
                         </TableCell>
                         <TableCell>{getStatusBadge(schedule.status)}</TableCell>
                         <TableCell>
+                          {schedule.quiz_id ? (
+                            <Badge variant="default" className="text-xs">
+                              <CheckCircle className="w-3 h-3 mr-1" />
+                              Generato
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className="text-xs">In attesa</Badge>
+                          )}
+                        </TableCell>
+                        <TableCell>
                           <div className="flex gap-1">
-                            {schedule.notification_start_sent && <Badge variant="outline" className="text-xs">Start ✓</Badge>}
-                            {schedule.notification_reminder_sent && <Badge variant="outline" className="text-xs">Reminder ✓</Badge>}
-                            {schedule.notification_results_sent && <Badge variant="outline" className="text-xs">Risultati ✓</Badge>}
+                            {!schedule.quiz_id && schedule.status === 'pending' && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handleGenerateQuizFromSchedule(schedule)}
+                                disabled={generatingScheduleId === schedule.id}
+                              >
+                                {generatingScheduleId === schedule.id ? (
+                                  <Loader2 className="w-3 h-3 animate-spin mr-1" />
+                                ) : (
+                                  <Sparkles className="w-3 h-3 mr-1" />
+                                )}
+                                Genera
+                              </Button>
+                            )}
+                            {schedule.quiz_id && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  setViewingQuizId(schedule.quiz_id);
+                                  setQuestionsDialogOpen(true);
+                                }}
+                              >
+                                <Eye className="w-3 h-3 mr-1" />
+                                Revisiona
+                              </Button>
+                            )}
+                            {schedule.status === 'pending' && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleCancelSchedule(schedule.id)}
+                              >
+                                <Trash2 className="w-3 h-3 text-destructive" />
+                              </Button>
+                            )}
                           </div>
                         </TableCell>
                       </TableRow>

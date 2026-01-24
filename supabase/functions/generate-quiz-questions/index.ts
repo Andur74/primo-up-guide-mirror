@@ -20,7 +20,7 @@ serve(async (req) => {
   }
 
   try {
-    const { theme_id, theme_title, theme_description, quiz_id } = await req.json();
+    const { theme_id, theme_title, theme_description, quiz_id, schedule_id } = await req.json();
 
     const lovableApiKey = Deno.env.get('LOVABLE_API_KEY');
     if (!lovableApiKey) {
@@ -30,6 +30,15 @@ serve(async (req) => {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
+
+    // Get the global AI context prompt from egoless_program
+    const { data: program } = await supabase
+      .from('egoless_program')
+      .select('ai_context_prompt')
+      .eq('is_active', true)
+      .single();
+
+    const globalContextPrompt = program?.ai_context_prompt || '';
 
     // Get theme info if theme_id is provided
     let themeInfo = { title: theme_title || 'Vendita e Comunicazione', description: theme_description || '' };
@@ -46,18 +55,17 @@ serve(async (req) => {
       }
     }
 
-    const { custom_prompt } = await req.json().catch(() => ({}));
+    console.log('Generating quiz questions');
+    console.log('Global context prompt length:', globalContextPrompt.length);
+    console.log('Theme:', themeInfo.title);
 
-    // Build system prompt - use custom prompt if provided, otherwise default
-    const basePrompt = custom_prompt || `Sei un esperto formatore commerciale per Clinic Manager di cliniche dentali.
+    // Build system prompt - combine global context with theme-specific content
+    const defaultGlobalContext = `Sei un esperto formatore commerciale per Clinic Manager di cliniche dentali.
 
-CONTESTO DEL MESE: "${themeInfo.title}"
-${themeInfo.description ? `Descrizione: ${themeInfo.description}` : ''}
-
-FOCUS:
-- Tecniche di vendita e comunicazione in clinica
-- Gestione obiezioni dei pazienti
-- Costruzione del valore percepito
+CONTESTO PROGRAMMA EGOLESS FOR SALES:
+- Focus su tecniche di vendita etica in ambito odontoiatrico
+- Gestione della relazione con i pazienti
+- Costruzione del valore percepito dei trattamenti
 - Dialoghi realistici paziente-CM
 
 STILE DOMANDE:
@@ -68,7 +76,19 @@ STILE DOMANDE:
 
 DIFFICOLTÀ: 3 facili, 4 medie, 3 difficili`;
 
-    const systemPrompt = `${basePrompt}
+    const contextToUse = globalContextPrompt.trim() || defaultGlobalContext;
+
+    const systemPrompt = `${contextToUse}
+
+---
+
+TEMA DEL MESE: "${themeInfo.title}"
+${themeInfo.description ? `Descrizione del tema: ${themeInfo.description}` : ''}
+
+IMPORTANTE: Tutte le domande devono essere strettamente correlate al tema "${themeInfo.title}".
+Ogni domanda deve testare la conoscenza o l'applicazione pratica di concetti legati a questo tema specifico.
+
+---
 
 REGOLE TECNICHE:
 - Genera esattamente 10 domande a risposta multipla
@@ -94,8 +114,6 @@ FORMATO OUTPUT (JSON valido):
 
 Genera SOLO il JSON, senza testo aggiuntivo.`;
 
-    console.log('Generating quiz questions for theme:', themeInfo.title);
-
     const response = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -106,7 +124,7 @@ Genera SOLO il JSON, senza testo aggiuntivo.`;
         model: 'google/gemini-2.5-flash',
         messages: [
           { role: 'system', content: systemPrompt },
-          { role: 'user', content: `Genera 10 domande quiz sul tema "${themeInfo.title}" per Clinic Manager di cliniche dentali.` }
+          { role: 'user', content: `Genera 10 domande quiz sul tema "${themeInfo.title}" per Clinic Manager di cliniche dentali. Le domande devono testare la comprensione pratica e teorica del tema.` }
         ],
         temperature: 0.7,
         max_tokens: 4000,
@@ -186,6 +204,14 @@ Genera SOLO il JSON, senza testo aggiuntivo.`;
         .from('egoless_quizzes')
         .update({ is_ai_generated: true })
         .eq('id', quiz_id);
+    }
+
+    // If schedule_id is provided, update the schedule status
+    if (schedule_id) {
+      await supabase
+        .from('egoless_quiz_schedule')
+        .update({ status: 'generated' })
+        .eq('id', schedule_id);
     }
 
     return new Response(
