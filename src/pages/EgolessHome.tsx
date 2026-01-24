@@ -15,6 +15,7 @@ import EgolessAnnouncements from "@/components/home/EgolessAnnouncements";
 import QuizCard from "@/components/quiz/QuizCard";
 import UserQuizStatus from "@/components/quiz/UserQuizStatus";
 import QuizLeaderboard from "@/components/quiz/QuizLeaderboard";
+import CompanyKpiBanner from "@/components/kpi/CompanyKpiBanner";
 import { 
   Users, 
   Trophy, 
@@ -108,6 +109,9 @@ const EgolessHome = () => {
 
       {/* Main Content */}
       <div className="flex-1 px-4 py-4 space-y-4">
+        {/* Company KPI Banner - Visible to all */}
+        <CompanyKpiBanner compact />
+
         {/* Quiz Card - Priority Position */}
         <QuizCard />
 
