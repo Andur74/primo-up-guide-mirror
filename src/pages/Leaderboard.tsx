@@ -2,10 +2,12 @@ import { useUserClinics } from "@/hooks/useUserClinics";
 import { useClinicLeaderboard } from "@/hooks/useLeaderboard";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import AreaManagerDashboard from "@/components/am/AreaManagerDashboard";
 import { 
   Table, 
   TableBody, 
@@ -32,6 +34,7 @@ const MONTH_NAMES = [
 ];
 
 const Leaderboard = () => {
+  const { role, isLoading: authLoading } = useAuth();
   const { userClinicAssociations, isLoading: clinicsLoading } = useUserClinics();
   const { data: leaderboard, isLoading: leaderboardLoading } = useClinicLeaderboard();
 
@@ -55,7 +58,7 @@ const Leaderboard = () => {
       if (error) throw error;
       return data;
     },
-    enabled: !!primaryClinic?.id
+    enabled: !!primaryClinic?.id && role !== 'am'
   });
 
   // Process KPI data
@@ -110,7 +113,7 @@ const Leaderboard = () => {
     );
   };
 
-  const isLoading = clinicsLoading || leaderboardLoading || kpisLoading;
+  const isLoading = authLoading || clinicsLoading || leaderboardLoading || kpisLoading;
 
   if (isLoading) {
     return (
@@ -122,6 +125,15 @@ const Leaderboard = () => {
           <Skeleton className="h-32 w-full" />
           <Skeleton className="h-48 w-full" />
         </div>
+      </div>
+    );
+  }
+
+  // Vista dedicata per Area Manager (non legata alla clinica primaria)
+  if (role === 'am') {
+    return (
+      <div className="h-full pb-24">
+        <AreaManagerDashboard />
       </div>
     );
   }
