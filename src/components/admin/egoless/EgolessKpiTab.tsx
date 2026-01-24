@@ -309,8 +309,10 @@ const EgolessKpiTab = () => {
 
     // Send push notification for KPI update
     if (importedClinicIds.length > 0 && !importSettings.is_baseline) {
+      const monthName = MONTHS[importSettings.month_number - 1];
+      
+      // Send push notification
       try {
-        const monthName = MONTHS[importSettings.month_number - 1];
         await supabase.functions.invoke('send-push-notification', {
           body: {
             event_type: 'kpi_updated',
@@ -322,6 +324,27 @@ const EgolessKpiTab = () => {
         console.log('KPI update notification sent');
       } catch (notifError) {
         console.error('Failed to send KPI notification:', notifError);
+      }
+
+      // Send email alerts to Area Managers for clinics with negative score
+      try {
+        const alertResult = await supabase.functions.invoke('send-kpi-alert', {
+          body: {
+            clinic_ids: importedClinicIds,
+            month: importSettings.month_number,
+            year: importSettings.year,
+          }
+        });
+        console.log('KPI alert result:', alertResult.data);
+        
+        if (alertResult.data?.alerts_sent > 0) {
+          toast({
+            title: "Alert AM inviati",
+            description: `${alertResult.data.alerts_sent} Area Manager notificati per cliniche sotto performance`,
+          });
+        }
+      } catch (alertError) {
+        console.error('Failed to send KPI alerts:', alertError);
       }
     }
 
