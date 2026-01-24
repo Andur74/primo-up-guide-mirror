@@ -55,15 +55,15 @@ const PostComments = ({ postId, isOpen, onClose, postTitle }: PostCommentsProps)
 
   return (
     <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent side="bottom" className="h-[70vh] rounded-t-2xl">
-        <SheetHeader className="pb-2 border-b">
+      <SheetContent side="bottom" className="h-[80vh] max-h-[600px] rounded-t-2xl flex flex-col">
+        <SheetHeader className="pb-2 border-b flex-shrink-0">
           <SheetTitle className="text-base">
             Commenti {postTitle && <span className="text-muted-foreground font-normal">• {postTitle}</span>}
           </SheetTitle>
         </SheetHeader>
 
-        <div className="flex flex-col h-[calc(100%-4rem)]">
-          <ScrollArea className="flex-1 py-3">
+        <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
+          <ScrollArea className="flex-1 py-3 min-h-0">
             {isLoading ? (
               <div className="flex items-center justify-center py-8">
                 <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
@@ -107,9 +107,9 @@ const PostComments = ({ postId, isOpen, onClose, postTitle }: PostCommentsProps)
             )}
           </ScrollArea>
 
-          {/* Input area */}
-          {user && (
-            <form onSubmit={handleSubmit} className="flex gap-2 pt-3 border-t">
+          {/* Input area - sempre visibile in basso */}
+          <div className="flex-shrink-0 pt-3 border-t bg-background safe-area-bottom">
+            <form onSubmit={handleSubmit} className="flex gap-2">
               <Input
                 placeholder="Scrivi un commento..."
                 value={newComment}
@@ -129,7 +129,7 @@ const PostComments = ({ postId, isOpen, onClose, postTitle }: PostCommentsProps)
                 )}
               </Button>
             </form>
-          )}
+          </div>
         </div>
       </SheetContent>
     </Sheet>
