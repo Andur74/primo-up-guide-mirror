@@ -24,6 +24,7 @@ import Messages from "./pages/Messages";
 import NotFound from "./pages/NotFound";
 import Feedback from "./pages/Feedback";
 import Survey from "./pages/Survey";
+import QuizPage from "./pages/QuizPage";
 
 const queryClient = new QueryClient();
 
@@ -46,6 +47,8 @@ const App = () => (
                 <Route path="/leaderboard" element={<Leaderboard />} />
                 <Route path="/materials" element={<Materials />} />
                 <Route path="/roleplay" element={<RolePlay />} />
+                <Route path="/quiz/:quizId" element={<QuizPage />} />
+                <Route path="/quiz/:quizId/results" element={<QuizPage />} />
                 
                 <Route path="/messages" element={<Messages />} />
                 <Route path="/install" element={<Install />} />
