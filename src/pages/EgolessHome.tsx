@@ -11,6 +11,8 @@ import InstallAppBanner from "@/components/home/InstallAppBanner";
 import PushNotificationBanner from "@/components/home/PushNotificationBanner";
 import StoriesPreview from "@/components/stories/StoriesPreview";
 import EgolessAnnouncements from "@/components/home/EgolessAnnouncements";
+import QuizCard from "@/components/quiz/QuizCard";
+import UserQuizStatus from "@/components/quiz/UserQuizStatus";
 import { 
   Users, 
   Trophy, 
@@ -22,7 +24,6 @@ import {
 } from "lucide-react";
 import { format, differenceInDays } from "date-fns";
 import { it } from "date-fns/locale";
-
 const EgolessHome = () => {
   const { profile } = useAuth();
   const { data: program, isLoading: programLoading } = useEgolessProgram();
@@ -98,10 +99,15 @@ const EgolessHome = () => {
 
       {/* Main Content */}
       <div className="flex-1 px-4 py-4 space-y-4">
+        {/* Quiz Card - Priority Position */}
+        <QuizCard />
+
+        {/* User Quiz Status */}
+        <UserQuizStatus />
+
         {/* Notifications Banners */}
         <PushNotificationBanner />
         <InstallAppBanner />
-
         {/* Quick Stats Grid */}
         <div className="grid grid-cols-2 gap-3">
           {/* My Ranking */}
