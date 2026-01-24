@@ -969,14 +969,28 @@ const EgolessQuizTab = () => {
                         <div className="flex items-center justify-end gap-1">
                           {/* Gestisci domande - sempre visibile per draft */}
                           {quiz.status === 'draft' && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => { setViewingQuizId(quiz.id); setQuestionsDialogOpen(true); }}
-                              title="Gestisci domande"
-                            >
-                              <Brain className="w-4 h-4" />
-                            </Button>
+                            <>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => { setViewingQuizId(quiz.id); setQuestionsDialogOpen(true); }}
+                                title="Gestisci domande"
+                              >
+                                <Brain className="w-4 h-4" />
+                              </Button>
+                              {/* Attiva quiz - solo per quiz manuali (non pianificati/AI generati) */}
+                              {!quiz.is_ai_generated && (
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => handleStatusChange(quiz, 'active')}
+                                  title="Attiva quiz"
+                                  className="text-accent"
+                                >
+                                  <Play className="w-4 h-4" />
+                                </Button>
+                              )}
+                            </>
                           )}
                           {/* Azioni per quiz attivi (solo notifiche e completamento) */}
                           {quiz.status === 'active' && (
@@ -987,6 +1001,7 @@ const EgolessQuizTab = () => {
                                   size="icon"
                                   onClick={() => handleSendNotification(quiz)}
                                   title="Invia notifica"
+                                  className="text-primary"
                                 >
                                   <Send className="w-4 h-4" />
                                 </Button>
