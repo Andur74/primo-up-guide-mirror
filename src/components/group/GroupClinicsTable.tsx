@@ -25,34 +25,49 @@ const GroupClinicsTable = ({ groupId }: GroupClinicsTableProps) => {
   const { data: groupClinics, isLoading: clinicsLoading } = useGroupClinics(groupId);
   const { data: leaderboard, isLoading: leaderboardLoading } = useClinicLeaderboard();
 
+  type CMProfileLite = { id: string; first_name: string | null; last_name: string | null };
+  type ClinicWithCM = {
+    id: string;
+    name: string;
+    area: string | null;
+    cm_id: string | null;
+    cmProfile: CMProfileLite | null;
+  };
+
   // Fetch CM profiles for each clinic
   const clinicIds = useMemo(() => 
     groupClinics?.map(gc => gc.clinic_id) || [], 
     [groupClinics]
   );
 
-  const { data: clinicsWithCM } = useQuery({
+  const { data: clinicsWithCM } = useQuery<ClinicWithCM[]>({
     queryKey: ['clinics-with-cm', clinicIds],
     queryFn: async () => {
       if (clinicIds.length === 0) return [];
       
+      // Do NOT rely on FK-hint joins (they may not exist in the backend schema cache)
       const { data, error } = await supabase
         .from('clinics')
-        .select(`
-          id,
-          name,
-          area,
-          cm_id,
-          cm:profiles!clinics_cm_id_fkey (
-            id,
-            first_name,
-            last_name
-          )
-        `)
+        .select('id, name, area, cm_id')
         .in('id', clinicIds);
 
       if (error) throw error;
-      return data;
+
+      const cmIds = Array.from(new Set((data || []).map(c => c.cm_id).filter((id): id is string => !!id)));
+      const { data: cmProfiles, error: cmError } = cmIds.length
+        ? await supabase
+            .from('profiles')
+            .select('id, first_name, last_name')
+            .in('id', cmIds)
+        : { data: [], error: null };
+
+      if (cmError) throw cmError;
+      const cmById = new Map((cmProfiles || []).map(p => [p.id, p]));
+
+      return (data || []).map((clinic) => ({
+        ...clinic,
+        cmProfile: clinic.cm_id ? cmById.get(clinic.cm_id) ?? null : null,
+      })) as ClinicWithCM[];
     },
     enabled: clinicIds.length > 0
   });
@@ -64,12 +79,8 @@ const GroupClinicsTable = ({ groupId }: GroupClinicsTableProps) => {
       const clinicWithCM = clinicsWithCM?.find(c => c.id === gc.clinic_id);
       const leaderboardEntry = leaderboard.find(l => l.clinic_id === gc.clinic_id);
       
-      // cm can be an array due to Supabase join
-      const cmData = clinicWithCM?.cm;
-      const cm = Array.isArray(cmData) ? cmData[0] : cmData;
-      const cmName = cm 
-        ? `${cm.first_name || ''} ${cm.last_name || ''}`.trim() 
-        : null;
+      const cm = clinicWithCM?.cmProfile;
+      const cmName = cm ? `${cm.first_name || ''} ${cm.last_name || ''}`.trim() : null;
 
       return {
         id: gc.clinic_id,
