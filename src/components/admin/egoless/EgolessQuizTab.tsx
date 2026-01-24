@@ -382,6 +382,24 @@ const EgolessQuizTab = () => {
 
   const handleSendNotification = async (quiz: Quiz) => {
     try {
+      // First check if quiz has questions
+      const { data: questions, error: qError } = await supabase
+        .from('egoless_quiz_questions')
+        .select('id')
+        .eq('quiz_id', quiz.id);
+
+      if (qError) throw qError;
+
+      if (!questions || questions.length === 0) {
+        // No questions - ask to generate them
+        toast({ 
+          title: "Quiz senza domande", 
+          description: "Genera prima le domande cliccando sull'icona 🧠 o usa 'Genera con AI'", 
+          variant: "destructive" 
+        });
+        return;
+      }
+
       // Get all users for email
       const { data: users } = await supabase
         .from('profiles')
