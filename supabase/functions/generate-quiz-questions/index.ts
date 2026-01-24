@@ -199,11 +199,9 @@ Genera SOLO il JSON, senza testo aggiuntivo.`;
         }
       }
 
-      // Mark quiz as AI generated
-      await supabase
-        .from('egoless_quizzes')
-        .update({ is_ai_generated: true })
-        .eq('id', quiz_id);
+      // NOTE: We do NOT update is_ai_generated here anymore.
+      // Manual quizzes should stay manual even if AI generates their questions.
+      // is_ai_generated should only be true for quizzes created via automation.
     }
 
     // If schedule_id is provided, update the schedule status
