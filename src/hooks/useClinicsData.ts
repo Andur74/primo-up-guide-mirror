@@ -178,11 +178,4 @@ export const useClinicsQuery = () => {
   });
 };
 
-// Funzione standalone DEPRECATA - usa useClinicsQuery invece
-export const getSortedClinicsFromStorage = (): ClinicData[] => {
-  console.warn('getSortedClinicsFromStorage is deprecated, use useClinicsQuery hook instead');
-  return [];
-};
-
-// Alias per retrocompatibilità
-export const getClinicsFromStorage = getSortedClinicsFromStorage;
+// REMOVED: deprecated getSortedClinicsFromStorage and getClinicsFromStorage functions

@@ -354,7 +354,7 @@ async function sendWebPush(
     // Apple Web Push (web.push.apple.com) is strict about Topic header format.
     // Keep it stable (32 chars, base64-friendly) to avoid sporadic rejections.
     if (subscription.endpoint.includes("web.push.apple.com")) {
-      headersBase["Topic"] = "primoup".padEnd(32, "0");
+      headersBase["Topic"] = "egoless".padEnd(32, "0");
     }
 
     // No-payload push: helps isolate encryption/decryption issues on iOS.
