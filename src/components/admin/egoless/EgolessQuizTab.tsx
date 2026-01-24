@@ -1016,6 +1016,17 @@ const EgolessQuizTab = () => {
                               </Button>
                             </>
                           )}
+                          {/* Quiz completato - permetti di riportarlo in bozza */}
+                          {quiz.status === 'completed' && !quiz.is_ai_generated && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleStatusChange(quiz, 'draft')}
+                              title="Riporta in bozza"
+                            >
+                              <Edit className="w-4 h-4 text-muted-foreground" />
+                            </Button>
+                          )}
                           {/* Modifica ed elimina sempre visibili */}
                           <Button
                             variant="ghost"
