@@ -25,6 +25,7 @@ import {
   ClipboardList,
   Target,
   Building2,
+  Eye,
 } from "lucide-react";
 import EgolessRoleplayTab from "@/components/admin/egoless/EgolessRoleplayTab";
 import EmailManager from "@/components/admin/EmailManager";
@@ -37,6 +38,9 @@ import StorageAlert from "@/components/admin/StorageAlert";
 import UsersManager from "@/components/admin/UsersManager";
 import NotificationsManager from "@/components/admin/NotificationsManager";
 import SurveyManager from "@/components/admin/SurveyManager";
+import AdminViewAsSelector from "@/components/admin/AdminViewAsSelector";
+import { ViewAsUser } from "@/hooks/useAdminViewAs";
+import AreaManagerDashboard from "@/components/am/AreaManagerDashboard";
 
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -154,6 +158,9 @@ const Admin = () => {
   const [postSendNotification, setPostSendNotification] = useState(true);
   const [isPostUploading, setIsPostUploading] = useState(false);
   const [postUploadProgress, setPostUploadProgress] = useState(0);
+
+  // View As state for admin
+  const [viewAsUser, setViewAsUser] = useState<ViewAsUser | null>(null);
 
   // Removed migration-related handlers - now handled by ClinicsManager component
 
@@ -567,6 +574,10 @@ const Admin = () => {
             <TabsTrigger value="egoless" className="flex items-center gap-2 bg-primary/10">
               <Target className="w-4 h-4" />
               <span className="hidden sm:inline">Egoless</span>
+            </TabsTrigger>
+            <TabsTrigger value="viewas" className="flex items-center gap-2 bg-chart-2/10">
+              <Eye className="w-4 h-4" />
+              <span className="hidden sm:inline">Vista Utente</span>
             </TabsTrigger>
           </TabsList>
 
@@ -1143,6 +1154,63 @@ const Admin = () => {
           {/* Tab Egoless 2026 */}
           <TabsContent value="egoless">
             <EgolessManager />
+          </TabsContent>
+
+          {/* Tab Vista Utente */}
+          <TabsContent value="viewas">
+            <div className="grid gap-6 lg:grid-cols-[350px_1fr]">
+              <AdminViewAsSelector 
+                onSelectUser={setViewAsUser}
+                selectedUserId={viewAsUser?.id}
+                onClearSelection={() => setViewAsUser(null)}
+              />
+              
+              {viewAsUser ? (
+                <Card>
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-base flex items-center gap-2">
+                      <Eye className="w-4 h-4 text-primary" />
+                      Vista come: {viewAsUser.first_name} {viewAsUser.last_name}
+                    </CardTitle>
+                    <p className="text-sm text-muted-foreground">
+                      Ruolo: {viewAsUser.role === 'am' ? 'Area Manager' : viewAsUser.role === 'tutor' ? 'Tutor' : 'Clinic Manager'}
+                    </p>
+                  </CardHeader>
+                  <CardContent>
+                    {viewAsUser.role === 'am' ? (
+                      <AreaManagerDashboard 
+                        adminViewClinics={viewAsUser.clinics}
+                      />
+                    ) : (
+                      <div className="text-center py-8 space-y-4">
+                        <Users className="w-12 h-12 mx-auto text-muted-foreground opacity-50" />
+                        <div>
+                          <p className="text-muted-foreground mb-4">
+                            Per visualizzare la dashboard completa di {viewAsUser.role === 'tutor' ? 'Tutor' : 'Clinic Manager'}, 
+                            vai alla pagina "Gruppo e Classifiche".
+                          </p>
+                          <Link to="/group">
+                            <Button>
+                              <Users className="w-4 h-4 mr-2" />
+                              Vai a Gruppo e Classifiche
+                            </Button>
+                          </Link>
+                        </div>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              ) : (
+                <Card>
+                  <CardContent className="flex items-center justify-center py-12">
+                    <div className="text-center text-muted-foreground">
+                      <Eye className="w-12 h-12 mx-auto mb-4 opacity-30" />
+                      <p>Seleziona un utente per visualizzare la sua dashboard</p>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+            </div>
           </TabsContent>
         </Tabs>
       </main>
