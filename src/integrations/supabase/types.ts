@@ -563,6 +563,9 @@ export type Database = {
           created_at: string | null
           id: string
           month_number: number
+          notification_reminder_sent: boolean | null
+          notification_results_sent: boolean | null
+          notification_start_sent: boolean | null
           quiz_id: string | null
           scheduled_end: string
           scheduled_start: string
@@ -576,6 +579,9 @@ export type Database = {
           created_at?: string | null
           id?: string
           month_number: number
+          notification_reminder_sent?: boolean | null
+          notification_results_sent?: boolean | null
+          notification_start_sent?: boolean | null
           quiz_id?: string | null
           scheduled_end: string
           scheduled_start: string
@@ -589,6 +595,9 @@ export type Database = {
           created_at?: string | null
           id?: string
           month_number?: number
+          notification_reminder_sent?: boolean | null
+          notification_results_sent?: boolean | null
+          notification_start_sent?: boolean | null
           quiz_id?: string | null
           scheduled_end?: string
           scheduled_start?: string
