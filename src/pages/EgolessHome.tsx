@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
+import { useAMClinics } from "@/hooks/useAMClinics";
 import { useUserEgolessGroup, useCurrentTheme, useEgolessProgram } from "@/hooks/useEgolessProgram";
 import { useClinicLeaderboard } from "@/hooks/useLeaderboard";
 import { useUserClinics } from "@/hooks/useUserClinics";
@@ -21,17 +22,24 @@ import {
   TrendingUp,
   TrendingDown,
   ArrowRight,
-  Target
+  Target,
+  Building2
 } from "lucide-react";
 import { format, differenceInDays } from "date-fns";
 import { it } from "date-fns/locale";
 const EgolessHome = () => {
-  const { profile } = useAuth();
+  const { profile, role } = useAuth();
   const { data: program, isLoading: programLoading } = useEgolessProgram();
   const { data: userGroup, isLoading: groupLoading } = useUserEgolessGroup();
   const { data: currentTheme, isLoading: themeLoading } = useCurrentTheme();
   const { data: clinicLeaderboard } = useClinicLeaderboard();
   const { userClinicAssociations } = useUserClinics();
+
+  // Check if user is Area Manager
+  const isAreaManager = role === 'am';
+  
+  // Fetch AM clinics count for AM users
+  const { data: amClinics } = useAMClinics();
 
   const userClinic = userClinicAssociations?.[0];
   const userClinicRank = clinicLeaderboard?.find(c => c.clinic_id === userClinic?.clinic_id);
@@ -112,68 +120,94 @@ const EgolessHome = () => {
         {/* Notifications Banners */}
         <PushNotificationBanner />
         <InstallAppBanner />
-        {/* Quick Stats Grid */}
-        <div className="grid grid-cols-2 gap-3">
-          {/* My Ranking */}
-          <Card className="border-0 shadow-sm">
-            <CardContent className="pt-4">
-              <div className="flex items-center gap-2 mb-2">
-                <Trophy className="w-4 h-4 text-accent" />
-                <span className="text-xs text-muted-foreground">La mia clinica</span>
-              </div>
-              {userClinicRank ? (
-                <>
-                  <div className="flex items-center gap-1.5">
+        {/* Quick Stats Grid - Different for AM vs regular users */}
+        {isAreaManager ? (
+          /* Area Manager: Single card linking to their area dashboard */
+          <Link to="/group">
+            <Card className="border-0 shadow-sm hover:shadow-md transition-shadow">
+              <CardContent className="pt-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="flex items-center gap-2 mb-2">
+                      <Building2 className="w-4 h-4 text-primary" />
+                      <span className="text-xs text-muted-foreground">La mia Area</span>
+                    </div>
                     <p className="text-2xl font-bold text-foreground">
-                      #{userClinicRank.rank}
+                      {amClinics?.length || 0} cliniche
                     </p>
-                    {rankingTrend.direction === 'up' && (
-                      <span className="flex items-center text-xs font-medium text-accent">
-                        <TrendingUp className="w-3 h-3 mr-0.5" />
-                        +{rankingTrend.difference}
-                      </span>
-                    )}
-                    {rankingTrend.direction === 'down' && (
-                      <span className="flex items-center text-xs font-medium text-destructive">
-                        <TrendingDown className="w-3 h-3 mr-0.5" />
-                        -{rankingTrend.difference}
-                      </span>
-                    )}
+                    <p className="text-xs text-primary">
+                      Vai alla dashboard →
+                    </p>
                   </div>
-                  <p className="text-xs text-muted-foreground truncate">
-                    {userClinicRank.clinic_name}
-                  </p>
-                </>
-              ) : (
-                <p className="text-sm text-muted-foreground">Non in classifica</p>
-              )}
-            </CardContent>
-          </Card>
+                  <ArrowRight className="w-5 h-5 text-muted-foreground" />
+                </div>
+              </CardContent>
+            </Card>
+          </Link>
+        ) : (
+          /* Regular users: Clinic + Group cards */
+          <div className="grid grid-cols-2 gap-3">
+            {/* My Ranking */}
+            <Card className="border-0 shadow-sm">
+              <CardContent className="pt-4">
+                <div className="flex items-center gap-2 mb-2">
+                  <Trophy className="w-4 h-4 text-accent" />
+                  <span className="text-xs text-muted-foreground">La mia clinica</span>
+                </div>
+                {userClinicRank ? (
+                  <>
+                    <div className="flex items-center gap-1.5">
+                      <p className="text-2xl font-bold text-foreground">
+                        #{userClinicRank.rank}
+                      </p>
+                      {rankingTrend.direction === 'up' && (
+                        <span className="flex items-center text-xs font-medium text-accent">
+                          <TrendingUp className="w-3 h-3 mr-0.5" />
+                          +{rankingTrend.difference}
+                        </span>
+                      )}
+                      {rankingTrend.direction === 'down' && (
+                        <span className="flex items-center text-xs font-medium text-destructive">
+                          <TrendingDown className="w-3 h-3 mr-0.5" />
+                          -{rankingTrend.difference}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-muted-foreground truncate">
+                      {userClinicRank.clinic_name}
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-sm text-muted-foreground">Non in classifica</p>
+                )}
+              </CardContent>
+            </Card>
 
-          {/* My Group */}
-          <Card className="border-0 shadow-sm">
-            <CardContent className="pt-4">
-              <div className="flex items-center gap-2 mb-2">
-                <Users className="w-4 h-4 text-secondary" />
-                <span className="text-xs text-muted-foreground">Il mio gruppo</span>
-              </div>
-              {groupLoading ? (
-                <Skeleton className="h-8 w-20" />
-              ) : userGroup ? (
-                <>
-                  <p className="text-lg font-bold text-foreground truncate">
-                    {userGroup.name}
-                  </p>
-                  <Link to="/group" className="text-xs text-primary hover:underline">
-                    Vai alla chat →
-                  </Link>
-                </>
-              ) : (
-                <p className="text-sm text-muted-foreground">Non assegnato</p>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+            {/* My Group */}
+            <Card className="border-0 shadow-sm">
+              <CardContent className="pt-4">
+                <div className="flex items-center gap-2 mb-2">
+                  <Users className="w-4 h-4 text-secondary" />
+                  <span className="text-xs text-muted-foreground">Il mio gruppo</span>
+                </div>
+                {groupLoading ? (
+                  <Skeleton className="h-8 w-20" />
+                ) : userGroup ? (
+                  <>
+                    <p className="text-lg font-bold text-foreground truncate">
+                      {userGroup.name}
+                    </p>
+                    <Link to="/group" className="text-xs text-primary hover:underline">
+                      Vai alla chat →
+                    </Link>
+                  </>
+                ) : (
+                  <p className="text-sm text-muted-foreground">Non assegnato</p>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        )}
 
         {/* Current Theme Card */}
         {themeLoading ? (
