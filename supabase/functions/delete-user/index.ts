@@ -141,6 +141,27 @@ Deno.serve(async (req) => {
       console.error('[delete-user] Error deleting profile:', profileError);
     }
 
+    // 6b. Detach any FK references that would block deletion from auth.users
+    // posts.author_id -> auth.users(id) (NO ACTION), so we must null it out first
+    const { error: postsAuthorError } = await supabaseAdmin
+      .from('posts')
+      .update({ author_id: null })
+      .eq('author_id', userId);
+
+    if (postsAuthorError) {
+      console.error('[delete-user] Error detaching posts author_id:', postsAuthorError);
+    }
+
+    // email_settings.updated_by -> auth.users(id) (NO ACTION)
+    const { error: emailSettingsUpdatedByError } = await supabaseAdmin
+      .from('email_settings')
+      .update({ updated_by: null })
+      .eq('updated_by', userId);
+
+    if (emailSettingsUpdatedByError) {
+      console.error('[delete-user] Error detaching email_settings updated_by:', emailSettingsUpdatedByError);
+    }
+
     // 7. Delete from auth.users (requires service role)
     // Note: This may fail if auth user was already deleted - that's OK, we still cleaned up related data
     const { error: authDeleteError } = await supabaseAdmin.auth.admin.deleteUser(userId);
@@ -149,9 +170,20 @@ Deno.serve(async (req) => {
       // If user not found in auth, that's fine - they were already deleted or never existed
       if (authDeleteError.message?.includes('User not found') || authDeleteError.status === 404) {
         console.log(`[delete-user] Auth user ${userId} not found, but related data was cleaned up`);
+        return new Response(
+          JSON.stringify({ success: true, note: 'auth_user_not_found' }),
+          { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
       } else {
         console.error('[delete-user] Error deleting auth user:', authDeleteError);
-        // Only return error for unexpected issues, not for "user not found"
+
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: `Errore eliminazione account: ${authDeleteError.message || 'unexpected_failure'}`,
+          }),
+          { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
       }
     }
 
