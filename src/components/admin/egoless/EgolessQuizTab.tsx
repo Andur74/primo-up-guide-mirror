@@ -382,21 +382,66 @@ const EgolessQuizTab = () => {
 
   const handleSendNotification = async (quiz: Quiz) => {
     try {
-      const { error } = await supabase.functions.invoke('send-push-notification', {
+      // Get all users for email
+      const { data: users } = await supabase
+        .from('profiles')
+        .select('id, email, first_name')
+        .not('email', 'is', null);
+
+      const deadline = format(new Date(quiz.ends_at), 'dd/MM HH:mm', { locale: it });
+
+      // Send push notification
+      const { error: pushError } = await supabase.functions.invoke('send-push-notification', {
         body: {
           event_type: 'quiz_available',
           title: '🧠 Nuovo Quiz Settimanale!',
-          body: `"${quiz.title}" è disponibile. Hai tempo fino al ${format(new Date(quiz.ends_at), 'dd/MM HH:mm', { locale: it })}`,
+          body: `"${quiz.title}" è disponibile. Hai tempo fino al ${deadline}`,
           url: `/quiz/${quiz.id}`
         }
       });
 
-      if (error) throw error;
+      if (pushError) {
+        console.error('Push notification error:', pushError);
+      }
+
+      // Send email to all users
+      if (users && users.length > 0) {
+        const { error: emailError } = await supabase.functions.invoke('send-email', {
+          body: {
+            action: 'send-newsletter',
+            recipients: users
+              .filter(u => u.email)
+              .map(u => ({ email: u.email, name: u.first_name || 'Collega' })),
+            subject: `🧠 Nuovo Quiz Settimanale disponibile!`,
+            html_content: `
+              <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+                <h1 style="color: #1a365d;">🧠 Quiz Settimanale</h1>
+                <p>È disponibile un nuovo <strong>Quiz Settimanale</strong> del programma Egoless!</p>
+                <div style="background: #f0f7ff; padding: 20px; border-radius: 8px; margin: 20px 0;">
+                  <p><strong>📋 Quiz:</strong> ${quiz.title}</p>
+                  <p><strong>⏰ Scadenza:</strong> ${deadline}</p>
+                  <p><strong>⏱️ Tempo limite:</strong> ${quiz.time_limit_minutes || 10} minuti</p>
+                </div>
+                <p>Completa il quiz per guadagnare punti e scalare la classifica!</p>
+                <a href="https://egoless2026.lovable.app/quiz/${quiz.id}" style="display: inline-block; background: #3182ce; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; margin: 20px 0;">Inizia il Quiz</a>
+              </div>
+            `,
+          }
+        });
+
+        if (emailError) {
+          console.error('Email error:', emailError);
+        }
+      }
 
       await updateQuiz.mutateAsync({ id: quiz.id, notification_sent: true });
-      toast({ title: "Notifica inviata a tutti gli utenti" });
-    } catch (error) {
-      toast({ title: "Errore invio notifica", variant: "destructive" });
+      toast({ 
+        title: "Notifiche inviate", 
+        description: `Push e email inviati a ${users?.length || 0} utenti` 
+      });
+    } catch (error: any) {
+      console.error('Notification error:', error);
+      toast({ title: "Errore invio notifica", description: error.message, variant: "destructive" });
     }
   };
 

@@ -182,7 +182,7 @@ const QuizPlayer = ({ quiz }: QuizPlayerProps) => {
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
-  if (questionsLoading || shuffledQuestions.length === 0) {
+  if (questionsLoading) {
     return (
       <div className="p-4 space-y-4">
         <Skeleton className="h-8 w-full" />
@@ -192,6 +192,31 @@ const QuizPlayer = ({ quiz }: QuizPlayerProps) => {
             <Skeleton key={i} className="h-16 w-full" />
           ))}
         </div>
+      </div>
+    );
+  }
+
+  // Show message when no questions exist (quiz not ready yet)
+  if (!questions || questions.length === 0 || shuffledQuestions.length === 0) {
+    return (
+      <div className="p-4 text-center">
+        <Card className="p-6">
+          <div className="flex flex-col items-center gap-4">
+            <AlertCircle className="w-12 h-12 text-muted-foreground" />
+            <div>
+              <h3 className="font-semibold text-lg mb-1">Quiz in preparazione</h3>
+              <p className="text-muted-foreground text-sm">
+                Le domande per questo quiz non sono ancora disponibili.
+              </p>
+              <p className="text-muted-foreground text-sm mt-1">
+                Riprova più tardi.
+              </p>
+            </div>
+            <Button onClick={() => navigate(-1)} variant="outline">
+              Torna indietro
+            </Button>
+          </div>
+        </Card>
       </div>
     );
   }
