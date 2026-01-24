@@ -12,6 +12,7 @@ const BottomNav = () => {
   
   const isTutor = role === 'tutor';
   const isAdmin = role === 'admin';
+  const isAM = role === 'am';
   
   // Base nav items for Egoless 2026
   const navItems = [
@@ -23,13 +24,15 @@ const BottomNav = () => {
     {
       to: "/group",
       icon: Users,
-      label: "Gruppo e Classifiche"
+      // AM vede "La mia Area" invece di "Gruppo e Classifiche"
+      label: isAM ? "La mia Area" : "Gruppo e Classifiche"
     },
-    {
+    // "La mia Clinica" visibile solo a non-AM
+    ...(!isAM ? [{
       to: "/leaderboard",
       icon: Building2,
       label: "La mia Clinica"
-    },
+    }] : []),
     {
       to: "/materials",
       icon: BookOpen,

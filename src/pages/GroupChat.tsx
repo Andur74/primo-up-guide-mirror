@@ -264,7 +264,9 @@ const GroupChat = () => {
       <div className="border-b border-border bg-card px-4 py-3">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-lg font-semibold text-foreground">Gruppo e Classifiche</h1>
+            <h1 className="text-lg font-semibold text-foreground">
+              {isAreaManager ? "La mia Area" : "Gruppo e Classifiche"}
+            </h1>
             <p className="text-xs text-muted-foreground">
               {effectiveGroup.name} • Egoless 2026
             </p>
