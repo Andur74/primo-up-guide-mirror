@@ -1,12 +1,24 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Download, Smartphone, ChevronRight, X } from "lucide-react";
 import { Link } from "react-router-dom";
 
 const InstallAppBanner = () => {
   const [isDismissed, setIsDismissed] = useState(false);
+  const [isInstalled, setIsInstalled] = useState(false);
 
-  if (isDismissed) return null;
+  useEffect(() => {
+    // Check if app is running as installed PWA (standalone mode)
+    const isStandalone = 
+      window.matchMedia('(display-mode: standalone)').matches ||
+      (window.navigator as any).standalone === true || // iOS Safari
+      document.referrer.includes('android-app://'); // Android TWA
+
+    setIsInstalled(isStandalone);
+  }, []);
+
+  // Don't show banner if app is already installed or dismissed
+  if (isInstalled || isDismissed) return null;
 
   return (
     <motion.div
