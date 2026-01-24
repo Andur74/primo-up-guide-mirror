@@ -13,7 +13,8 @@ export interface AMClinicData {
   score: number | null;
   deltaTicket: number | null;
   deltaAccept: number | null;
-  latestPeriod: string | null;
+  monthsCount: number;
+  periodRange: string | null;
 }
 
 // Hook that accepts optional clinic IDs for admin view mode
@@ -111,7 +112,8 @@ export const useAMClinics = (overrideClinicIds?: string[]) => {
           score: leaderboardEntry?.score ?? null,
           deltaTicket: leaderboardEntry?.delta_ticket ?? null,
           deltaAccept: leaderboardEntry?.delta_accept ?? null,
-          latestPeriod: leaderboardEntry?.latest_period ?? null,
+          monthsCount: leaderboardEntry?.months_count ?? 0,
+          periodRange: leaderboardEntry?.period_range ?? null,
         };
       }) || [];
 

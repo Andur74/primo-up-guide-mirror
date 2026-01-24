@@ -109,7 +109,7 @@ const AMKpiTable = ({ clinicIds }: AMKpiTableProps) => {
                   <TableHead className="text-center">Δ Ticket</TableHead>
                   <TableHead className="text-center">Δ Accept</TableHead>
                   <TableHead className="text-center">Score</TableHead>
-                  <TableHead className="text-right">Periodo</TableHead>
+                  <TableHead className="text-center">Mesi</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -131,8 +131,8 @@ const AMKpiTable = ({ clinicIds }: AMKpiTableProps) => {
                     <TableCell className="text-center">
                       {formatScore(clinic.score)}
                     </TableCell>
-                    <TableCell className="text-right text-sm text-muted-foreground">
-                      {clinic.latestPeriod || '-'}
+                    <TableCell className="text-center text-sm text-muted-foreground">
+                      {clinic.monthsCount > 0 ? clinic.monthsCount : '-'}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -143,7 +143,7 @@ const AMKpiTable = ({ clinicIds }: AMKpiTableProps) => {
       </Card>
 
       <p className="text-xs text-muted-foreground text-center">
-        Score = (Δ% Ticket × 0.70) + (Δ% Accept × 0.30)
+        Score = (Δ% Ticket × 0.70) + (Δ% Accept × 0.30) — Media cumulativa vs Baseline
       </p>
     </div>
   );

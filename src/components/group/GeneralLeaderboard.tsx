@@ -102,9 +102,9 @@ const GeneralLeaderboard = () => {
                           )}>
                             {clinic.score > 0 ? "+" : ""}{clinic.score.toFixed(1)}%
                           </p>
-                          {clinic.latest_period && (
+                          {clinic.months_count > 0 && (
                             <p className="text-xs text-muted-foreground">
-                              {clinic.latest_period}
+                              {clinic.months_count} {clinic.months_count === 1 ? 'mese' : 'mesi'}
                             </p>
                           )}
                         </div>
