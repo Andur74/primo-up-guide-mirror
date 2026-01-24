@@ -305,6 +305,7 @@ export type Database = {
       }
       egoless_monthly_themes: {
         Row: {
+          ai_prompt: string | null
           course_id: string | null
           created_at: string | null
           description: string | null
@@ -313,11 +314,16 @@ export type Database = {
           materials_url: string | null
           month_number: number
           pdf_path: string | null
+          quiz_auto_generation: boolean | null
+          quiz_day_of_week: number | null
+          quiz_duration_days: number | null
+          quiz_time_limit_minutes: number | null
           title: string
           updated_at: string | null
           year: number
         }
         Insert: {
+          ai_prompt?: string | null
           course_id?: string | null
           created_at?: string | null
           description?: string | null
@@ -326,11 +332,16 @@ export type Database = {
           materials_url?: string | null
           month_number: number
           pdf_path?: string | null
+          quiz_auto_generation?: boolean | null
+          quiz_day_of_week?: number | null
+          quiz_duration_days?: number | null
+          quiz_time_limit_minutes?: number | null
           title: string
           updated_at?: string | null
           year?: number
         }
         Update: {
+          ai_prompt?: string | null
           course_id?: string | null
           created_at?: string | null
           description?: string | null
@@ -339,6 +350,10 @@ export type Database = {
           materials_url?: string | null
           month_number?: number
           pdf_path?: string | null
+          quiz_auto_generation?: boolean | null
+          quiz_day_of_week?: number | null
+          quiz_duration_days?: number | null
+          quiz_time_limit_minutes?: number | null
           title?: string
           updated_at?: string | null
           year?: number
