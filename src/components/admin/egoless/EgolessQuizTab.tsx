@@ -172,7 +172,7 @@ const EgolessQuizTab = () => {
   const [viewingQuizId, setViewingQuizId] = useState<string | null>(null);
   const [questionsDialogOpen, setQuestionsDialogOpen] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [generatingScheduleId, setGeneratingScheduleId] = useState<string | null>(null);
+  
 
   const [formData, setFormData] = useState({
     title: "",
@@ -619,69 +619,110 @@ const EgolessQuizTab = () => {
     }
   };
 
-  // Generate quiz immediately from a schedule
-  const handleGenerateQuizFromSchedule = async (schedule: QuizSchedule) => {
-    setGeneratingScheduleId(schedule.id);
+  // Delete entire planning for selected theme/month/year
+  const handleDeleteAllPlanning = async () => {
+    if (!automationConfig.theme_id) {
+      toast({ title: "Seleziona un tema", variant: "destructive" });
+      return;
+    }
+
     try {
-      // Get theme info
-      const theme = themes?.find(t => t.id === schedule.theme_id);
-      if (!theme) throw new Error('Tema non trovato');
-
-      // First, create the quiz record
-      const { data: newQuiz, error: quizError } = await (supabase as any)
-        .from('egoless_quizzes')
-        .insert({
-          title: `Quiz ${theme.title} - Settimana ${schedule.week_number}`,
-          description: theme.description || '',
-          week_number: schedule.week_number,
-          month_number: schedule.month_number,
-          year: schedule.year,
-          theme_id: schedule.theme_id,
-          starts_at: schedule.scheduled_start,
-          ends_at: schedule.scheduled_end,
-          time_limit_minutes: (theme as any).quiz_time_limit_minutes || 10,
-          status: 'draft'
-        })
-        .select('id')
-        .single();
-
-      if (quizError) throw quizError;
-
-      // Generate questions with AI
-      const { data, error } = await supabase.functions.invoke('generate-quiz-questions', {
-        body: {
-          quiz_id: newQuiz.id,
-          theme_id: schedule.theme_id,
-          schedule_id: schedule.id
-        }
-      });
-
-      if (error) throw error;
-
-      // Update schedule with quiz_id
-      await (supabase as any)
+      // Get all schedules for the selected theme/month/year
+      const { data: schedulesToDelete, error: fetchError } = await (supabase as any)
         .from('egoless_quiz_schedule')
-        .update({ quiz_id: newQuiz.id, status: 'generated' })
-        .eq('id', schedule.id);
+        .select('id, quiz_id')
+        .eq('theme_id', automationConfig.theme_id)
+        .eq('month_number', automationConfig.month_number)
+        .eq('year', automationConfig.year);
+
+      if (fetchError) throw fetchError;
+
+      if (!schedulesToDelete || schedulesToDelete.length === 0) {
+        toast({ title: "Nessuna pianificazione da eliminare" });
+        return;
+      }
+
+      // Delete quizzes first (cascade will delete questions/answers)
+      const quizIds = schedulesToDelete
+        .filter((s: any) => s.quiz_id)
+        .map((s: any) => s.quiz_id);
+
+      if (quizIds.length > 0) {
+        const { error: quizDeleteError } = await (supabase as any)
+          .from('egoless_quizzes')
+          .delete()
+          .in('id', quizIds);
+
+        if (quizDeleteError) throw quizDeleteError;
+      }
+
+      // Delete schedules
+      const { error: scheduleDeleteError } = await (supabase as any)
+        .from('egoless_quiz_schedule')
+        .delete()
+        .eq('theme_id', automationConfig.theme_id)
+        .eq('month_number', automationConfig.month_number)
+        .eq('year', automationConfig.year);
+
+      if (scheduleDeleteError) throw scheduleDeleteError;
 
       toast({ 
-        title: "Quiz generato!", 
-        description: `${data.count} domande create. Clicca "Revisiona" per verificare.` 
+        title: "Pianificazione eliminata", 
+        description: `Eliminati ${schedulesToDelete.length} quiz pianificati` 
       });
 
       // Refresh data
-      queryClient.invalidateQueries({ queryKey: ['all-quiz-schedules'] });
+      refetchSchedules();
+      refetchAllSchedules();
       queryClient.invalidateQueries({ queryKey: ['quiz-schedules'] });
+      queryClient.invalidateQueries({ queryKey: ['all-quiz-schedules'] });
       queryClient.invalidateQueries({ queryKey: ['quizzes'] });
 
     } catch (error: any) {
       toast({ 
-        title: "Errore generazione", 
+        title: "Errore eliminazione", 
         description: error.message,
         variant: "destructive" 
       });
-    } finally {
-      setGeneratingScheduleId(null);
+    }
+  };
+
+  // Delete single schedule with its quiz
+  const handleDeleteSingleSchedule = async (schedule: QuizSchedule) => {
+    try {
+      // Delete quiz first if exists
+      if (schedule.quiz_id) {
+        const { error: quizDeleteError } = await (supabase as any)
+          .from('egoless_quizzes')
+          .delete()
+          .eq('id', schedule.quiz_id);
+
+        if (quizDeleteError) throw quizDeleteError;
+      }
+
+      // Delete schedule
+      const { error: scheduleDeleteError } = await (supabase as any)
+        .from('egoless_quiz_schedule')
+        .delete()
+        .eq('id', schedule.id);
+
+      if (scheduleDeleteError) throw scheduleDeleteError;
+
+      toast({ title: "Quiz eliminato" });
+
+      // Refresh data
+      refetchSchedules();
+      refetchAllSchedules();
+      queryClient.invalidateQueries({ queryKey: ['quiz-schedules'] });
+      queryClient.invalidateQueries({ queryKey: ['all-quiz-schedules'] });
+      queryClient.invalidateQueries({ queryKey: ['quizzes'] });
+
+    } catch (error: any) {
+      toast({ 
+        title: "Errore eliminazione", 
+        description: error.message,
+        variant: "destructive" 
+      });
     }
   };
 
@@ -1227,10 +1268,22 @@ STILE DOMANDE:
           {allSchedules && allSchedules.length > 0 && (
             <Card className="border-primary/30">
               <CardHeader className="pb-2">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <Calendar className="w-5 h-5 text-primary" />
-                  Panoramica Quiz Pianificati ({allSchedules.length} totali)
-                </CardTitle>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Calendar className="w-5 h-5 text-primary" />
+                    Panoramica Quiz Pianificati ({allSchedules.length} totali)
+                  </CardTitle>
+                  {automationConfig.theme_id && schedules && schedules.length > 0 && (
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={handleDeleteAllPlanning}
+                    >
+                      <Trash2 className="w-4 h-4 mr-2" />
+                      Elimina pianificazione {MONTHS[automationConfig.month_number - 1]}
+                    </Button>
+                  )}
+                </div>
               </CardHeader>
               <CardContent>
                 <Table>
@@ -1268,21 +1321,6 @@ STILE DOMANDE:
                         </TableCell>
                         <TableCell>
                           <div className="flex gap-1">
-                            {!schedule.quiz_id && schedule.status === 'pending' && (
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => handleGenerateQuizFromSchedule(schedule)}
-                                disabled={generatingScheduleId === schedule.id}
-                              >
-                                {generatingScheduleId === schedule.id ? (
-                                  <Loader2 className="w-3 h-3 animate-spin mr-1" />
-                                ) : (
-                                  <Sparkles className="w-3 h-3 mr-1" />
-                                )}
-                                Genera
-                              </Button>
-                            )}
                             {schedule.quiz_id && (
                               <Button
                                 variant="ghost"
@@ -1296,15 +1334,13 @@ STILE DOMANDE:
                                 Revisiona
                               </Button>
                             )}
-                            {schedule.status === 'pending' && (
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => handleCancelSchedule(schedule.id)}
-                              >
-                                <Trash2 className="w-3 h-3 text-destructive" />
-                              </Button>
-                            )}
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleDeleteSingleSchedule(schedule)}
+                            >
+                              <Trash2 className="w-3 h-3 text-destructive" />
+                            </Button>
                           </div>
                         </TableCell>
                       </TableRow>
