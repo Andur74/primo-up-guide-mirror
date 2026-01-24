@@ -13,6 +13,7 @@ import StoriesPreview from "@/components/stories/StoriesPreview";
 import EgolessAnnouncements from "@/components/home/EgolessAnnouncements";
 import QuizCard from "@/components/quiz/QuizCard";
 import UserQuizStatus from "@/components/quiz/UserQuizStatus";
+import QuizLeaderboard from "@/components/quiz/QuizLeaderboard";
 import { 
   Users, 
   Trophy, 
@@ -104,6 +105,9 @@ const EgolessHome = () => {
 
         {/* User Quiz Status */}
         <UserQuizStatus />
+
+        {/* Quiz Leaderboard - Top 10 */}
+        <QuizLeaderboard compact />
 
         {/* Notifications Banners */}
         <PushNotificationBanner />
