@@ -905,8 +905,16 @@ const EgolessQuizTab = () => {
                   Prompt AI Personalizzato
                 </Label>
                 <Textarea
+                  key={automationConfig.theme_id}
                   value={automationConfig.ai_prompt}
-                  onChange={e => setAutomationConfig({ ...automationConfig, ai_prompt: e.target.value })}
+                  onChange={e => setAutomationConfig(prev => ({ ...prev, ai_prompt: e.target.value }))}
+                  onPaste={e => {
+                    // Force update after paste
+                    setTimeout(() => {
+                      const target = e.target as HTMLTextAreaElement;
+                      setAutomationConfig(prev => ({ ...prev, ai_prompt: target.value }));
+                    }, 10);
+                  }}
                   placeholder={`Sei un esperto formatore commerciale per Clinic Manager di cliniche dentali.
 
 CONTESTO DEL MESE: "${selectedTheme?.title || 'Tema del mese'}"
@@ -917,7 +925,7 @@ CONTESTO DEL MESE: "${selectedTheme?.title || 'Tema del mese'}"
 STILE DOMANDE:
 - Situazioni reali (70% pratica, 30% teoria)
 - Mix difficoltà: 3 facili, 4 medie, 3 difficili`}
-                  rows={8}
+                  rows={10}
                   className="font-mono text-sm"
                 />
                 <p className="text-xs text-muted-foreground mt-1">
