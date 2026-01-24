@@ -916,144 +916,235 @@ const EgolessQuizTab = () => {
             </Dialog>
           </div>
 
-          {/* Quizzes Table */}
-          <Card>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Quiz</TableHead>
-                  <TableHead>Periodo</TableHead>
-                  <TableHead>Stato</TableHead>
-                  <TableHead>Partecipanti</TableHead>
-                  <TableHead className="text-right">Azioni</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {quizzes?.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={5} className="text-center text-muted-foreground">
-                      Nessun quiz creato
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  quizzes?.map(quiz => (
-                    <TableRow key={quiz.id}>
-                      <TableCell>
-                        <div>
-                          <p className="font-medium">{quiz.title}</p>
-                          <p className="text-xs text-muted-foreground">
-                            Sett. {quiz.week_number} - {MONTHS[quiz.month_number - 1]} {quiz.year}
-                          </p>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-sm">
-                        {format(new Date(quiz.starts_at), 'dd/MM HH:mm', { locale: it })} -<br />
-                        {format(new Date(quiz.ends_at), 'dd/MM HH:mm', { locale: it })}
-                      </TableCell>
-                      <TableCell>
-                        {getStatusBadge(quiz.status)}
-                        {quiz.is_ai_generated && (
-                          <Badge variant="outline" className="ml-1">
-                            <Sparkles className="w-3 h-3 mr-1" />
-                            AI
-                          </Badge>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => { setViewingQuizId(quiz.id); setShowAttempts(true); }}
-                        >
-                          <Users className="w-4 h-4 mr-1" />
-                          Vedi
-                        </Button>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          {/* Gestisci domande - sempre visibile per draft */}
-                          {quiz.status === 'draft' && (
-                            <>
+          {/* Quiz Manuali Table */}
+          {(() => {
+            const manualQuizzes = quizzes?.filter(q => !q.is_ai_generated) || [];
+            const plannedQuizzes = quizzes?.filter(q => q.is_ai_generated) || [];
+            
+            return (
+              <>
+                {/* Sezione Quiz Manuali */}
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-base flex items-center gap-2">
+                      <Brain className="w-4 h-4" />
+                      Quiz Manuali ({manualQuizzes.length})
+                    </CardTitle>
+                  </CardHeader>
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Quiz</TableHead>
+                        <TableHead>Periodo</TableHead>
+                        <TableHead>Stato</TableHead>
+                        <TableHead>Partecipanti</TableHead>
+                        <TableHead className="text-right">Azioni</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {manualQuizzes.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
+                            Nessun quiz manuale creato. Clicca "Nuovo Quiz" per crearne uno.
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        manualQuizzes.map(quiz => (
+                          <TableRow key={quiz.id}>
+                            <TableCell>
+                              <div>
+                                <p className="font-medium">{quiz.title}</p>
+                                <p className="text-xs text-muted-foreground">
+                                  Sett. {quiz.week_number} - {MONTHS[quiz.month_number - 1]} {quiz.year}
+                                </p>
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-sm">
+                              {format(new Date(quiz.starts_at), 'dd/MM HH:mm', { locale: it })} -<br />
+                              {format(new Date(quiz.ends_at), 'dd/MM HH:mm', { locale: it })}
+                            </TableCell>
+                            <TableCell>
+                              {getStatusBadge(quiz.status)}
+                            </TableCell>
+                            <TableCell>
                               <Button
                                 variant="ghost"
-                                size="icon"
-                                onClick={() => { setViewingQuizId(quiz.id); setQuestionsDialogOpen(true); }}
-                                title="Gestisci domande"
+                                size="sm"
+                                onClick={() => { setViewingQuizId(quiz.id); setShowAttempts(true); }}
                               >
-                                <Brain className="w-4 h-4" />
+                                <Users className="w-4 h-4 mr-1" />
+                                Vedi
                               </Button>
-                              {/* Attiva quiz - solo per quiz manuali (non pianificati/AI generati) */}
-                              {!quiz.is_ai_generated && (
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <div className="flex items-center justify-end gap-1">
+                                {/* Gestisci domande - sempre visibile */}
                                 <Button
                                   variant="ghost"
                                   size="icon"
-                                  onClick={() => handleStatusChange(quiz, 'active')}
-                                  title="Attiva quiz"
-                                  className="text-accent"
+                                  onClick={() => { setViewingQuizId(quiz.id); setQuestionsDialogOpen(true); }}
+                                  title="Gestisci domande"
                                 >
-                                  <Play className="w-4 h-4" />
+                                  <Brain className="w-4 h-4" />
                                 </Button>
-                              )}
-                            </>
-                          )}
-                          {/* Azioni per quiz attivi (solo notifiche e completamento) */}
-                          {quiz.status === 'active' && (
-                            <>
-                              {!quiz.notification_sent && (
+                                
+                                {/* Attiva quiz - solo per draft */}
+                                {quiz.status === 'draft' && (
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => handleStatusChange(quiz, 'active')}
+                                    title="Attiva quiz"
+                                    className="text-accent"
+                                  >
+                                    <Play className="w-4 h-4" />
+                                  </Button>
+                                )}
+                                
+                                {/* Quiz attivo - invia notifica e completa */}
+                                {quiz.status === 'active' && (
+                                  <>
+                                    {!quiz.notification_sent && (
+                                      <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        onClick={() => handleSendNotification(quiz)}
+                                        title="Invia notifica"
+                                        className="text-primary"
+                                      >
+                                        <Send className="w-4 h-4" />
+                                      </Button>
+                                    )}
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      onClick={() => handleStatusChange(quiz, 'completed')}
+                                      title="Completa quiz"
+                                    >
+                                      <CheckCircle className="w-4 h-4" />
+                                    </Button>
+                                  </>
+                                )}
+                                
+                                {/* Quiz completato - riporta in bozza */}
+                                {quiz.status === 'completed' && (
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => handleStatusChange(quiz, 'draft')}
+                                    title="Riporta in bozza"
+                                  >
+                                    <Edit className="w-4 h-4 text-muted-foreground" />
+                                  </Button>
+                                )}
+                                
+                                {/* Modifica ed elimina */}
                                 <Button
                                   variant="ghost"
                                   size="icon"
-                                  onClick={() => handleSendNotification(quiz)}
-                                  title="Invia notifica"
-                                  className="text-primary"
+                                  onClick={() => openEditDialog(quiz)}
+                                  title="Modifica"
                                 >
-                                  <Send className="w-4 h-4" />
+                                  <Edit className="w-4 h-4" />
                                 </Button>
-                              )}
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => setDeleteId(quiz.id)}
+                                  title="Elimina"
+                                >
+                                  <Trash2 className="w-4 h-4 text-destructive" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </Card>
+
+                {/* Sezione Quiz Pianificati (AI) */}
+                {plannedQuizzes.length > 0 && (
+                  <Card className="mt-4 border-primary/20">
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-base flex items-center gap-2">
+                        <Bot className="w-4 h-4 text-primary" />
+                        Quiz Pianificati / Automatici ({plannedQuizzes.length})
+                      </CardTitle>
+                    </CardHeader>
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Quiz</TableHead>
+                          <TableHead>Periodo</TableHead>
+                          <TableHead>Stato</TableHead>
+                          <TableHead>Partecipanti</TableHead>
+                          <TableHead className="text-right">Azioni</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {plannedQuizzes.map(quiz => (
+                          <TableRow key={quiz.id}>
+                            <TableCell>
+                              <div>
+                                <p className="font-medium">{quiz.title}</p>
+                                <p className="text-xs text-muted-foreground">
+                                  Sett. {quiz.week_number} - {MONTHS[quiz.month_number - 1]} {quiz.year}
+                                  <Badge variant="outline" className="ml-2 text-xs">
+                                    <Sparkles className="w-3 h-3 mr-1" />
+                                    Automatico
+                                  </Badge>
+                                </p>
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-sm">
+                              {format(new Date(quiz.starts_at), 'dd/MM HH:mm', { locale: it })} -<br />
+                              {format(new Date(quiz.ends_at), 'dd/MM HH:mm', { locale: it })}
+                            </TableCell>
+                            <TableCell>
+                              {getStatusBadge(quiz.status)}
+                            </TableCell>
+                            <TableCell>
                               <Button
                                 variant="ghost"
-                                size="icon"
-                                onClick={() => handleStatusChange(quiz, 'completed')}
-                                title="Completa quiz"
+                                size="sm"
+                                onClick={() => { setViewingQuizId(quiz.id); setShowAttempts(true); }}
                               >
-                                <CheckCircle className="w-4 h-4" />
+                                <Users className="w-4 h-4 mr-1" />
+                                Vedi
                               </Button>
-                            </>
-                          )}
-                          {/* Quiz completato - permetti di riportarlo in bozza */}
-                          {quiz.status === 'completed' && !quiz.is_ai_generated && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => handleStatusChange(quiz, 'draft')}
-                              title="Riporta in bozza"
-                            >
-                              <Edit className="w-4 h-4 text-muted-foreground" />
-                            </Button>
-                          )}
-                          {/* Modifica ed elimina sempre visibili */}
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openEditDialog(quiz)}
-                          >
-                            <Edit className="w-4 h-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => setDeleteId(quiz.id)}
-                          >
-                            <Trash2 className="w-4 h-4 text-destructive" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <div className="flex items-center justify-end gap-1">
+                                {/* Solo visualizza domande per quiz pianificati */}
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => { setViewingQuizId(quiz.id); setQuestionsDialogOpen(true); }}
+                                  title="Visualizza domande"
+                                >
+                                  <Eye className="w-4 h-4" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => setDeleteId(quiz.id)}
+                                  title="Elimina"
+                                >
+                                  <Trash2 className="w-4 h-4 text-destructive" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </Card>
                 )}
-              </TableBody>
-            </Table>
-          </Card>
+              </>
+            );
+          })()}
         </TabsContent>
 
         {/* Automation Tab */}
