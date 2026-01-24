@@ -558,6 +558,63 @@ export type Database = {
           },
         ]
       }
+      egoless_quiz_schedule: {
+        Row: {
+          created_at: string | null
+          id: string
+          month_number: number
+          quiz_id: string | null
+          scheduled_end: string
+          scheduled_start: string
+          status: string
+          theme_id: string
+          updated_at: string | null
+          week_number: number
+          year: number
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          month_number: number
+          quiz_id?: string | null
+          scheduled_end: string
+          scheduled_start: string
+          status?: string
+          theme_id: string
+          updated_at?: string | null
+          week_number: number
+          year?: number
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          month_number?: number
+          quiz_id?: string | null
+          scheduled_end?: string
+          scheduled_start?: string
+          status?: string
+          theme_id?: string
+          updated_at?: string | null
+          week_number?: number
+          year?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "egoless_quiz_schedule_quiz_id_fkey"
+            columns: ["quiz_id"]
+            isOneToOne: false
+            referencedRelation: "egoless_quizzes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "egoless_quiz_schedule_theme_id_fkey"
+            columns: ["theme_id"]
+            isOneToOne: false
+            referencedRelation: "egoless_monthly_themes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       egoless_quizzes: {
         Row: {
           created_at: string | null
