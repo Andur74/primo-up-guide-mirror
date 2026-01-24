@@ -21,12 +21,29 @@ export const useAMClinics = (overrideClinicIds?: string[]) => {
   const { user, clinics: userClinics, isLoading: authLoading } = useAuth();
   const { data: leaderboard, isLoading: leaderboardLoading } = useClinicLeaderboard();
 
-  // Use override clinic IDs if provided (admin view mode), otherwise use user's clinics
-  const clinicIds = overrideClinicIds || userClinics?.map(c => c.id) || [];
+  const authClinicIds = (userClinics || []).map(c => c.id).filter(Boolean);
+  const clinicIdsKey = (overrideClinicIds || authClinicIds).join(",");
 
   return useQuery({
-    queryKey: ['am-clinics', overrideClinicIds ? 'admin-view' : user?.id, clinicIds],
+    queryKey: ['am-clinics', overrideClinicIds ? 'admin-view' : user?.id, clinicIdsKey],
     queryFn: async () => {
+      // Determine clinic IDs
+      let clinicIds: string[] = [];
+      if (overrideClinicIds) {
+        clinicIds = overrideClinicIds;
+      } else if (authClinicIds.length > 0) {
+        clinicIds = authClinicIds;
+      } else if (user?.id) {
+        // Fallback: fetch directly from associations (more reliable if AuthContext hasn't loaded clinics yet)
+        const { data: assocIds, error: assocError } = await supabase
+          .from('user_clinic_associations')
+          .select('clinic_id')
+          .eq('user_id', user.id);
+
+        if (assocError) throw assocError;
+        clinicIds = (assocIds || []).map(r => r.clinic_id).filter(Boolean);
+      }
+
       if (!clinicIds.length) return [];
 
       // Get clinic details with CM
@@ -96,9 +113,9 @@ export const useAMClinics = (overrideClinicIds?: string[]) => {
         return a.rank - b.rank;
       });
     },
-    // Only enable when we have clinic IDs to fetch and leaderboard is ready
-    // If overrideClinicIds is provided, we don't need to wait for auth
-    enabled: clinicIds.length > 0 && !leaderboardLoading && (!!overrideClinicIds || !authLoading)
+    // If overrideClinicIds is provided, we can run immediately.
+    // Otherwise we run as soon as we have a user; clinic IDs can be fetched via fallback.
+    enabled: (overrideClinicIds ? overrideClinicIds.length > 0 : !!user?.id) && !leaderboardLoading && (!authLoading || !!overrideClinicIds)
   });
 };
 
