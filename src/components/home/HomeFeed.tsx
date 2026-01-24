@@ -3,7 +3,6 @@ import { GraduationCap, ArrowRight, CheckCircle2, MessageCircle } from "lucide-r
 import { Button } from "@/components/ui/button";
 import AcademyPost from "./AcademyPost";
 import DynamicPost from "./DynamicPost";
-import CreatePostFAB from "./CreatePostFAB";
 import { usePosts } from "@/hooks/usePosts";
 import { useToast } from "@/hooks/use-toast";
 import AppFeaturesCarousel from "./AppFeaturesCarousel";
@@ -24,9 +23,6 @@ const HomeFeed = () => {
 
   return (
     <div className="flex flex-col">
-      {/* FAB per creare post */}
-      <CreatePostFAB />
-
       {/* Carousel 1: Funzionalità App */}
       <AppFeaturesCarousel />
 

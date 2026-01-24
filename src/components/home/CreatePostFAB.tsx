@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { PenSquare } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { motion } from "framer-motion";
 import CreatePostDialog from "./CreatePostDialog";
 
 const CreatePostFAB = () => {
@@ -8,13 +8,14 @@ const CreatePostFAB = () => {
 
   return (
     <>
-      <Button
+      <motion.button
+        whileHover={{ scale: 1.05 }}
+        whileTap={{ scale: 0.95 }}
         onClick={() => setIsOpen(true)}
-        className="fixed bottom-20 right-4 z-40 h-14 w-14 rounded-full shadow-lg"
-        size="icon"
+        className="fixed bottom-24 right-4 z-50 h-12 w-12 rounded-full bg-primary text-primary-foreground shadow-lg flex items-center justify-center hover:shadow-xl transition-shadow"
       >
-        <PenSquare className="h-6 w-6" />
-      </Button>
+        <PenSquare className="h-5 w-5" />
+      </motion.button>
 
       <CreatePostDialog isOpen={isOpen} onClose={() => setIsOpen(false)} />
     </>
