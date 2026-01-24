@@ -136,33 +136,44 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Set up auth state listener FIRST
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, session) => {
+        // Keep the app in a loading state until we have refreshed role/clinics.
+        // This prevents pages (e.g. AM dashboard) from rendering with empty data
+        // due to race conditions right after login.
+        setIsLoading(true);
+
         setSession(session);
         setUser(session?.user ?? null);
         
         // Defer data fetching with setTimeout to avoid deadlock
         if (session?.user) {
           setTimeout(() => {
-            fetchUserData(session.user.id);
+            void fetchUserData(session.user.id).finally(() => {
+              setIsLoading(false);
+            });
           }, 0);
         } else {
           setProfile(null);
           setRole(null);
           setClinics([]);
+          setIsLoading(false);
         }
-        
-        setIsLoading(false);
       }
     );
 
     // THEN check for existing session
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    setIsLoading(true);
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
       setSession(session);
       setUser(session?.user ?? null);
-      
+
       if (session?.user) {
-        fetchUserData(session.user.id);
+        await fetchUserData(session.user.id);
+      } else {
+        setProfile(null);
+        setRole(null);
+        setClinics([]);
       }
-      
+
       setIsLoading(false);
     });
 
