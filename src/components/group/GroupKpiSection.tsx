@@ -14,6 +14,7 @@ import { TrendingUp, TrendingDown, Minus, Trophy, Target } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useClinicKpis, useGroupClinics, EgolessClinicKpi } from "@/hooks/useEgolessProgram";
 import KpiDataNote from "@/components/kpi/KpiDataNote";
+import CompanyKpiBanner from "@/components/kpi/CompanyKpiBanner";
 
 interface GroupKpiSectionProps {
   groupId: string;
@@ -210,30 +211,34 @@ const GroupKpiSection = ({ groupId }: GroupKpiSectionProps) => {
   const hasAnyData = clinicScores.some(c => c.baseline || c.monthsCount > 0);
 
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
-          <CardTitle className="text-base flex items-center gap-2">
-            <Target className="w-4 h-4 text-primary" />
-            KPI Gruppo
-          </CardTitle>
-          {hasAnyData && (
-            <div className="flex items-center gap-1 text-xs text-muted-foreground">
-              <Trophy className="w-3 h-3" />
-              Classifica
-            </div>
-          )}
-        </div>
-      </CardHeader>
-      <CardContent className="pt-0">
-        <KpiDataNote />
-        {!hasAnyData ? (
-          <div className="text-center py-6 text-muted-foreground">
-            <Target className="w-10 h-10 mx-auto mb-2 opacity-50" />
-            <p className="text-sm">Nessun dato KPI disponibile</p>
-            <p className="text-xs mt-1">I dati verranno mostrati dopo l'import</p>
+    <div className="space-y-4">
+      {/* Company-wide KPI Banner */}
+      <CompanyKpiBanner />
+
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-base flex items-center gap-2">
+              <Target className="w-4 h-4 text-primary" />
+              KPI Gruppo
+            </CardTitle>
+            {hasAnyData && (
+              <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                <Trophy className="w-3 h-3" />
+                Classifica
+              </div>
+            )}
           </div>
-        ) : (
+        </CardHeader>
+        <CardContent className="pt-0">
+          <KpiDataNote />
+          {!hasAnyData ? (
+            <div className="text-center py-6 text-muted-foreground">
+              <Target className="w-10 h-10 mx-auto mb-2 opacity-50" />
+              <p className="text-sm">Nessun dato KPI disponibile</p>
+              <p className="text-xs mt-1">I dati verranno mostrati dopo l'import</p>
+            </div>
+          ) : (
           <>
             <div className="overflow-x-auto -mx-4 sm:mx-0">
               <Table>
@@ -280,6 +285,7 @@ const GroupKpiSection = ({ groupId }: GroupKpiSectionProps) => {
         )}
       </CardContent>
     </Card>
+  </div>
   );
 };
 

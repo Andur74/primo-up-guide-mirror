@@ -22,6 +22,7 @@ import { Plus, Loader2, Upload, Download, FileSpreadsheet, AlertTriangle, CheckC
 import { parseKpiExcel, generateKpiTemplate, matchClinicsWithDatabase, ImportedKpi } from "@/lib/kpiExcelImport";
 import { KpiScostamentoTable } from "./KpiScostamentoTable";
 import { KpiMonthTable } from "./KpiMonthTable";
+import CompanyKpiBanner from "@/components/kpi/CompanyKpiBanner";
 
 const MONTHS = [
   "Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno",
@@ -336,6 +337,9 @@ const EgolessKpiTab = () => {
 
   return (
     <div className="space-y-4">
+      {/* Company-wide KPI Summary */}
+      <CompanyKpiBanner />
+
       {/* Actions */}
       <div className="flex flex-wrap gap-4 items-center justify-end">
         <Button variant="outline" onClick={() => setIsImportDialogOpen(true)}>

@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import KpiDataNote from "@/components/kpi/KpiDataNote";
+import CompanyKpiBanner from "@/components/kpi/CompanyKpiBanner";
 
 const getRankIcon = (rank: number) => {
   switch (rank) {
@@ -39,6 +40,9 @@ const GeneralLeaderboard = () => {
 
   return (
     <div className="flex flex-col h-full">
+      <div className="px-4 pt-4">
+        <CompanyKpiBanner compact className="mb-3" />
+      </div>
       <KpiDataNote />
       
       <Tabs defaultValue="clinics" className="flex-1 flex flex-col">
