@@ -57,11 +57,11 @@ const BottomNav = () => {
           const isActive = location.pathname === item.to;
           const Icon = item.icon;
           return (
-            <NavLink 
-              key={item.to} 
-              to={item.to} 
-              className="relative flex flex-col items-center justify-center flex-1 h-full py-2 group"
-            >
+              <NavLink 
+                key={item.to} 
+                to={item.to} 
+                className="relative flex flex-col items-center justify-start flex-1 h-full pt-2 pb-1 group"
+              >
               <div className="relative">
                 {isActive && (
                   <motion.div 
