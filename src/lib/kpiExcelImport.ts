@@ -100,8 +100,27 @@ const parsePercentageValue = (value: unknown): number | null => {
 };
 
 /**
+ * Parse integer/numeric value for counts like #OV
+ */
+const parseIntegerValue = (value: unknown): number | null => {
+  if (value === null || value === undefined || value === '') return null;
+  
+  if (typeof value === 'number') {
+    return isNaN(value) ? null : value;
+  }
+  
+  let strValue = String(value).trim();
+  // Remove any formatting
+  strValue = strValue.replace(/[^\d.-]/g, '');
+  
+  const parsed = parseFloat(strValue);
+  return isNaN(parsed) ? null : parsed;
+};
+
+/**
  * Parse an Excel file containing KPI data
- * Expected columns: Nome Clinica, Ticket Acc/Ticket Medio, Acc Medio PV Pdc/Accept PV
+ * Expected columns: Nome Clinica, Ftt, # OV, Acc Medio PV Fatt
+ * Ticket Fatturato is CALCULATED as: Ftt / #OV
  */
 export const parseKpiExcel = async (file: File): Promise<KpiImportResult> => {
   const errors: string[] = [];
@@ -134,9 +153,14 @@ export const parseKpiExcel = async (file: File): Promise<KpiImportResult> => {
       h === 'nome clinica'
     );
     
-    // Ticket Fatturato column: exact match "ticket ftt"
-    const ticketColIndex = headers.findIndex(h => 
-      h === 'ticket ftt'
+    // Ftt column (fatturato) for calculating Ticket Fatturato
+    const fttColIndex = headers.findIndex(h => 
+      h === 'ftt'
+    );
+    
+    // # OV column (opportunità di vendita) for calculating Ticket Fatturato
+    const ovColIndex = headers.findIndex(h => 
+      h === '# ov'
     );
     
     // Accept PV column: exact match "acc medio pv fatt"
@@ -153,8 +177,12 @@ export const parseKpiExcel = async (file: File): Promise<KpiImportResult> => {
       };
     }
 
-    if (ticketColIndex === -1) {
-      warnings.push('Colonna "Ticket Ftt" non trovata (nome esatto richiesto). I valori Ticket Fatturato saranno vuoti.');
+    if (fttColIndex === -1) {
+      warnings.push('Colonna "Ftt" non trovata (nome esatto richiesto). I valori Ticket Fatturato saranno vuoti.');
+    }
+
+    if (ovColIndex === -1) {
+      warnings.push('Colonna "# OV" non trovata (nome esatto richiesto). I valori Ticket Fatturato saranno vuoti.');
     }
 
     if (acceptColIndex === -1) {
@@ -188,12 +216,17 @@ export const parseKpiExcel = async (file: File): Promise<KpiImportResult> => {
         acceptPv: null
       };
 
-      if (ticketColIndex !== -1 && row[ticketColIndex] !== undefined) {
-        const ticketValue = parseCurrencyValue(row[ticketColIndex]);
-        if (ticketValue !== null) {
-          kpi.ticketFatturato = ticketValue;
-        } else if (row[ticketColIndex] !== null && row[ticketColIndex] !== '') {
-          warnings.push(`Riga ${i + 1}: Valore Ticket Ftt "${row[ticketColIndex]}" non valido`);
+      // Calculate Ticket Fatturato = Ftt / #OV
+      if (fttColIndex !== -1 && ovColIndex !== -1) {
+        const fttValue = parseCurrencyValue(row[fttColIndex]);
+        const ovValue = parseIntegerValue(row[ovColIndex]);
+        
+        if (fttValue !== null && ovValue !== null && ovValue > 0) {
+          kpi.ticketFatturato = fttValue / ovValue;
+        } else if (fttValue !== null && (ovValue === null || ovValue === 0)) {
+          warnings.push(`Riga ${i + 1}: Impossibile calcolare Ticket Ftt - # OV mancante o zero`);
+        } else if (fttValue === null && ovValue !== null) {
+          warnings.push(`Riga ${i + 1}: Impossibile calcolare Ticket Ftt - Ftt mancante`);
         }
       }
 
@@ -236,10 +269,10 @@ export const parseKpiExcel = async (file: File): Promise<KpiImportResult> => {
  */
 export const generateKpiTemplate = (): Blob => {
   const data = [
-    ['Nome Clinica', 'Ticket Ftt', 'Acc Medio PV Fatt'],
-    ['ALBA', '€ 715', '65.63%'],
-    ['ROMA', '€ 520', '72.50%'],
-    ['MILANO', '€ 890', '68.00%'],
+    ['Nome Clinica', 'Ftt', '# OV', 'Acc Medio PV Fatt'],
+    ['ALBA', '€ 23.754', '29', '44.83%'],
+    ['ROMA', '€ 15.000', '25', '52.00%'],
+    ['MILANO', '€ 32.500', '40', '68.00%'],
   ];
 
   const worksheet = XLSX.utils.aoa_to_sheet(data);
@@ -247,8 +280,9 @@ export const generateKpiTemplate = (): Blob => {
   // Set column widths
   worksheet['!cols'] = [
     { wch: 25 }, // Nome Clinica
-    { wch: 15 }, // Ticket Ftt
-    { wch: 20 }, // Acc Medio PV Pdc
+    { wch: 15 }, // Ftt
+    { wch: 10 }, // # OV
+    { wch: 20 }, // Acc Medio PV Fatt
   ];
   
   const workbook = XLSX.utils.book_new();
