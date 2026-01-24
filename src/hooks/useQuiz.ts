@@ -202,18 +202,32 @@ export const useQuizLeaderboard = (monthNumber?: number, year?: number) => {
   return useQuery({
     queryKey: ['quiz-leaderboard', month, y],
     queryFn: async () => {
-      const { data, error } = await supabase
+      // First get the stats
+      const { data: stats, error: statsError } = await supabase
         .from('egoless_user_quiz_stats')
-        .select(`
-          *,
-          profiles:user_id (first_name, last_name, email)
-        `)
+        .select('*')
         .eq('month_number', month)
         .eq('year', y)
         .order('total_points', { ascending: false });
 
-      if (error) throw error;
-      return data;
+      if (statsError) throw statsError;
+      if (!stats || stats.length === 0) return [];
+
+      // Then get profiles for these users
+      const userIds = stats.map(s => s.user_id);
+      const { data: profiles, error: profilesError } = await supabase
+        .from('profiles')
+        .select('id, first_name, last_name, email')
+        .in('id', userIds);
+
+      if (profilesError) throw profilesError;
+
+      // Merge the data
+      const profilesMap = new Map(profiles?.map(p => [p.id, p]) || []);
+      return stats.map(stat => ({
+        ...stat,
+        profiles: profilesMap.get(stat.user_id) || null
+      }));
     },
   });
 };
@@ -225,17 +239,31 @@ export const useQuizAttempts = (quizId: string | undefined) => {
     queryFn: async () => {
       if (!quizId) return [];
 
-      const { data, error } = await supabase
+      // First get the attempts
+      const { data: attempts, error: attemptsError } = await supabase
         .from('egoless_quiz_attempts')
-        .select(`
-          *,
-          profiles:user_id (first_name, last_name, email)
-        `)
+        .select('*')
         .eq('quiz_id', quizId)
         .order('score', { ascending: false });
 
-      if (error) throw error;
-      return data;
+      if (attemptsError) throw attemptsError;
+      if (!attempts || attempts.length === 0) return [];
+
+      // Then get profiles for these users
+      const userIds = attempts.map(a => a.user_id);
+      const { data: profiles, error: profilesError } = await supabase
+        .from('profiles')
+        .select('id, first_name, last_name, email')
+        .in('id', userIds);
+
+      if (profilesError) throw profilesError;
+
+      // Merge the data
+      const profilesMap = new Map(profiles?.map(p => [p.id, p]) || []);
+      return attempts.map(attempt => ({
+        ...attempt,
+        profiles: profilesMap.get(attempt.user_id) || null
+      }));
     },
     enabled: !!quizId,
   });
