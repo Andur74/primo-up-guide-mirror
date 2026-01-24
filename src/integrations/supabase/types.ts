@@ -383,6 +383,234 @@ export type Database = {
         }
         Relationships: []
       }
+      egoless_quiz_answers: {
+        Row: {
+          answer_order: number
+          answer_text: string
+          created_at: string | null
+          id: string
+          is_correct: boolean | null
+          question_id: string
+        }
+        Insert: {
+          answer_order?: number
+          answer_text: string
+          created_at?: string | null
+          id?: string
+          is_correct?: boolean | null
+          question_id: string
+        }
+        Update: {
+          answer_order?: number
+          answer_text?: string
+          created_at?: string | null
+          id?: string
+          is_correct?: boolean | null
+          question_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "egoless_quiz_answers_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "egoless_quiz_questions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      egoless_quiz_attempts: {
+        Row: {
+          completed_at: string | null
+          id: string
+          max_score: number | null
+          quiz_id: string
+          score: number | null
+          started_at: string | null
+          time_taken_seconds: number | null
+          user_id: string
+        }
+        Insert: {
+          completed_at?: string | null
+          id?: string
+          max_score?: number | null
+          quiz_id: string
+          score?: number | null
+          started_at?: string | null
+          time_taken_seconds?: number | null
+          user_id: string
+        }
+        Update: {
+          completed_at?: string | null
+          id?: string
+          max_score?: number | null
+          quiz_id?: string
+          score?: number | null
+          started_at?: string | null
+          time_taken_seconds?: number | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "egoless_quiz_attempts_quiz_id_fkey"
+            columns: ["quiz_id"]
+            isOneToOne: false
+            referencedRelation: "egoless_quizzes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      egoless_quiz_questions: {
+        Row: {
+          created_at: string | null
+          id: string
+          points: number | null
+          question_order: number
+          question_text: string
+          quiz_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          points?: number | null
+          question_order?: number
+          question_text: string
+          quiz_id: string
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          points?: number | null
+          question_order?: number
+          question_text?: string
+          quiz_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "egoless_quiz_questions_quiz_id_fkey"
+            columns: ["quiz_id"]
+            isOneToOne: false
+            referencedRelation: "egoless_quizzes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      egoless_quiz_responses: {
+        Row: {
+          answered_at: string | null
+          attempt_id: string
+          id: string
+          is_correct: boolean | null
+          question_id: string
+          selected_answer_id: string | null
+        }
+        Insert: {
+          answered_at?: string | null
+          attempt_id: string
+          id?: string
+          is_correct?: boolean | null
+          question_id: string
+          selected_answer_id?: string | null
+        }
+        Update: {
+          answered_at?: string | null
+          attempt_id?: string
+          id?: string
+          is_correct?: boolean | null
+          question_id?: string
+          selected_answer_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "egoless_quiz_responses_attempt_id_fkey"
+            columns: ["attempt_id"]
+            isOneToOne: false
+            referencedRelation: "egoless_quiz_attempts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "egoless_quiz_responses_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "egoless_quiz_questions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "egoless_quiz_responses_selected_answer_id_fkey"
+            columns: ["selected_answer_id"]
+            isOneToOne: false
+            referencedRelation: "egoless_quiz_answers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      egoless_quizzes: {
+        Row: {
+          created_at: string | null
+          created_by: string | null
+          description: string | null
+          ends_at: string
+          id: string
+          is_ai_generated: boolean | null
+          month_number: number
+          notification_sent: boolean | null
+          results_published: boolean | null
+          starts_at: string
+          status: string
+          theme_id: string | null
+          time_limit_minutes: number | null
+          title: string
+          updated_at: string | null
+          week_number: number
+          year: number
+        }
+        Insert: {
+          created_at?: string | null
+          created_by?: string | null
+          description?: string | null
+          ends_at: string
+          id?: string
+          is_ai_generated?: boolean | null
+          month_number: number
+          notification_sent?: boolean | null
+          results_published?: boolean | null
+          starts_at: string
+          status?: string
+          theme_id?: string | null
+          time_limit_minutes?: number | null
+          title: string
+          updated_at?: string | null
+          week_number: number
+          year?: number
+        }
+        Update: {
+          created_at?: string | null
+          created_by?: string | null
+          description?: string | null
+          ends_at?: string
+          id?: string
+          is_ai_generated?: boolean | null
+          month_number?: number
+          notification_sent?: boolean | null
+          results_published?: boolean | null
+          starts_at?: string
+          status?: string
+          theme_id?: string | null
+          time_limit_minutes?: number | null
+          title?: string
+          updated_at?: string | null
+          week_number?: number
+          year?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "egoless_quizzes_theme_id_fkey"
+            columns: ["theme_id"]
+            isOneToOne: false
+            referencedRelation: "egoless_monthly_themes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       egoless_roleplay_sessions: {
         Row: {
           created_at: string | null
@@ -508,6 +736,45 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      egoless_user_quiz_stats: {
+        Row: {
+          current_status: string | null
+          id: string
+          is_monthly_winner: boolean | null
+          month_number: number
+          prize_awarded: boolean | null
+          quizzes_completed: number | null
+          total_points: number | null
+          updated_at: string | null
+          user_id: string
+          year: number
+        }
+        Insert: {
+          current_status?: string | null
+          id?: string
+          is_monthly_winner?: boolean | null
+          month_number: number
+          prize_awarded?: boolean | null
+          quizzes_completed?: number | null
+          total_points?: number | null
+          updated_at?: string | null
+          user_id: string
+          year?: number
+        }
+        Update: {
+          current_status?: string | null
+          id?: string
+          is_monthly_winner?: boolean | null
+          month_number?: number
+          prize_awarded?: boolean | null
+          quizzes_completed?: number | null
+          total_points?: number | null
+          updated_at?: string | null
+          user_id?: string
+          year?: number
+        }
+        Relationships: []
       }
       email_schedules: {
         Row: {
