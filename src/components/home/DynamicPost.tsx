@@ -1,12 +1,16 @@
+import { useState } from "react";
 import { motion } from "framer-motion";
-import { BadgeCheck, Pin, Heart, Sparkles } from "lucide-react";
+import { BadgeCheck, Pin, Heart, Sparkles, MessageCircle, Trash2 } from "lucide-react";
 import { formatDistanceToNow, differenceInHours } from "date-fns";
 import { it } from "date-fns/locale";
 import logoPCA from "@/assets/logo-pca.png";
 import type { Tables } from "@/integrations/supabase/types";
 import { usePostLikes } from "@/hooks/usePostLikes";
+import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import PostComments from "./PostComments";
 
 interface PostAuthor {
   first_name: string | null;
@@ -16,13 +20,18 @@ interface PostAuthor {
 interface DynamicPostProps {
   post: Tables<"posts"> & { 
     likes_count?: number;
+    comments_count?: number;
     author?: PostAuthor | null;
     author_role?: string | null;
+    author_clinic?: string | null;
   };
+  onDelete?: (id: string) => void;
 }
 
-const DynamicPost = ({ post }: DynamicPostProps) => {
+const DynamicPost = ({ post, onDelete }: DynamicPostProps) => {
   const { hasLiked, toggleLike, isLoading } = usePostLikes(post.id);
+  const { user, isAdmin } = useAuth();
+  const [showComments, setShowComments] = useState(false);
   
   const timestamp = post.created_at
     ? formatDistanceToNow(new Date(post.created_at), { addSuffix: true, locale: it })
@@ -34,13 +43,17 @@ const DynamicPost = ({ post }: DynamicPostProps) => {
     : false;
 
   const likesCount = (post as any).likes_count ?? 0;
+  const commentsCount = (post as any).comments_count ?? 0;
 
-  // Determine if post is from admin (show PCA branding) or from tutor (show author name)
-  const isAdminPost = post.author_role === 'admin' || !post.author_id;
+  // Determine if post is from admin/tutor (show PCA branding) or from user
+  const isOfficialPost = post.author_role === 'admin' || post.author_role === 'tutor' || !post.author_id;
   const authorName = post.author 
     ? `${post.author.first_name || ''} ${post.author.last_name || ''}`.trim() || 'Utente'
     : 'Primo Caredent Academy';
-  const displayName = isAdminPost ? 'Primo Caredent Academy' : authorName;
+  const displayName = isOfficialPost ? 'Primo Caredent Academy' : authorName;
+  
+  // Check if current user can delete this post
+  const canDelete = user?.id === post.author_id || isAdmin;
 
   return (
     <motion.article
@@ -54,7 +67,7 @@ const DynamicPost = ({ post }: DynamicPostProps) => {
       <div className="flex items-center gap-2 px-3 py-2">
         <div className="w-8 h-8 rounded-full bg-white p-0.5 flex-shrink-0 shadow-sm border border-border/30">
           <div className="w-full h-full rounded-full bg-white flex items-center justify-center overflow-hidden">
-            {isAdminPost ? (
+            {isOfficialPost ? (
               <img
                 src={logoPCA}
                 alt="Primo Caredent Academy"
@@ -72,7 +85,7 @@ const DynamicPost = ({ post }: DynamicPostProps) => {
             <span className="font-semibold text-xs text-foreground truncate">
               {displayName}
             </span>
-            {isAdminPost && (
+            {isOfficialPost && (
               <BadgeCheck className="h-3.5 w-3.5 text-primary flex-shrink-0" />
             )}
             {post.is_pinned && (
@@ -88,8 +101,25 @@ const DynamicPost = ({ post }: DynamicPostProps) => {
               </Badge>
             )}
           </div>
-          <span className="text-[10px] text-muted-foreground">{timestamp}</span>
+          <div className="flex items-center gap-1.5">
+            <span className="text-[10px] text-muted-foreground">{timestamp}</span>
+            {!isOfficialPost && (post as any).author_clinic && (
+              <Badge variant="outline" className="text-[9px] px-1 py-0 h-3.5">
+                {(post as any).author_clinic}
+              </Badge>
+            )}
+          </div>
         </div>
+        {canDelete && onDelete && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 text-muted-foreground hover:text-destructive"
+            onClick={() => onDelete(post.id)}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </Button>
+        )}
       </div>
 
       {/* Media Content */}
@@ -123,8 +153,8 @@ const DynamicPost = ({ post }: DynamicPostProps) => {
         </div>
       )}
 
-      {/* Like Actions */}
-      <div className="flex items-center gap-3 px-3 py-2 border-b border-border/50">
+      {/* Like & Comment Actions */}
+      <div className="flex items-center gap-4 px-3 py-2 border-b border-border/50">
         <button
           onClick={toggleLike}
           disabled={isLoading}
@@ -143,7 +173,25 @@ const DynamicPost = ({ post }: DynamicPostProps) => {
             <span className="text-xs font-medium">{likesCount}</span>
           )}
         </button>
+        
+        <button
+          onClick={() => setShowComments(true)}
+          className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground transition-all active:scale-90"
+        >
+          <MessageCircle className="h-5 w-5" />
+          {commentsCount > 0 && (
+            <span className="text-xs font-medium">{commentsCount}</span>
+          )}
+        </button>
       </div>
+
+      {/* Comments Sheet */}
+      <PostComments 
+        postId={post.id} 
+        isOpen={showComments} 
+        onClose={() => setShowComments(false)}
+        postTitle={post.title}
+      />
 
       {/* Text Content */}
       <div className="px-3 py-2 space-y-1">

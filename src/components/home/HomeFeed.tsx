@@ -3,15 +3,30 @@ import { GraduationCap, ArrowRight, CheckCircle2, MessageCircle } from "lucide-r
 import { Button } from "@/components/ui/button";
 import AcademyPost from "./AcademyPost";
 import DynamicPost from "./DynamicPost";
+import CreatePostFAB from "./CreatePostFAB";
 import { usePosts } from "@/hooks/usePosts";
+import { useToast } from "@/hooks/use-toast";
 import AppFeaturesCarousel from "./AppFeaturesCarousel";
 import MonthlyThemeCarousel from "./MonthlyThemeCarousel";
 
 const HomeFeed = () => {
-  const { posts } = usePosts();
+  const { posts, deletePost } = usePosts();
+  const { toast } = useToast();
+
+  const handleDeletePost = async (id: string) => {
+    try {
+      await deletePost.mutateAsync(id);
+      toast({ title: "Post eliminato" });
+    } catch (error) {
+      toast({ title: "Errore eliminazione", variant: "destructive" });
+    }
+  };
 
   return (
     <div className="flex flex-col">
+      {/* FAB per creare post */}
+      <CreatePostFAB />
+
       {/* Carousel 1: Funzionalità App */}
       <AppFeaturesCarousel />
 
@@ -20,7 +35,7 @@ const HomeFeed = () => {
 
       {/* Dynamic Posts from Database */}
       {posts.map((post) => (
-        <DynamicPost key={post.id} post={post} />
+        <DynamicPost key={post.id} post={post} onDelete={handleDeletePost} />
       ))}
 
       {/* Post Tutorial */}
