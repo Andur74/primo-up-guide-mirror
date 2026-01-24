@@ -25,6 +25,7 @@ Deno.serve(async (req) => {
     const results = {
       roleplayReminders24h: { sent: 0, failed: 0 },
       roleplayReminders7d: { sent: 0, failed: 0 },
+      preSurveys7d: { sent: 0, failed: 0 },
       themeNotifications: { sent: 0, failed: 0 },
     };
 
@@ -170,7 +171,42 @@ Deno.serve(async (req) => {
       }
     }
 
-    // === 3. MONTHLY THEME NOTIFICATION (1st of month) ===
+    // === 3. PRE-SURVEY AUTOMATION (7 days before) ===
+    console.log('Checking for sessions needing pre-survey (7 days before)...');
+    
+    const { data: sessionsForSurvey } = await supabase
+      .from('egoless_roleplay_sessions')
+      .select('*')
+      .gte('scheduled_date', sevenDaysStart.toISOString())
+      .lte('scheduled_date', sevenDaysEnd.toISOString())
+      .eq('status', 'scheduled')
+      .is('survey_sent_at', null);
+
+    if (sessionsForSurvey && sessionsForSurvey.length > 0) {
+      console.log(`Found ${sessionsForSurvey.length} sessions for pre-survey sending`);
+
+      for (const session of sessionsForSurvey) {
+        try {
+          // Invoke the send-roleplay-survey function
+          const { error: invokeError } = await supabase.functions.invoke('send-roleplay-survey', {
+            body: { session_id: session.id }
+          });
+
+          if (invokeError) {
+            console.error(`Failed to send pre-survey for session ${session.id}:`, invokeError);
+            results.preSurveys7d.failed++;
+          } else {
+            console.log(`Pre-survey sent for session ${session.id}`);
+            results.preSurveys7d.sent++;
+          }
+        } catch (err) {
+          console.error(`Error sending pre-survey for session ${session.id}:`, err);
+          results.preSurveys7d.failed++;
+        }
+      }
+    }
+
+    // === 4. MONTHLY THEME NOTIFICATION (1st of month) ===
     if (now.getDate() === 1) {
       console.log('First day of month - checking for new theme...');
       const currentMonth = now.getMonth() + 1;
