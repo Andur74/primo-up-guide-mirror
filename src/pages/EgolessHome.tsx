@@ -12,6 +12,7 @@ import InstallAppBanner from "@/components/home/InstallAppBanner";
 import PushNotificationBanner from "@/components/home/PushNotificationBanner";
 import StoriesPreview from "@/components/stories/StoriesPreview";
 import EgolessAnnouncements from "@/components/home/EgolessAnnouncements";
+import CreatePostFAB from "@/components/home/CreatePostFAB";
 import QuizCard from "@/components/quiz/QuizCard";
 import UserQuizStatus from "@/components/quiz/UserQuizStatus";
 import QuizLeaderboard from "@/components/quiz/QuizLeaderboard";
@@ -55,6 +56,9 @@ const EgolessHome = () => {
 
   return (
     <div className="flex flex-col min-h-full pb-20">
+      {/* CTA: crea un post */}
+      <CreatePostFAB />
+
       {/* Stories Section */}
       <StoriesPreview />
 
