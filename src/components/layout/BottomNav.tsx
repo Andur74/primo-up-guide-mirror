@@ -23,7 +23,7 @@ const BottomNav = () => {
     {
       to: "/group",
       icon: Users,
-      label: "Gruppo"
+      label: "Gruppo e Classifiche"
     },
     {
       to: "/leaderboard",
