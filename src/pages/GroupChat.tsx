@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
+import { useSearchParams } from "react-router-dom";
 import { useUserEgolessGroup } from "@/hooks/useEgolessProgram";
 import { useGroupMessages, usePinnedMessage, useSendMessage, useTogglePinMessage } from "@/hooks/useGroupChat";
 import { Button } from "@/components/ui/button";
@@ -30,14 +31,19 @@ import GeneralLeaderboard from "@/components/group/GeneralLeaderboard";
 
 const GroupChat = () => {
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
   const { data: userGroup, isLoading: groupLoading } = useUserEgolessGroup();
   const { data: messages, isLoading: messagesLoading } = useGroupMessages(userGroup?.id);
   const { data: pinnedMessage } = usePinnedMessage(userGroup?.id);
   const sendMessage = useSendMessage();
   const togglePin = useTogglePinMessage();
 
-  // KPI is now the default tab
-  const [activeTab, setActiveTab] = useState("kpi");
+  // Get tab from URL or default to "kpi"
+  const tabFromUrl = searchParams.get("tab");
+  const validTabs = ["kpi", "clinics", "meetings", "chat", "ranking"];
+  const initialTab = tabFromUrl && validTabs.includes(tabFromUrl) ? tabFromUrl : "kpi";
+  
+  const [activeTab, setActiveTab] = useState(initialTab);
   const [newMessage, setNewMessage] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
