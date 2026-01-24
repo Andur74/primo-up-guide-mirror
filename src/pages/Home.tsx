@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import StoriesPreview from "@/components/stories/StoriesPreview";
 import HomeVideoPreview from "@/components/feed/HomeVideoPreview";
 import AddVideoButton from "@/components/feed/AddVideoButton";
+import CreatePostFAB from "@/components/home/CreatePostFAB";
 import HomeFeed from "@/components/home/HomeFeed";
 import EmptyFeedContent from "@/components/home/EmptyFeedContent";
 import UserDashboard from "@/components/home/UserDashboard";
@@ -33,7 +34,10 @@ const Home = () => {
   };
 
   return (
-    <div className="flex flex-col min-h-full">
+    <div className="flex flex-col min-h-full relative">
+      {/* FAB per creare post - fuori dal container scrollabile */}
+      <CreatePostFAB />
+
       {/* Header fisso con stories */}
       <div className="sticky top-0 z-20 bg-background border-b border-border">
         {/* Stories sempre visibili */}
