@@ -44,28 +44,36 @@ export const useAMClinics = (overrideClinicIds?: string[]) => {
           console.error('[useAMClinics] RLS blocked user_clinic_associations:', assocError, { userId: user.id });
           throw assocError;
         }
-        console.log('[useAMClinics] Fetched clinic IDs:', assocIds?.length || 0, 'for user', user.id);
         clinicIds = (assocIds || []).map(r => r.clinic_id).filter(Boolean);
       }
 
       if (!clinicIds.length) return [];
 
-      // Get clinic details with CM
+      // Get clinic details (do NOT join profiles via FK hint: the relationship may not exist in schema cache)
       const { data: clinicsData, error: clinicsError } = await supabase
         .from('clinics')
-        .select(`
-          id,
-          name,
-          cm_id,
-          cm:profiles!clinics_cm_id_fkey (
-            id,
-            first_name,
-            last_name
-          )
-        `)
+        .select('id, name, cm_id')
         .in('id', clinicIds);
 
       if (clinicsError) throw clinicsError;
+
+      // Fetch CM profiles in a separate query (avoids relying on FK relationships)
+      const cmIds = Array.from(
+        new Set((clinicsData || []).map(c => c.cm_id).filter((id): id is string => !!id))
+      );
+
+      const { data: cmProfiles, error: cmError } = cmIds.length
+        ? await supabase
+            .from('profiles')
+            .select('id, first_name, last_name')
+            .in('id', cmIds)
+        : { data: [], error: null };
+
+      if (cmError) throw cmError;
+
+      const cmById = new Map(
+        (cmProfiles || []).map(p => [p.id, { first_name: p.first_name, last_name: p.last_name }])
+      );
 
       // Get group assignments
       const { data: groupAssignments, error: groupError } = await supabase
@@ -86,10 +94,8 @@ export const useAMClinics = (overrideClinicIds?: string[]) => {
         const groupAssignment = groupAssignments?.find(g => g.clinic_id === clinic.id);
         const leaderboardEntry = leaderboard?.find(l => l.clinic_id === clinic.id);
 
-        // cm is an array, get first item
-        const cmArray = clinic.cm as unknown as Array<{ id: string; first_name: string | null; last_name: string | null }> | null;
-        const cmProfile = cmArray?.[0] || null;
-        const cmName = cmProfile 
+        const cmProfile = clinic.cm_id ? cmById.get(clinic.cm_id) : null;
+        const cmName = cmProfile
           ? `${cmProfile.first_name || ''} ${cmProfile.last_name || ''}`.trim() || null
           : null;
 
