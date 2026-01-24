@@ -70,26 +70,26 @@ const EgolessHome = () => {
           )}
         </div>
 
-        {/* Program Status Card */}
+        {/* Program Status Card - Compact */}
         {programLoading ? (
-          <Skeleton className="h-24 w-full rounded-xl" />
+          <Skeleton className="h-16 w-full rounded-lg" />
         ) : program ? (
           <Card className="border-primary/20 bg-card/80 backdrop-blur">
-            <CardContent className="pt-4">
+            <CardContent className="py-3 px-4">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center">
-                    <Target className="w-6 h-6 text-primary" />
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
+                    <Target className="w-4 h-4 text-primary" />
                   </div>
                   <div>
-                    <p className="text-sm text-muted-foreground">Programma in corso</p>
-                    <p className="font-semibold text-foreground">{program.name}</p>
+                    <p className="text-xs text-muted-foreground">Programma in corso</p>
+                    <p className="text-sm font-semibold text-foreground">{program.name}</p>
                   </div>
                 </div>
                 {daysRemaining !== null && daysRemaining > 0 && (
                   <div className="text-right">
-                    <p className="text-2xl font-bold text-primary">{daysRemaining}</p>
-                    <p className="text-xs text-muted-foreground">giorni rimasti</p>
+                    <p className="text-lg font-bold text-primary">{daysRemaining}</p>
+                    <p className="text-[10px] text-muted-foreground">giorni</p>
                   </div>
                 )}
               </div>
@@ -97,8 +97,8 @@ const EgolessHome = () => {
           </Card>
         ) : (
           <Card className="border-warning/20 bg-warning/5">
-            <CardContent className="pt-4">
-              <p className="text-sm text-muted-foreground">
+            <CardContent className="py-3 px-4">
+              <p className="text-xs text-muted-foreground">
                 Nessun programma attivo al momento.
               </p>
             </CardContent>
