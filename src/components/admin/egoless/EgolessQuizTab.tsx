@@ -360,6 +360,10 @@ const EgolessQuizTab = () => {
 
       if (error) throw error;
 
+      // Refresh questions list after generation
+      queryClient.invalidateQueries({ queryKey: ['quiz-questions', viewingQuizId] });
+      queryClient.invalidateQueries({ queryKey: ['quizzes'] });
+
       toast({ 
         title: "Domande generate!", 
         description: `${data.count} domande create con l'AI` 
