@@ -25,6 +25,7 @@ import NotFound from "./pages/NotFound";
 import Feedback from "./pages/Feedback";
 import Survey from "./pages/Survey";
 import QuizPage from "./pages/QuizPage";
+import RoleplaySurvey from "./pages/RoleplaySurvey";
 
 const queryClient = new QueryClient();
 
@@ -64,6 +65,7 @@ const App = () => (
               <Route path="/feed" element={<ProtectedRoute><Feed /></ProtectedRoute>} />
               <Route path="/feedback/:feedbackId" element={<Feedback />} />
               <Route path="/survey/:surveyId" element={<ProtectedRoute><Survey /></ProtectedRoute>} />
+              <Route path="/roleplay-survey/:sessionId" element={<ProtectedRoute><RoleplaySurvey /></ProtectedRoute>} />
               <Route path="/faq" element={<FAQPage />} />
               
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

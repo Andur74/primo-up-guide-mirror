@@ -6,7 +6,8 @@ import TutorRolePlayTab from "@/components/tutor/TutorRolePlayTab";
 import TutorReportsTab from "@/components/tutor/TutorReportsTab";
 import TutorPostsTab from "@/components/tutor/TutorPostsTab";
 import TutorNotificationsTab from "@/components/tutor/TutorNotificationsTab";
-import { Calendar, FileText, Edit, Bell, ArrowLeft } from "lucide-react";
+import TutorSessionPrepTab from "@/components/tutor/TutorSessionPrepTab";
+import { Calendar, FileText, Edit, Bell, ArrowLeft, ClipboardList } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 
@@ -41,8 +42,12 @@ const TutorAdmin = () => {
 
       {/* Main Content */}
       <div className="container mx-auto px-4 py-6">
-        <Tabs defaultValue="roleplay" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4 lg:w-auto lg:inline-grid">
+        <Tabs defaultValue="prep" className="space-y-6">
+          <TabsList className="grid w-full grid-cols-5 lg:w-auto lg:inline-grid">
+            <TabsTrigger value="prep" className="gap-2">
+              <ClipboardList className="w-4 h-4" />
+              <span className="hidden sm:inline">Prepara</span>
+            </TabsTrigger>
             <TabsTrigger value="roleplay" className="gap-2">
               <Calendar className="w-4 h-4" />
               <span className="hidden sm:inline">Role Play</span>
@@ -60,6 +65,10 @@ const TutorAdmin = () => {
               <span className="hidden sm:inline">Notifiche</span>
             </TabsTrigger>
           </TabsList>
+
+          <TabsContent value="prep">
+            <TutorSessionPrepTab />
+          </TabsContent>
 
           <TabsContent value="roleplay">
             <TutorRolePlayTab />

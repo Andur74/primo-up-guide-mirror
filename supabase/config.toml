@@ -41,3 +41,9 @@ verify_jwt = false
 
 [functions.send-kpi-alert]
 verify_jwt = false
+
+[functions.send-roleplay-survey]
+verify_jwt = false
+
+[functions.analyze-roleplay-surveys]
+verify_jwt = false

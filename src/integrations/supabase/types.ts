@@ -697,6 +697,8 @@ export type Database = {
       }
       egoless_roleplay_sessions: {
         Row: {
+          ai_suggestions: Json | null
+          ai_summary: string | null
           created_at: string | null
           group_id: string
           id: string
@@ -711,12 +713,16 @@ export type Database = {
           scheduled_date: string | null
           session_time: string | null
           status: string | null
+          survey_deadline: string | null
+          survey_sent_at: string | null
           teams_link: string | null
           tutor_id: string | null
           updated_at: string | null
           year: number
         }
         Insert: {
+          ai_suggestions?: Json | null
+          ai_summary?: string | null
           created_at?: string | null
           group_id: string
           id?: string
@@ -731,12 +737,16 @@ export type Database = {
           scheduled_date?: string | null
           session_time?: string | null
           status?: string | null
+          survey_deadline?: string | null
+          survey_sent_at?: string | null
           teams_link?: string | null
           tutor_id?: string | null
           updated_at?: string | null
           year?: number
         }
         Update: {
+          ai_suggestions?: Json | null
+          ai_summary?: string | null
           created_at?: string | null
           group_id?: string
           id?: string
@@ -751,6 +761,8 @@ export type Database = {
           scheduled_date?: string | null
           session_time?: string | null
           status?: string | null
+          survey_deadline?: string | null
+          survey_sent_at?: string | null
           teams_link?: string | null
           tutor_id?: string | null
           updated_at?: string | null
@@ -1415,6 +1427,56 @@ export type Database = {
         }
         Relationships: []
       }
+      roleplay_pre_surveys: {
+        Row: {
+          id: string
+          main_difficulties: string | null
+          motivation_level: number | null
+          practical_application: number | null
+          question_for_tutor: string | null
+          roleplay_scenario: string | null
+          session_id: string
+          submitted_at: string | null
+          theme_understanding: number | null
+          topic_to_deepen: string | null
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          main_difficulties?: string | null
+          motivation_level?: number | null
+          practical_application?: number | null
+          question_for_tutor?: string | null
+          roleplay_scenario?: string | null
+          session_id: string
+          submitted_at?: string | null
+          theme_understanding?: number | null
+          topic_to_deepen?: string | null
+          user_id: string
+        }
+        Update: {
+          id?: string
+          main_difficulties?: string | null
+          motivation_level?: number | null
+          practical_application?: number | null
+          question_for_tutor?: string | null
+          roleplay_scenario?: string | null
+          session_id?: string
+          submitted_at?: string | null
+          theme_understanding?: number | null
+          topic_to_deepen?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_session"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "egoless_roleplay_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       survey_answers: {
         Row: {
           choice_value: string | null
@@ -1909,6 +1971,14 @@ export type Database = {
           current_ticket: number
         }
         Returns: number
+      }
+      get_group_user_emails: {
+        Args: { p_group_id: string }
+        Returns: {
+          email: string
+          first_name: string
+          user_id: string
+        }[]
       }
       get_group_user_ids: { Args: { p_group_id: string }; Returns: string[] }
       get_profiles_for_messaging: {
