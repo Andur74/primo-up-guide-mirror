@@ -77,7 +77,8 @@ import {
   Calendar,
   Clock,
   Rocket,
-  Settings
+  Settings,
+  Info
 } from "lucide-react";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
@@ -774,14 +775,18 @@ const EgolessQuizTab = () => {
   return (
     <div className="space-y-4">
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid w-full grid-cols-2">
+        <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="manual" className="flex items-center gap-2">
             <Brain className="w-4 h-4" />
             Quiz Manuali
           </TabsTrigger>
           <TabsTrigger value="automation" className="flex items-center gap-2">
             <Bot className="w-4 h-4" />
-            Automazione Mensile
+            Automazione
+          </TabsTrigger>
+          <TabsTrigger value="ai-settings" className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4" />
+            Impostazioni AI
           </TabsTrigger>
         </TabsList>
 
@@ -1023,56 +1028,6 @@ const EgolessQuizTab = () => {
 
         {/* Automation Tab */}
         <TabsContent value="automation" className="space-y-4">
-          {/* AI Context Prompt Card - Independent from theme */}
-          <Card className="border-primary/30">
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Sparkles className="w-5 h-5 text-primary" />
-                Prompt AI di Contesto (Programma Egoless)
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <p className="text-sm text-muted-foreground">
-                Questo prompt viene usato dall'AI per contestualizzare tutte le domande generate. 
-                È indipendente dal tema mensile selezionato.
-              </p>
-              <Textarea
-                ref={promptTextareaRef}
-                value={aiContextPrompt}
-                onChange={e => setAiContextPrompt(e.target.value)}
-                onPaste={e => {
-                  const target = e.currentTarget;
-                  setTimeout(() => {
-                    setAiContextPrompt(target.value);
-                  }, 10);
-                }}
-                placeholder={`Sei un esperto formatore commerciale per Clinic Manager di cliniche dentali.
-
-CONTESTO PROGRAMMA EGOLESS:
-- Focus su tecniche di vendita etica
-- Esempi pratici di situazioni in clinica
-- Dialoghi paziente-CM realistici
-
-STILE DOMANDE:
-- Situazioni reali (70% pratica, 30% teoria)
-- Mix difficoltà: 3 facili, 4 medie, 3 difficili`}
-                rows={12}
-                className="font-mono text-sm"
-              />
-              <Button
-                onClick={handleSaveAiPrompt}
-                disabled={isSavingPrompt || !program?.id}
-              >
-                {isSavingPrompt ? (
-                  <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                ) : (
-                  <CheckCircle className="w-4 h-4 mr-2" />
-                )}
-                Salva Prompt AI
-              </Button>
-            </CardContent>
-          </Card>
-
           {/* Theme-specific automation card */}
           <Card>
             <CardHeader>
@@ -1398,6 +1353,77 @@ STILE DOMANDE:
               </CardContent>
             </Card>
           )}
+        </TabsContent>
+
+        {/* AI Settings Tab */}
+        <TabsContent value="ai-settings" className="space-y-4">
+          <Card className="border-primary/30">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Sparkles className="w-5 h-5 text-primary" />
+                Prompt AI di Contesto
+              </CardTitle>
+              <p className="text-sm text-muted-foreground">
+                Questo prompt viene usato dall'AI per contestualizzare tutte le domande generate.
+                È indipendente dal tema mensile selezionato.
+              </p>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="bg-muted/50 p-4 rounded-lg border">
+                <h4 className="text-sm font-medium mb-2 flex items-center gap-2">
+                  <Info className="w-4 h-4 text-primary" />
+                  Come funziona
+                </h4>
+                <ul className="text-sm text-muted-foreground space-y-1 list-disc list-inside">
+                  <li>Questo prompt viene incluso in ogni generazione AI di domande quiz</li>
+                  <li>Definisce il contesto, lo stile e la difficoltà delle domande</li>
+                  <li>È condiviso tra tutti i temi mensili</li>
+                </ul>
+              </div>
+              
+              <div>
+                <Label className="text-base font-medium">Prompt di contesto</Label>
+                <Textarea
+                  ref={promptTextareaRef}
+                  value={aiContextPrompt}
+                  onChange={e => setAiContextPrompt(e.target.value)}
+                  onPaste={e => {
+                    const target = e.currentTarget;
+                    setTimeout(() => {
+                      setAiContextPrompt(target.value);
+                    }, 10);
+                  }}
+                  placeholder={`Sei un esperto formatore commerciale per Clinic Manager di cliniche dentali.
+
+CONTESTO PROGRAMMA EGOLESS:
+- Focus su tecniche di vendita etica
+- Esempi pratici di situazioni in clinica
+- Dialoghi paziente-CM realistici
+
+STILE DOMANDE:
+- Situazioni reali (70% pratica, 30% teoria)
+- Mix difficoltà: 3 facili, 4 medie, 3 difficili`}
+                  rows={14}
+                  className="font-mono text-sm mt-2"
+                />
+              </div>
+              
+              <div className="flex justify-end">
+                <Button
+                  onClick={handleSaveAiPrompt}
+                  disabled={isSavingPrompt || !program?.id}
+                  size="lg"
+                >
+                  {isSavingPrompt ? (
+                    <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                  ) : (
+                    <CheckCircle className="w-4 h-4 mr-2" />
+                  )}
+                  Salva Prompt AI
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
         </TabsContent>
       </Tabs>
 
