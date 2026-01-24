@@ -18,7 +18,17 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
-import { Plus, Loader2, Upload, Download, FileSpreadsheet, AlertTriangle, CheckCircle2, XCircle, TrendingUp, Star, Calendar } from "lucide-react";
+import { Plus, Loader2, Upload, Download, FileSpreadsheet, AlertTriangle, CheckCircle2, XCircle, TrendingUp, Star, Calendar, Trash2 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { parseKpiExcel, generateKpiTemplate, matchClinicsWithDatabase, ImportedKpi } from "@/lib/kpiExcelImport";
 import { KpiScostamentoTable } from "./KpiScostamentoTable";
 import { KpiMonthTable } from "./KpiMonthTable";
@@ -55,6 +65,8 @@ const EgolessKpiTab = () => {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [activeTab, setActiveTab] = useState("scostamento");
+  const [isDeleteAllDialogOpen, setIsDeleteAllDialogOpen] = useState(false);
+  const [isDeletingAll, setIsDeletingAll] = useState(false);
 
   // Single KPI Dialog
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -331,6 +343,27 @@ const EgolessKpiTab = () => {
     setTimeout(resetImportDialog, 200);
   };
 
+  const handleDeleteAllKpis = async () => {
+    setIsDeletingAll(true);
+    try {
+      const { error } = await supabase.from('egoless_clinic_kpi').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+      if (error) throw error;
+      
+      queryClient.invalidateQueries({ queryKey: ['egoless-all-kpis'] });
+      toast({ title: "Tutti i KPI eliminati", description: "I dati KPI sono stati cancellati con successo." });
+      setIsDeleteAllDialogOpen(false);
+    } catch (error) {
+      console.error("Error deleting all KPIs:", error);
+      toast({
+        title: "Errore",
+        description: "Impossibile eliminare i KPI",
+        variant: "destructive",
+      });
+    } finally {
+      setIsDeletingAll(false);
+    }
+  };
+
   if (isLoading) {
     return <Skeleton className="h-64 w-full" />;
   }
@@ -342,6 +375,10 @@ const EgolessKpiTab = () => {
 
       {/* Actions */}
       <div className="flex flex-wrap gap-4 items-center justify-end">
+        <Button variant="destructive" onClick={() => setIsDeleteAllDialogOpen(true)}>
+          <Trash2 className="w-4 h-4 mr-2" />
+          Elimina Tutti
+        </Button>
         <Button variant="outline" onClick={() => setIsImportDialogOpen(true)}>
           <Upload className="w-4 h-4 mr-2" />
           Import Excel
@@ -722,6 +759,36 @@ const EgolessKpiTab = () => {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Delete All Confirmation Dialog */}
+      <AlertDialog open={isDeleteAllDialogOpen} onOpenChange={setIsDeleteAllDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Eliminare tutti i KPI?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Questa azione eliminerà tutti i dati KPI (baseline e mensili) per tutte le cliniche. 
+              L'operazione non può essere annullata.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeletingAll}>Annulla</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={handleDeleteAllKpis}
+              disabled={isDeletingAll}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {isDeletingAll ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Eliminazione...
+                </>
+              ) : (
+                "Elimina Tutti"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };
