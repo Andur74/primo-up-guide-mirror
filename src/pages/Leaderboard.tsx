@@ -3,11 +3,12 @@ import { useClinicLeaderboard } from "@/hooks/useLeaderboard";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useNavigate } from "react-router-dom";
+import { useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import AreaManagerDashboard from "@/components/am/AreaManagerDashboard";
 import { 
   Table, 
   TableBody, 
@@ -35,8 +36,16 @@ const MONTH_NAMES = [
 
 const Leaderboard = () => {
   const { role, isLoading: authLoading } = useAuth();
+  const navigate = useNavigate();
   const { userClinicAssociations, isLoading: clinicsLoading } = useUserClinics();
   const { data: leaderboard, isLoading: leaderboardLoading } = useClinicLeaderboard();
+
+  // Redirect AM users to /group (their dashboard lives there now)
+  useEffect(() => {
+    if (!authLoading && role === 'am') {
+      navigate('/group', { replace: true });
+    }
+  }, [role, authLoading, navigate]);
 
   // Get primary clinic (or first one)
   const primaryClinic = userClinicAssociations?.find(a => a.is_primary)?.clinic 
@@ -101,7 +110,7 @@ const Leaderboard = () => {
     return (
       <div className={cn(
         "flex items-center gap-1 font-medium",
-        isPositive && "text-emerald-600",
+        isPositive && "text-success",
         isNegative && "text-destructive",
         !isPositive && !isNegative && "text-muted-foreground"
       )}>
@@ -115,7 +124,8 @@ const Leaderboard = () => {
 
   const isLoading = authLoading || clinicsLoading || leaderboardLoading || kpisLoading;
 
-  if (isLoading) {
+  // If AM role, wait for redirect (show loading)
+  if (role === 'am') {
     return (
       <div className="flex flex-col h-full">
         <div className="bg-gradient-to-r from-primary to-secondary px-4 py-6 text-primary-foreground">
@@ -129,11 +139,16 @@ const Leaderboard = () => {
     );
   }
 
-  // Vista dedicata per Area Manager (non legata alla clinica primaria)
-  if (role === 'am') {
+  if (isLoading) {
     return (
-      <div className="h-full pb-24">
-        <AreaManagerDashboard />
+      <div className="flex flex-col h-full">
+        <div className="bg-gradient-to-r from-primary to-secondary px-4 py-6 text-primary-foreground">
+          <Skeleton className="h-8 w-48 bg-primary-foreground/20" />
+        </div>
+        <div className="p-4 space-y-4">
+          <Skeleton className="h-32 w-full" />
+          <Skeleton className="h-48 w-full" />
+        </div>
       </div>
     );
   }
