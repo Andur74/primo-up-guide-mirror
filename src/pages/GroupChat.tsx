@@ -2,13 +2,10 @@ import { useState, useRef, useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUserEgolessGroup } from "@/hooks/useEgolessProgram";
 import { useGroupMessages, usePinnedMessage, useSendMessage, useTogglePinMessage } from "@/hooks/useGroupChat";
-import { useGroupClinics } from "@/hooks/useEgolessProgram";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
@@ -19,24 +16,27 @@ import {
   Loader2,
   PinOff,
   Target,
-  Building2
+  Building2,
+  Calendar
 } from "lucide-react";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import GroupKpiSection from "@/components/group/GroupKpiSection";
+import GroupClinicsTable from "@/components/group/GroupClinicsTable";
+import GroupMeetingsSection from "@/components/group/GroupMeetingsSection";
 
 const GroupChat = () => {
-  const { user, profile } = useAuth();
+  const { user } = useAuth();
   const { data: userGroup, isLoading: groupLoading } = useUserEgolessGroup();
   const { data: messages, isLoading: messagesLoading } = useGroupMessages(userGroup?.id);
   const { data: pinnedMessage } = usePinnedMessage(userGroup?.id);
-  const { data: groupClinics } = useGroupClinics(userGroup?.id);
   const sendMessage = useSendMessage();
   const togglePin = useTogglePinMessage();
 
+  // KPI is now the default tab
+  const [activeTab, setActiveTab] = useState("kpi");
   const [newMessage, setNewMessage] = useState("");
-  const [activeTab, setActiveTab] = useState("chat");
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const isTutor = userGroup?.tutor_id === user?.id;
@@ -106,13 +106,13 @@ const GroupChat = () => {
           <div>
             <h1 className="text-lg font-semibold text-foreground">{userGroup.name}</h1>
             <p className="text-xs text-muted-foreground">
-              {groupClinics?.length || 0} cliniche nel gruppo
+              Gruppo Egoless 2026
             </p>
           </div>
         </div>
 
-        {/* Pinned Message */}
-        {pinnedMessage && (
+        {/* Pinned Message - show only on chat tab */}
+        {activeTab === "chat" && pinnedMessage && (
           <div className="mt-3 p-3 bg-primary/5 border border-primary/20 rounded-lg">
             <div className="flex items-start gap-2">
               <Pin className="w-4 h-4 text-primary mt-0.5 shrink-0" />
@@ -132,24 +132,10 @@ const GroupChat = () => {
         )}
       </div>
 
-      {/* Tabs */}
+      {/* Tabs - KPI first */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col">
         <div className="border-b border-border px-4">
           <TabsList className="h-10 bg-transparent p-0 gap-4">
-            <TabsTrigger 
-              value="chat" 
-              className="h-10 px-0 pb-3 pt-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none bg-transparent data-[state=active]:bg-transparent data-[state=active]:shadow-none"
-            >
-              <MessageCircle className="w-4 h-4 mr-2" />
-              Chat
-            </TabsTrigger>
-            <TabsTrigger 
-              value="info" 
-              className="h-10 px-0 pb-3 pt-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none bg-transparent data-[state=active]:bg-transparent data-[state=active]:shadow-none"
-            >
-              <Building2 className="w-4 h-4 mr-2" />
-              Cliniche
-            </TabsTrigger>
             <TabsTrigger 
               value="kpi" 
               className="h-10 px-0 pb-3 pt-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none bg-transparent data-[state=active]:bg-transparent data-[state=active]:shadow-none"
@@ -157,8 +143,44 @@ const GroupChat = () => {
               <Target className="w-4 h-4 mr-2" />
               KPI
             </TabsTrigger>
+            <TabsTrigger 
+              value="clinics" 
+              className="h-10 px-0 pb-3 pt-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none bg-transparent data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+            >
+              <Building2 className="w-4 h-4 mr-2" />
+              Cliniche
+            </TabsTrigger>
+            <TabsTrigger 
+              value="meetings" 
+              className="h-10 px-0 pb-3 pt-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none bg-transparent data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+            >
+              <Calendar className="w-4 h-4 mr-2" />
+              Incontri
+            </TabsTrigger>
+            <TabsTrigger 
+              value="chat" 
+              className="h-10 px-0 pb-3 pt-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none bg-transparent data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+            >
+              <MessageCircle className="w-4 h-4 mr-2" />
+              Chat
+            </TabsTrigger>
           </TabsList>
         </div>
+
+        {/* KPI Tab (now first) */}
+        <TabsContent value="kpi" className="flex-1 m-0 p-4 overflow-auto data-[state=inactive]:hidden">
+          <GroupKpiSection groupId={userGroup.id} />
+        </TabsContent>
+
+        {/* Clinics Tab */}
+        <TabsContent value="clinics" className="flex-1 m-0 p-4 overflow-auto data-[state=inactive]:hidden">
+          <GroupClinicsTable groupId={userGroup.id} />
+        </TabsContent>
+
+        {/* Meetings Tab */}
+        <TabsContent value="meetings" className="flex-1 m-0 p-4 overflow-auto data-[state=inactive]:hidden">
+          <GroupMeetingsSection groupId={userGroup.id} />
+        </TabsContent>
 
         {/* Chat Tab */}
         <TabsContent value="chat" className="flex-1 flex flex-col m-0 data-[state=inactive]:hidden">
@@ -293,53 +315,6 @@ const GroupChat = () => {
               </p>
             )}
           </form>
-        </TabsContent>
-
-        {/* Clinics Info Tab */}
-        <TabsContent value="info" className="flex-1 m-0 p-4 overflow-auto data-[state=inactive]:hidden">
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base flex items-center gap-2">
-                <Building2 className="w-4 h-4 text-primary" />
-                Cliniche del Gruppo
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2">
-                {groupClinics?.map(gc => (
-                  <div 
-                    key={gc.id} 
-                    className="flex items-center justify-between p-3 rounded-lg bg-muted/50"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
-                        <Building2 className="w-4 h-4 text-primary" />
-                      </div>
-                      <div>
-                        <p className="font-medium text-sm">{gc.clinic?.name}</p>
-                        {gc.clinic?.area && (
-                          <p className="text-xs text-muted-foreground">{gc.clinic.area}</p>
-                        )}
-                      </div>
-                    </div>
-                    <Badge variant="outline" className="text-xs">
-                      {gc.clinic?.area || 'N/A'}
-                    </Badge>
-                  </div>
-                ))}
-                {(!groupClinics || groupClinics.length === 0) && (
-                  <p className="text-center text-muted-foreground py-4">
-                    Nessuna clinica assegnata al gruppo
-                  </p>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        {/* KPI Tab */}
-        <TabsContent value="kpi" className="flex-1 m-0 p-4 overflow-auto data-[state=inactive]:hidden">
-          <GroupKpiSection groupId={userGroup.id} />
         </TabsContent>
       </Tabs>
     </div>
