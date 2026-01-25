@@ -223,17 +223,30 @@ const Simulator = () => {
         <ScrollArea className="flex-1 p-4">
           <div className="space-y-4 max-w-lg mx-auto">
             
-            {/* Mode Selector */}
+            {/* Mode Cards */}
             <div className="space-y-4">
-              {/* Contest Mode Card */}
+              {/* Contest Mode Card - Click to start immediately */}
               {activeContest && (
                 <Card 
-                  className={`cursor-pointer transition-all ${
-                    selectedMode === "contest" 
-                      ? "border-primary ring-2 ring-primary/20" 
-                      : "hover:border-muted-foreground/50"
+                  className={`cursor-pointer transition-all hover:border-primary/50 ${
+                    remainingAttempts <= 0 ? "opacity-60" : ""
                   }`}
-                  onClick={() => setSelectedMode("contest")}
+                  onClick={() => {
+                    if (remainingAttempts > 0 && !startSimulation.isPending) {
+                      setSelectedMode("contest");
+                      // Start immediately with first enabled phase
+                      const firstEnabledPhase = activeContest.enabled_phase_numbers?.[0] || 1;
+                      startSimulation.mutateAsync({
+                        mode: "contest",
+                        phaseNumber: firstEnabledPhase,
+                        contestId: activeContest.id,
+                      }).then(session => {
+                        navigate(`/simulator/${session.id}`);
+                      }).catch(error => {
+                        toast.error(error.message || "Errore nell'avvio della simulazione");
+                      });
+                    }
+                  }}
                 >
                   <CardHeader className="pb-2">
                     <div className="flex items-center justify-between">
@@ -250,6 +263,10 @@ const Simulator = () => {
                       <div className="flex items-center gap-1 text-muted-foreground">
                         <Calendar className="w-4 h-4" />
                         <span>Fino al {format(new Date(activeContest.end_date), "d MMM", { locale: it })}</span>
+                      </div>
+                      <div className="flex items-center gap-1 text-muted-foreground">
+                        <Target className="w-4 h-4" />
+                        <span>Fase {enabledPhaseNumbers.join(", ")}</span>
                       </div>
                     </div>
                     
@@ -295,10 +312,21 @@ const Simulator = () => {
                       </div>
                     )}
 
-                    {remainingAttempts <= 0 && (
+                    {remainingAttempts <= 0 ? (
                       <div className="flex items-center gap-2 text-destructive text-sm">
                         <AlertCircle className="w-4 h-4" />
                         <span>Tentativi esauriti per questo contest</span>
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-center gap-2 pt-2">
+                        {startSimulation.isPending && selectedMode === "contest" ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <>
+                            <Play className="w-4 h-4 text-primary" />
+                            <span className="text-primary font-medium">Clicca per iniziare</span>
+                          </>
+                        )}
                       </div>
                     )}
                   </CardContent>
@@ -308,7 +336,7 @@ const Simulator = () => {
               {/* Training Mode Card */}
               <Card 
                 className={`cursor-pointer transition-all ${
-                  selectedMode === "training" || !activeContest
+                  selectedMode === "training" 
                     ? "border-primary ring-2 ring-primary/20" 
                     : "hover:border-muted-foreground/50"
                 }`}
@@ -333,68 +361,65 @@ const Simulator = () => {
               </Card>
             </div>
 
-            {/* Phase Selection */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base flex items-center gap-2">
-                  <Target className="w-5 h-5" />
-                  Scegli la Fase
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <RadioGroup 
-                  value={String(selectedPhaseNumber)} 
-                  onValueChange={(v) => setSelectedPhaseNumber(Number(v))}
-                >
-                  {(selectedMode === "contest" ? contestPhases : phases)?.map((phase) => (
-                    <div key={phase.id} className="flex items-start space-x-3 py-2">
-                      <RadioGroupItem 
-                        value={String(phase.phase_number)} 
-                        id={`phase-${phase.phase_number}`}
-                        disabled={
-                          selectedMode === "contest" && 
-                          !enabledPhaseNumbers.includes(phase.phase_number)
-                        }
-                      />
-                      <Label 
-                        htmlFor={`phase-${phase.phase_number}`}
-                        className="flex-1 cursor-pointer"
-                      >
-                        <div className="flex items-center gap-2">
-                          <Badge variant="outline" className="w-6 h-6 rounded-full flex items-center justify-center p-0 text-xs">
-                            {phase.phase_number}
-                          </Badge>
-                          <span className="font-medium">{phase.name}</span>
-                        </div>
-                        {phase.objective && (
-                          <p className="text-sm text-muted-foreground mt-1">
-                            {phase.objective}
-                          </p>
-                        )}
-                      </Label>
-                    </div>
-                  ))}
-                </RadioGroup>
-              </CardContent>
-            </Card>
+            {/* Phase Selection - Only for Training Mode */}
+            {selectedMode === "training" && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Target className="w-5 h-5" />
+                    Scegli la Fase
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <RadioGroup 
+                    value={String(selectedPhaseNumber)} 
+                    onValueChange={(v) => setSelectedPhaseNumber(Number(v))}
+                  >
+                    {phases?.map((phase) => (
+                      <div key={phase.id} className="flex items-start space-x-3 py-2">
+                        <RadioGroupItem 
+                          value={String(phase.phase_number)} 
+                          id={`phase-${phase.phase_number}`}
+                        />
+                        <Label 
+                          htmlFor={`phase-${phase.phase_number}`}
+                          className="flex-1 cursor-pointer"
+                        >
+                          <div className="flex items-center gap-2">
+                            <Badge variant="outline" className="w-6 h-6 rounded-full flex items-center justify-center p-0 text-xs">
+                              {phase.phase_number}
+                            </Badge>
+                            <span className="font-medium">{phase.name}</span>
+                          </div>
+                          {phase.objective && (
+                            <p className="text-sm text-muted-foreground mt-1">
+                              {phase.objective}
+                            </p>
+                          )}
+                        </Label>
+                      </div>
+                    ))}
+                  </RadioGroup>
+                </CardContent>
+              </Card>
+            )}
 
-            {/* Start Button */}
-            <Button 
-              className="w-full" 
-              size="lg"
-              onClick={handleStartSimulation}
-              disabled={
-                startSimulation.isPending || 
-                (selectedMode === "contest" && remainingAttempts <= 0)
-              }
-            >
-              {startSimulation.isPending ? (
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-              ) : (
-                <Play className="w-4 h-4 mr-2" />
-              )}
-              {selectedMode === "contest" ? "Avvia Simulazione Contest" : "Avvia Allenamento"}
-            </Button>
+            {/* Start Button - Only for Training Mode */}
+            {selectedMode === "training" && (
+              <Button 
+                className="w-full" 
+                size="lg"
+                onClick={handleStartSimulation}
+                disabled={startSimulation.isPending}
+              >
+                {startSimulation.isPending ? (
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                ) : (
+                  <Play className="w-4 h-4 mr-2" />
+                )}
+                Avvia Allenamento
+              </Button>
+            )}
 
             {/* Mini Leaderboard */}
             {activeContest && leaderboard && leaderboard.length > 0 && (
