@@ -14,6 +14,9 @@ export interface SimulatorContest {
   end_date: string;
   status: "draft" | "active" | "closed";
   active_phase_id: string | null;
+  max_attempts_per_user: number;
+  reward_amount: number;
+  enabled_phase_numbers: number[];
   created_by: string | null;
   created_at: string;
   updated_at: string;
@@ -33,9 +36,13 @@ export interface SimulatorPhase {
 export interface SimulatorSession {
   id: string;
   user_id: string;
-  contest_id: string;
+  contest_id: string | null;
+  mode: "contest" | "training";
+  phase_number: number;
   status: "in_progress" | "completed" | "abandoned";
   current_phase: number;
+  outcome: "ok" | "ko" | null;
+  feedback: string | null;
   started_at: string;
   completed_at: string | null;
   created_at: string;
@@ -52,9 +59,27 @@ export interface SimulatorSessionTurn {
   id: string;
   session_id: string;
   phase_number: number;
+  turn_number: number;
   user_message: string;
   ai_response: string;
   created_at: string;
+}
+
+export interface SimulatorWallet {
+  id: string;
+  user_id: string;
+  contest_id: string;
+  total_amount: number;
+  ok_count: number;
+  ko_count: number;
+  attempts_used: number;
+  created_at: string;
+  updated_at: string;
+  user?: {
+    id: string;
+    first_name: string | null;
+    last_name: string | null;
+  };
 }
 
 // =====================================================
@@ -73,6 +98,25 @@ export const useSimulatorPhases = () => {
       if (error) throw error;
       return data as unknown as SimulatorPhase[];
     },
+  });
+};
+
+export const useSimulatorPhaseByNumber = (phaseNumber: number | undefined) => {
+  return useQuery({
+    queryKey: ["simulator-phase", "number", phaseNumber],
+    queryFn: async () => {
+      if (!phaseNumber) return null;
+      
+      const { data, error } = await supabase
+        .from("egoless_simulator_phases" as any)
+        .select("*")
+        .eq("phase_number", phaseNumber)
+        .single();
+
+      if (error) throw error;
+      return data as unknown as SimulatorPhase;
+    },
+    enabled: !!phaseNumber,
   });
 };
 
@@ -114,7 +158,7 @@ export const useSimulatorContests = () => {
         .order("created_at", { ascending: false });
 
       if (error) throw error;
-      return data as SimulatorContest[];
+      return data as unknown as SimulatorContest[];
     },
   });
 };
@@ -130,7 +174,7 @@ export const useActiveContest = () => {
         .maybeSingle();
 
       if (error) throw error;
-      return data as SimulatorContest | null;
+      return data as unknown as SimulatorContest | null;
     },
   });
 };
@@ -169,6 +213,9 @@ export const useCreateContest = () => {
       description?: string;
       start_date: string;
       end_date: string;
+      max_attempts_per_user?: number;
+      reward_amount?: number;
+      enabled_phase_numbers?: number[];
     }) => {
       const { data: contest, error } = await supabase
         .from("egoless_simulator_contests")
@@ -177,9 +224,12 @@ export const useCreateContest = () => {
           description: data.description || null,
           start_date: data.start_date,
           end_date: data.end_date,
+          max_attempts_per_user: data.max_attempts_per_user || 3,
+          reward_amount: data.reward_amount || 100,
+          enabled_phase_numbers: data.enabled_phase_numbers || [1, 2, 3, 4, 5],
           status: "draft",
           created_by: user?.id,
-        })
+        } as any)
         .select()
         .single();
 
@@ -202,7 +252,7 @@ export const useUpdateContest = () => {
     }: Partial<SimulatorContest> & { id: string }) => {
       const { data, error } = await supabase
         .from("egoless_simulator_contests")
-        .update(updates)
+        .update(updates as any)
         .eq("id", id)
         .select()
         .single();
@@ -230,7 +280,7 @@ export const useActivateContest = () => {
       // Then activate the new one with selected phase
       const { data, error } = await supabase
         .from("egoless_simulator_contests")
-        .update({ status: "active", active_phase_id: activePhaseId })
+        .update({ status: "active", active_phase_id: activePhaseId } as any)
         .eq("id", contestId)
         .select()
         .single();
@@ -266,6 +316,77 @@ export const useCloseContest = () => {
 };
 
 // =====================================================
+// WALLET QUERIES
+// =====================================================
+
+export const useUserWallet = (contestId: string | undefined) => {
+  const { user } = useAuth();
+
+  return useQuery({
+    queryKey: ["simulator-wallet", contestId, user?.id],
+    queryFn: async () => {
+      if (!contestId || !user?.id) return null;
+
+      const { data, error } = await supabase
+        .from("egoless_simulator_wallets" as any)
+        .select("*")
+        .eq("contest_id", contestId)
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (error) throw error;
+      return data as unknown as SimulatorWallet | null;
+    },
+    enabled: !!contestId && !!user?.id,
+  });
+};
+
+export const useContestLeaderboard = (contestId: string | undefined) => {
+  return useQuery({
+    queryKey: ["simulator-leaderboard", contestId],
+    queryFn: async () => {
+      if (!contestId) return [];
+
+      const { data: wallets, error: walletsError } = await supabase
+        .from("egoless_simulator_wallets" as any)
+        .select("*")
+        .eq("contest_id", contestId)
+        .order("total_amount", { ascending: false });
+
+      if (walletsError) throw walletsError;
+      if (!wallets || wallets.length === 0) return [];
+
+      // Get user profiles
+      const userIds = wallets.map((w: any) => w.user_id);
+      const { data: profiles, error: profilesError } = await supabase
+        .from("profiles")
+        .select("id, first_name, last_name")
+        .in("id", userIds);
+
+      if (profilesError) throw profilesError;
+
+      const profileMap = new Map(profiles?.map(p => [p.id, p]) || []);
+
+      // Sort by total_amount desc, then by attempts_used asc (tie-break)
+      const sorted = (wallets as unknown as SimulatorWallet[])
+        .map(w => ({
+          ...w,
+          user: profileMap.get(w.user_id) || null,
+        }))
+        .sort((a, b) => {
+          if (a.total_amount !== b.total_amount) {
+            return b.total_amount - a.total_amount;
+          }
+          return a.attempts_used - b.attempts_used;
+        });
+
+      return sorted;
+    },
+    enabled: !!contestId,
+  });
+};
+
+// =====================================================
 // SESSION QUERIES
 // =====================================================
 
@@ -287,7 +408,7 @@ export const useUserSimulatorSessions = () => {
         .order("created_at", { ascending: false });
 
       if (error) throw error;
-      return data as (SimulatorSession & { contest: SimulatorContest })[];
+      return data as unknown as (SimulatorSession & { contest: SimulatorContest | null })[];
     },
     enabled: !!user?.id,
   });
@@ -314,14 +435,14 @@ export const useSimulatorSession = (sessionId: string | undefined) => {
         .from("egoless_simulator_session_turns")
         .select("*")
         .eq("session_id", sessionId)
-        .order("phase_number", { ascending: true });
+        .order("created_at", { ascending: true });
 
       if (turnsError) throw turnsError;
 
       return {
         ...session,
-        turns: turns as SimulatorSessionTurn[],
-      } as SimulatorSession & { contest: SimulatorContest; turns: SimulatorSessionTurn[] };
+        turns: turns as unknown as SimulatorSessionTurn[],
+      } as SimulatorSession & { contest: SimulatorContest | null; turns: SimulatorSessionTurn[] };
     },
     enabled: !!sessionId,
   });
@@ -362,7 +483,7 @@ export const useTeamSimulatorSessions = () => {
       return sessions.map(session => ({
         ...session,
         user: profileMap.get(session.user_id) || null,
-      })) as (SimulatorSession & { contest: SimulatorContest })[];
+      })) as unknown as (SimulatorSession & { contest: SimulatorContest | null })[];
     },
     enabled: role === "tutor" || role === "am" || role === "admin",
   });
@@ -377,25 +498,72 @@ export const useStartSimulation = () => {
   const { user } = useAuth();
 
   return useMutation({
-    mutationFn: async (contestId: string) => {
+    mutationFn: async ({
+      mode,
+      phaseNumber,
+      contestId,
+    }: {
+      mode: "contest" | "training";
+      phaseNumber: number;
+      contestId?: string;
+    }) => {
       if (!user?.id) throw new Error("User not authenticated");
 
+      // If contest mode, validate attempts server-side
+      if (mode === "contest" && contestId) {
+        // Get contest info
+        const { data: contest, error: contestError } = await supabase
+          .from("egoless_simulator_contests")
+          .select("max_attempts_per_user, enabled_phase_numbers")
+          .eq("id", contestId)
+          .single();
+
+        if (contestError || !contest) {
+          throw new Error("Contest non trovato");
+        }
+
+        // Check if phase is enabled for this contest
+        const enabledPhases = (contest as any).enabled_phase_numbers || [1, 2, 3, 4, 5];
+        if (!enabledPhases.includes(phaseNumber)) {
+          throw new Error("Fase non abilitata per questo contest");
+        }
+
+        // Check attempts used
+        const { count, error: countError } = await supabase
+          .from("egoless_simulator_sessions")
+          .select("*", { count: "exact", head: true })
+          .eq("user_id", user.id)
+          .eq("contest_id", contestId)
+          .eq("mode", "contest");
+
+        if (countError) throw countError;
+
+        const maxAttempts = (contest as any).max_attempts_per_user || 3;
+        if ((count || 0) >= maxAttempts) {
+          throw new Error("Tentativi esauriti per questo contest");
+        }
+      }
+
+      // Create session
       const { data, error } = await supabase
         .from("egoless_simulator_sessions")
         .insert({
           user_id: user.id,
-          contest_id: contestId,
+          contest_id: mode === "contest" ? contestId : null,
+          mode,
+          phase_number: phaseNumber,
           status: "in_progress",
-          current_phase: 1, // Only 1 turn now
-        })
+          current_phase: 1,
+        } as any)
         .select()
         .single();
 
       if (error) throw error;
-      return data;
+      return data as unknown as SimulatorSession;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["simulator-sessions"] });
+      queryClient.invalidateQueries({ queryKey: ["simulator-wallet"] });
     },
   });
 };
@@ -421,7 +589,11 @@ export const useSendSimulatorMessage = () => {
       if (error) throw error;
       return data as {
         ai_response: string;
+        turn_number: number;
         simulation_complete: boolean;
+        outcome?: "ok" | "ko";
+        feedback?: string;
+        wallet_updated?: boolean;
       };
     },
     onSuccess: (_, variables) => {
@@ -429,6 +601,8 @@ export const useSendSimulatorMessage = () => {
         queryKey: ["simulator-session", variables.sessionId],
       });
       queryClient.invalidateQueries({ queryKey: ["simulator-sessions"] });
+      queryClient.invalidateQueries({ queryKey: ["simulator-wallet"] });
+      queryClient.invalidateQueries({ queryKey: ["simulator-leaderboard"] });
     },
   });
 };

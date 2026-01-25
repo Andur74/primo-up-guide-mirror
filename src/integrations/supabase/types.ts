@@ -791,8 +791,11 @@ export type Database = {
           created_at: string | null
           created_by: string | null
           description: string | null
+          enabled_phase_numbers: number[] | null
           end_date: string
           id: string
+          max_attempts_per_user: number | null
+          reward_amount: number | null
           start_date: string
           status: string
           title: string
@@ -803,8 +806,11 @@ export type Database = {
           created_at?: string | null
           created_by?: string | null
           description?: string | null
+          enabled_phase_numbers?: number[] | null
           end_date: string
           id?: string
+          max_attempts_per_user?: number | null
+          reward_amount?: number | null
           start_date: string
           status?: string
           title: string
@@ -815,8 +821,11 @@ export type Database = {
           created_at?: string | null
           created_by?: string | null
           description?: string | null
+          enabled_phase_numbers?: number[] | null
           end_date?: string
           id?: string
+          max_attempts_per_user?: number | null
+          reward_amount?: number | null
           start_date?: string
           status?: string
           title?: string
@@ -903,7 +912,11 @@ export type Database = {
           contest_id: string
           created_at: string | null
           current_phase: number | null
+          feedback: string | null
           id: string
+          mode: string | null
+          outcome: string | null
+          phase_number: number | null
           started_at: string | null
           status: string
           user_id: string
@@ -913,7 +926,11 @@ export type Database = {
           contest_id: string
           created_at?: string | null
           current_phase?: number | null
+          feedback?: string | null
           id?: string
+          mode?: string | null
+          outcome?: string | null
+          phase_number?: number | null
           started_at?: string | null
           status?: string
           user_id: string
@@ -923,7 +940,11 @@ export type Database = {
           contest_id?: string
           created_at?: string | null
           current_phase?: number | null
+          feedback?: string | null
           id?: string
+          mode?: string | null
+          outcome?: string | null
+          phase_number?: number | null
           started_at?: string | null
           status?: string
           user_id?: string
@@ -931,6 +952,50 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "egoless_simulator_sessions_contest_id_fkey"
+            columns: ["contest_id"]
+            isOneToOne: false
+            referencedRelation: "egoless_simulator_contests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      egoless_simulator_wallets: {
+        Row: {
+          attempts_used: number | null
+          contest_id: string
+          created_at: string | null
+          id: string
+          ko_count: number | null
+          ok_count: number | null
+          total_amount: number | null
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          attempts_used?: number | null
+          contest_id: string
+          created_at?: string | null
+          id?: string
+          ko_count?: number | null
+          ok_count?: number | null
+          total_amount?: number | null
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          attempts_used?: number | null
+          contest_id?: string
+          created_at?: string | null
+          id?: string
+          ko_count?: number | null
+          ok_count?: number | null
+          total_amount?: number | null
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "egoless_simulator_wallets_contest_id_fkey"
             columns: ["contest_id"]
             isOneToOne: false
             referencedRelation: "egoless_simulator_contests"
@@ -2143,6 +2208,10 @@ export type Database = {
           last_name: string
         }[]
       }
+      get_user_contest_attempts: {
+        Args: { p_contest_id: string; p_user_id: string }
+        Returns: number
+      }
       get_user_egoless_group: { Args: { user_id: string }; Returns: string }
       get_user_role: {
         Args: { _user_id: string }
@@ -2154,6 +2223,15 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      increment_simulator_wallet: {
+        Args: {
+          p_amount: number
+          p_contest_id: string
+          p_is_ok: boolean
+          p_user_id: string
+        }
+        Returns: undefined
       }
       is_admin_or_hq: { Args: { _user_id: string }; Returns: boolean }
       is_tutor_of_group: {
