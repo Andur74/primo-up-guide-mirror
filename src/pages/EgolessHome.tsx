@@ -13,9 +13,10 @@ import PushNotificationBanner from "@/components/home/PushNotificationBanner";
 import StoriesPreview from "@/components/stories/StoriesPreview";
 import EgolessAnnouncements from "@/components/home/EgolessAnnouncements";
 import CreatePostFAB from "@/components/home/CreatePostFAB";
-import QuizCard from "@/components/quiz/QuizCard";
-import UserQuizStatus from "@/components/quiz/UserQuizStatus";
-import QuizLeaderboard from "@/components/quiz/QuizLeaderboard";
+import EnhancedQuizCard from "@/components/quiz/EnhancedQuizCard";
+import WalletWidget from "@/components/home/WalletWidget";
+import DailyStreakBadge from "@/components/home/DailyStreakBadge";
+import LiveActivityFeed from "@/components/home/LiveActivityFeed";
 import CompanyKpiBanner from "@/components/kpi/CompanyKpiBanner";
 import GroupKpiBanner from "@/components/kpi/GroupKpiBanner";
 import { 
@@ -30,6 +31,7 @@ import {
 } from "lucide-react";
 import { format, differenceInDays } from "date-fns";
 import { it } from "date-fns/locale";
+
 const EgolessHome = () => {
   const { profile, role } = useAuth();
   const { data: program, isLoading: programLoading } = useEgolessProgram();
@@ -114,6 +116,17 @@ const EgolessHome = () => {
 
       {/* Main Content */}
       <div className="flex-1 px-4 py-4 space-y-4">
+        {/* Wallet Widget - Shows user's balance and level */}
+        <WalletWidget />
+
+        {/* Daily Streak Badge */}
+        <div className="flex justify-center">
+          <DailyStreakBadge />
+        </div>
+
+        {/* Enhanced Quiz Card - Priority Position */}
+        <EnhancedQuizCard />
+
         {/* Company KPI Banner - Visible to all */}
         <CompanyKpiBanner compact />
         
@@ -122,18 +135,10 @@ const EgolessHome = () => {
           <GroupKpiBanner groupId={userGroup.id} compact />
         )}
 
-        {/* Quiz Card - Priority Position */}
-        <QuizCard />
-
-        {/* User Quiz Status */}
-        <UserQuizStatus />
-
-        {/* Quiz Leaderboard - Top 10 */}
-        <QuizLeaderboard compact />
-
         {/* Notifications Banners */}
         <PushNotificationBanner />
         <InstallAppBanner />
+
         {/* Quick Stats Grid - Different for AM vs regular users */}
         {isAreaManager ? (
           /* Area Manager: Single card linking to their area dashboard */
@@ -253,6 +258,9 @@ const EgolessHome = () => {
           </Card>
         ) : null}
 
+
+        {/* Live Activity Feed */}
+        <LiveActivityFeed compact />
 
         {/* Announcements Section */}
         <EgolessAnnouncements />
