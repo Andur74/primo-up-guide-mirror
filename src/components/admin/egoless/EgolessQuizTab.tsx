@@ -78,8 +78,10 @@ import {
   Clock,
   Rocket,
   Settings,
-  Info
+  Info,
+  BarChart3
 } from "lucide-react";
+import QuizStatsTab from "./QuizStatsTab";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
 
@@ -779,18 +781,26 @@ const EgolessQuizTab = () => {
   return (
     <div className="space-y-4">
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-4">
           <TabsTrigger value="manual" className="flex items-center gap-2">
             <Brain className="w-4 h-4" />
-            Quiz Manuali
+            <span className="hidden sm:inline">Quiz Manuali</span>
+            <span className="sm:hidden">Manuali</span>
           </TabsTrigger>
           <TabsTrigger value="automation" className="flex items-center gap-2">
             <Bot className="w-4 h-4" />
-            Automazione
+            <span className="hidden sm:inline">Automazione</span>
+            <span className="sm:hidden">Auto</span>
           </TabsTrigger>
           <TabsTrigger value="ai-settings" className="flex items-center gap-2">
             <Sparkles className="w-4 h-4" />
-            Impostazioni AI
+            <span className="hidden sm:inline">Impostazioni AI</span>
+            <span className="sm:hidden">AI</span>
+          </TabsTrigger>
+          <TabsTrigger value="stats" className="flex items-center gap-2">
+            <BarChart3 className="w-4 h-4" />
+            <span className="hidden sm:inline">Statistiche</span>
+            <span className="sm:hidden">Stats</span>
           </TabsTrigger>
         </TabsList>
 
@@ -1561,6 +1571,11 @@ STILE DOMANDE:
               </div>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        {/* Statistics Tab */}
+        <TabsContent value="stats" className="space-y-4">
+          <QuizStatsTab />
         </TabsContent>
       </Tabs>
 
