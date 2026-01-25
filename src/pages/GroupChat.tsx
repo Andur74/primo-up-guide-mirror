@@ -26,7 +26,8 @@ import {
   Eye,
   Lock,
   X,
-  Brain
+  Brain,
+  Gamepad2
 } from "lucide-react";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
@@ -36,6 +37,7 @@ import GroupClinicsTable from "@/components/group/GroupClinicsTable";
 import GroupMeetingsSection from "@/components/group/GroupMeetingsSection";
 import GeneralLeaderboard from "@/components/group/GeneralLeaderboard";
 import QuizLeaderboard from "@/components/quiz/QuizLeaderboard";
+import SimulatorLeaderboard from "@/components/group/SimulatorLeaderboard";
 import AreaManagerDashboard from "@/components/am/AreaManagerDashboard";
 import AdminViewAsSelector from "@/components/admin/AdminViewAsSelector";
 
@@ -343,6 +345,13 @@ const GroupChat = () => {
               <Brain className="w-4 h-4 mr-2" />
               Quiz
             </TabsTrigger>
+            <TabsTrigger 
+              value="simulator" 
+              className="h-10 px-0 pb-3 pt-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none bg-transparent data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+            >
+              <Gamepad2 className="w-4 h-4 mr-2" />
+              Simulator
+            </TabsTrigger>
           </TabsList>
         </div>
 
@@ -369,6 +378,11 @@ const GroupChat = () => {
         {/* Quiz Leaderboard Tab */}
         <TabsContent value="quiz" className="flex-1 m-0 p-4 overflow-auto data-[state=inactive]:hidden">
           <QuizLeaderboard showTitle={false} />
+        </TabsContent>
+
+        {/* Simulator Leaderboard Tab */}
+        <TabsContent value="simulator" className="flex-1 m-0 p-4 overflow-auto data-[state=inactive]:hidden">
+          <SimulatorLeaderboard showTitle={false} />
         </TabsContent>
 
         {/* Chat Tab */}
