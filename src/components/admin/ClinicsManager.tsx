@@ -70,12 +70,9 @@ const ClinicsManager = () => {
     (clinic.area?.toLowerCase().includes(searchQuery.toLowerCase()))
   );
 
-  // Get CM name by ID
-  const getCMName = (cmId: string | null) => {
-    if (!cmId) return null;
-    const cm = availableCMs.find(c => c.id === cmId);
-    if (!cm) return null;
-    return `${cm.first_name || ''} ${cm.last_name || ''}`.trim() || cm.email;
+  // Get CM name - now uses cm_name from the data directly
+  const getCMName = (clinic: typeof filteredClinics[0]) => {
+    return clinic.cm_name || null;
   };
 
   const handleAddClinic = async () => {
@@ -118,9 +115,9 @@ const ClinicsManager = () => {
     }
   };
 
-  const handleCMChange = async (clinicId: string, cmId: string) => {
+  const handleCMChange = async (clinicId: string, cmId: string, previousCmId: string | null) => {
     try {
-      await updateClinicCM(clinicId, cmId === "none" ? null : cmId);
+      await updateClinicCM(clinicId, cmId === "none" ? null : cmId, previousCmId);
       toast({
         title: "CM aggiornato",
         description: "Il Clinic Manager è stato aggiornato.",
@@ -232,12 +229,12 @@ const ClinicsManager = () => {
                       <TableCell>
                         <Select
                           value={clinic.cm_id || "none"}
-                          onValueChange={(value) => handleCMChange(clinic.id, value)}
+                          onValueChange={(value) => handleCMChange(clinic.id, value, clinic.cm_id)}
                           disabled={isUpdatingCM}
                         >
                           <SelectTrigger className="w-full">
                             <SelectValue placeholder="Seleziona CM">
-                              {clinic.cm_id ? getCMName(clinic.cm_id) : (
+                              {clinic.cm_id ? getCMName(clinic) : (
                                 <span className="text-muted-foreground">-- Nessun CM --</span>
                               )}
                             </SelectValue>
