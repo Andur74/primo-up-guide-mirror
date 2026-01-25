@@ -48,7 +48,7 @@ const AdminAMView = ({ userId, userClinics }: { userId: string; userClinics: { i
 };
 
 const GroupChat = () => {
-  const { user, role, isAdmin } = useAuth();
+  const { user, role, isAdmin, isHQ } = useAuth();
   const [searchParams] = useSearchParams();
   
   // Admin "View As" state
@@ -72,7 +72,8 @@ const GroupChat = () => {
 
   // Get tab from URL or default to "performance"
   const tabFromUrl = searchParams.get("tab");
-  const validTabs = ["performance", "clinics", "meetings", "chat"];
+  // HQ users only see performance and chat tabs
+  const validTabs = isHQ ? ["performance", "chat"] : ["performance", "clinics", "meetings", "chat"];
   const initialTab = tabFromUrl && validTabs.includes(tabFromUrl) ? tabFromUrl : "performance";
   
   const [activeTab, setActiveTab] = useState(initialTab);
@@ -201,6 +202,108 @@ const GroupChat = () => {
       <div className="flex flex-col h-full p-4">
         <Skeleton className="h-12 w-full mb-4" />
         <Skeleton className="flex-1 w-full" />
+      </div>
+    );
+  }
+
+  // HQ users: show simplified view with only rankings and chat (no group required)
+  if (isHQ) {
+    return (
+      <div className="flex flex-col h-full">
+        {/* Header */}
+        <div className="border-b border-border bg-card px-4 py-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-lg font-semibold text-foreground">
+                Classifiche Aziendali
+              </h1>
+              <p className="text-xs text-muted-foreground">
+                Egoless 2026 • Vista Sede Centrale
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Tabs for HQ - only Performance and Chat */}
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col">
+          <div className="border-b border-border px-4">
+            <TabsList className="h-10 bg-transparent p-0 gap-6">
+              <TabsTrigger 
+                value="performance" 
+                className="h-10 px-0 pb-3 pt-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none bg-transparent data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+              >
+                <Target className="w-4 h-4 mr-1.5" />
+                Classifiche
+              </TabsTrigger>
+              <TabsTrigger 
+                value="chat" 
+                className="h-10 px-0 pb-3 pt-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none bg-transparent data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+              >
+                <MessageCircle className="w-4 h-4 mr-1.5" />
+                Chat Aziendale
+              </TabsTrigger>
+            </TabsList>
+          </div>
+
+          {/* Performance Tab for HQ - only rankings, no KPI */}
+          <TabsContent value="performance" className="flex-1 m-0 overflow-auto data-[state=inactive]:hidden">
+            <div className="p-4 space-y-4">
+              <Tabs defaultValue="ranking" className="w-full">
+                <TabsList className="w-full grid grid-cols-3 h-9 mb-4">
+                  <TabsTrigger value="ranking" className="text-xs">
+                    <Trophy className="w-3 h-3 mr-1" />
+                    Cliniche
+                  </TabsTrigger>
+                  <TabsTrigger value="quiz" className="text-xs">
+                    <Brain className="w-3 h-3 mr-1" />
+                    Quiz
+                  </TabsTrigger>
+                  <TabsTrigger value="simulator" className="text-xs">
+                    <Gamepad2 className="w-3 h-3 mr-1" />
+                    Simulator
+                  </TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="ranking" className="m-0">
+                  <GeneralLeaderboard />
+                </TabsContent>
+
+                <TabsContent value="quiz" className="m-0">
+                  <QuizLeaderboard showTitle={false} />
+                </TabsContent>
+
+                <TabsContent value="simulator" className="m-0">
+                  <SimulatorLeaderboard showTitle={false} />
+                </TabsContent>
+              </Tabs>
+            </div>
+          </TabsContent>
+
+          {/* Chat Tab for HQ - Show info about accessing general chat */}
+          <TabsContent value="chat" className="flex-1 flex flex-col m-0 data-[state=inactive]:hidden">
+            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
+              <Card className="max-w-md">
+                <CardContent className="pt-6">
+                  <MessageCircle className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+                  <h3 className="text-lg font-semibold text-foreground mb-2">
+                    Chat Aziendale
+                  </h3>
+                  <p className="text-sm text-muted-foreground">
+                    Come utente HQ, puoi visualizzare le classifiche e partecipare a quiz e simulazioni.
+                    Per comunicazioni, utilizza la messaggistica interna.
+                  </p>
+                  <Button 
+                    variant="outline" 
+                    className="mt-4"
+                    onClick={() => window.location.href = '/messages'}
+                  >
+                    Vai alla Messaggistica
+                  </Button>
+                </CardContent>
+              </Card>
+            </div>
+          </TabsContent>
+        </Tabs>
       </div>
     );
   }

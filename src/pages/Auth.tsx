@@ -49,6 +49,7 @@ const ROLE_LABELS: Record<string, string> = {
   tutor: 'Tutor',
   cm: 'Clinic Manager (CM)',
   am: 'Area Manager (AM)',
+  hq: 'Sede Centrale (HQ)',
   admin: 'Amministratore',
 };
 
@@ -56,6 +57,7 @@ const ROLE_DESCRIPTIONS: Record<string, string> = {
   tutor: 'Tutor di gruppo Egoless',
   cm: 'Gestisce una o più cliniche',
   am: 'Supervisiona multiple cliniche di area',
+  hq: 'Accesso a classifiche, quiz e simulatore',
   admin: 'Accesso completo al sistema',
 };
 
