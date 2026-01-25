@@ -878,6 +878,7 @@ export type Database = {
           id: string
           phase_number: number
           session_id: string
+          turn_number: number | null
           user_message: string
         }
         Insert: {
@@ -886,6 +887,7 @@ export type Database = {
           id?: string
           phase_number: number
           session_id: string
+          turn_number?: number | null
           user_message: string
         }
         Update: {
@@ -894,6 +896,7 @@ export type Database = {
           id?: string
           phase_number?: number
           session_id?: string
+          turn_number?: number | null
           user_message?: string
         }
         Relationships: [
