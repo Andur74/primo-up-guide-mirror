@@ -154,9 +154,9 @@ const StoryViewer = ({ stories, initialIndex, isOpen, onClose }: StoryViewerProp
                 </span>
               </div>
               <div>
-                <p className="text-white font-medium text-sm">{currentStory.author || "PrimoUp"}</p>
+                <p className="text-white font-medium text-sm">{currentStory.author || "Egoless"}</p>
                 <div className="flex items-center gap-2 text-white/70 text-xs">
-                  <span>{currentStory.clinic || "Migrazione Live"}</span>
+                  {currentStory.clinic && <span>{currentStory.clinic}</span>}
                   <span className="flex items-center gap-1">
                     <Eye className="w-3 h-3" />
                     {formatViewCount((currentStory as any).views_count || 0)}
