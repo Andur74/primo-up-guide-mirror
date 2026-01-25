@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
@@ -26,7 +27,8 @@ import {
   Settings,
   Trophy,
   Wallet,
-  Hash
+  Hash,
+  BarChart3
 } from "lucide-react";
 import {
   useSimulatorContests,
@@ -41,6 +43,7 @@ import {
   SimulatorContest,
   SimulatorPhase,
 } from "@/hooks/useSimulator";
+import SimulatorStatsTab from "./SimulatorStatsTab";
 
 const EgolessSimulatorTab = () => {
   const { data: contests, isLoading: contestsLoading } = useSimulatorContests();
@@ -216,7 +219,23 @@ const EgolessSimulatorTab = () => {
   }
 
   return (
-    <div className="space-y-6">
+    <Tabs defaultValue="manage" className="space-y-4">
+      <TabsList>
+        <TabsTrigger value="manage" className="flex items-center gap-2">
+          <Settings className="w-4 h-4" />
+          Gestione
+        </TabsTrigger>
+        <TabsTrigger value="stats" className="flex items-center gap-2">
+          <BarChart3 className="w-4 h-4" />
+          Statistiche
+        </TabsTrigger>
+      </TabsList>
+
+      <TabsContent value="stats">
+        <SimulatorStatsTab />
+      </TabsContent>
+
+      <TabsContent value="manage" className="space-y-6">
       {/* Global Phases Configuration */}
       <Card>
         <CardHeader>
@@ -672,7 +691,8 @@ const EgolessSimulatorTab = () => {
           </CardContent>
         </Card>
       )}
-    </div>
+      </TabsContent>
+    </Tabs>
   );
 };
 
