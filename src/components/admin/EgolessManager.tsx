@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Target, Users, BookOpen, BarChart3, FileText, Brain } from "lucide-react";
+import { Target, Users, BookOpen, BarChart3, FileText, Brain, Gamepad2 } from "lucide-react";
 import EgolessProgramTab from "./egoless/EgolessProgramTab";
 import EgolessGroupsTab from "./egoless/EgolessGroupsTab";
 import EgolessThemesTab from "./egoless/EgolessThemesTab";
 import EgolessKpiTab from "./egoless/EgolessKpiTab";
 import EgolessReportsTab from "./egoless/EgolessReportsTab";
 import EgolessQuizTab from "./egoless/EgolessQuizTab";
+import EgolessSimulatorTab from "./egoless/EgolessSimulatorTab";
 const EgolessManager = () => {
   const [activeTab, setActiveTab] = useState("program");
 
@@ -48,6 +49,10 @@ const EgolessManager = () => {
             <Brain className="w-4 h-4" />
             <span className="hidden sm:inline">Quiz</span>
           </TabsTrigger>
+          <TabsTrigger value="simulator" className="flex items-center gap-2">
+            <Gamepad2 className="w-4 h-4" />
+            <span className="hidden sm:inline">Simulator</span>
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="program">
           <EgolessProgramTab />
@@ -71,6 +76,10 @@ const EgolessManager = () => {
 
         <TabsContent value="quiz">
           <EgolessQuizTab />
+        </TabsContent>
+
+        <TabsContent value="simulator">
+          <EgolessSimulatorTab />
         </TabsContent>
       </Tabs>
     </div>

@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from "react-router-dom";
-import { Home, Users, Building2, BookOpen, MessageCircle, UserCog } from "lucide-react";
+import { Home, Users, Building2, BookOpen, MessageCircle, UserCog, Gamepad2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
 import { useUnreadMessagesCount } from "@/hooks/useMessages";
@@ -24,15 +24,13 @@ const BottomNav = () => {
     {
       to: "/group",
       icon: Users,
-      // AM vede "La mia Area" invece di "Gruppo e Classifiche"
-      label: isAM ? "La mia Area" : "Gruppo e Classifiche"
+      label: isAM ? "La mia Area" : "Gruppo"
     },
-    // "La mia Clinica" visibile solo a non-AM
-    ...(!isAM ? [{
-      to: "/leaderboard",
-      icon: Building2,
-      label: "La mia Clinica"
-    }] : []),
+    {
+      to: "/simulator",
+      icon: Gamepad2,
+      label: "Simulator"
+    },
     {
       to: "/materials",
       icon: BookOpen,
