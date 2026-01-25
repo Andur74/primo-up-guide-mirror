@@ -785,6 +785,159 @@ export type Database = {
           },
         ]
       }
+      egoless_simulator_contest_phases: {
+        Row: {
+          ai_prompt: string | null
+          contest_id: string
+          created_at: string | null
+          id: string
+          name: string
+          objective: string
+          phase_number: number
+          updated_at: string | null
+        }
+        Insert: {
+          ai_prompt?: string | null
+          contest_id: string
+          created_at?: string | null
+          id?: string
+          name?: string
+          objective?: string
+          phase_number: number
+          updated_at?: string | null
+        }
+        Update: {
+          ai_prompt?: string | null
+          contest_id?: string
+          created_at?: string | null
+          id?: string
+          name?: string
+          objective?: string
+          phase_number?: number
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "egoless_simulator_contest_phases_contest_id_fkey"
+            columns: ["contest_id"]
+            isOneToOne: false
+            referencedRelation: "egoless_simulator_contests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      egoless_simulator_contests: {
+        Row: {
+          created_at: string | null
+          created_by: string | null
+          description: string | null
+          end_date: string
+          id: string
+          start_date: string
+          status: string
+          title: string
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          created_by?: string | null
+          description?: string | null
+          end_date: string
+          id?: string
+          start_date: string
+          status?: string
+          title: string
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          created_by?: string | null
+          description?: string | null
+          end_date?: string
+          id?: string
+          start_date?: string
+          status?: string
+          title?: string
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
+      egoless_simulator_session_turns: {
+        Row: {
+          ai_response: string
+          created_at: string | null
+          id: string
+          phase_number: number
+          session_id: string
+          user_message: string
+        }
+        Insert: {
+          ai_response: string
+          created_at?: string | null
+          id?: string
+          phase_number: number
+          session_id: string
+          user_message: string
+        }
+        Update: {
+          ai_response?: string
+          created_at?: string | null
+          id?: string
+          phase_number?: number
+          session_id?: string
+          user_message?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "egoless_simulator_session_turns_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "egoless_simulator_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      egoless_simulator_sessions: {
+        Row: {
+          completed_at: string | null
+          contest_id: string
+          created_at: string | null
+          current_phase: number | null
+          id: string
+          started_at: string | null
+          status: string
+          user_id: string
+        }
+        Insert: {
+          completed_at?: string | null
+          contest_id: string
+          created_at?: string | null
+          current_phase?: number | null
+          id?: string
+          started_at?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          completed_at?: string | null
+          contest_id?: string
+          created_at?: string | null
+          current_phase?: number | null
+          id?: string
+          started_at?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "egoless_simulator_sessions_contest_id_fkey"
+            columns: ["contest_id"]
+            isOneToOne: false
+            referencedRelation: "egoless_simulator_contests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       egoless_tutor_reports: {
         Row: {
           attendance_notes: string | null
