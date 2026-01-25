@@ -46,22 +46,24 @@ const GeneralLeaderboard = () => {
       <KpiDataNote />
       
       <Tabs defaultValue="clinics" className="flex-1 flex flex-col">
-        <TabsList className="w-full justify-start border-b rounded-none bg-transparent p-0 mx-4">
-          <TabsTrigger 
-            value="clinics" 
-            className="flex-1 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent"
-          >
-            <Building2 className="w-4 h-4 mr-2" />
-            Cliniche
-          </TabsTrigger>
-          <TabsTrigger 
-            value="groups"
-            className="flex-1 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent"
-          >
-            <Users className="w-4 h-4 mr-2" />
-            Gruppi
-          </TabsTrigger>
-        </TabsList>
+        <div className="px-4 border-b border-border">
+          <TabsList className="w-full grid grid-cols-2 h-10 bg-muted/50 rounded-lg p-1">
+            <TabsTrigger 
+              value="clinics" 
+              className="rounded-md data-[state=active]:bg-background data-[state=active]:shadow-sm"
+            >
+              <Building2 className="w-4 h-4 mr-2" />
+              Cliniche
+            </TabsTrigger>
+            <TabsTrigger 
+              value="groups"
+              className="rounded-md data-[state=active]:bg-background data-[state=active]:shadow-sm"
+            >
+              <Users className="w-4 h-4 mr-2" />
+              Gruppi
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
         {/* Clinics Tab */}
         <TabsContent value="clinics" className="flex-1 m-0">
