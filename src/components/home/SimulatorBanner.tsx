@@ -114,7 +114,7 @@ const SimulatorBanner = () => {
             {/* Description */}
             <p className="text-sm text-white/80 mt-0.5">
               {hasContest 
-                ? `Sfida l'AI e vinci fino a €${activeContest.reward_amount || 10}!`
+                ? "Sfida l'AI e fai Target!"
                 : "Pratica le tue skill di vendita con l'AI"
               }
             </p>
