@@ -1,17 +1,13 @@
 import { useClinicLeaderboard, useGroupLeaderboard } from "@/hooks/useLeaderboard";
-import { useGlobalSimulatorLeaderboard } from "@/hooks/useSimulator";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { 
   Trophy, 
   Medal, 
   Building2,
-  Users,
-  Gamepad2,
-  Wallet
+  Users
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import KpiDataNote from "@/components/kpi/KpiDataNote";
@@ -38,16 +34,9 @@ const getScoreColor = (score: number) => {
   return "text-muted-foreground";
 };
 
-const getInitials = (firstName?: string | null, lastName?: string | null) => {
-  const first = firstName?.charAt(0) || '';
-  const last = lastName?.charAt(0) || '';
-  return (first + last).toUpperCase() || '?';
-};
-
 const GeneralLeaderboard = () => {
   const { data: clinicLeaderboard, isLoading: clinicsLoading } = useClinicLeaderboard();
   const { data: groupLeaderboard, isLoading: groupsLoading } = useGroupLeaderboard();
-  const { data: simulatorLeaderboard, isLoading: simulatorLoading } = useGlobalSimulatorLeaderboard();
 
   return (
     <div className="flex flex-col h-full">
@@ -71,13 +60,6 @@ const GeneralLeaderboard = () => {
           >
             <Users className="w-4 h-4 mr-2" />
             Gruppi
-          </TabsTrigger>
-          <TabsTrigger 
-            value="simulator"
-            className="flex-1 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent"
-          >
-            <Gamepad2 className="w-4 h-4 mr-2" />
-            Simulator
           </TabsTrigger>
         </TabsList>
 
@@ -199,64 +181,6 @@ const GeneralLeaderboard = () => {
                 <div className="text-center py-12">
                   <Users className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
                   <p className="text-muted-foreground">Nessun gruppo disponibile</p>
-                </div>
-              )}
-            </div>
-          </ScrollArea>
-        </TabsContent>
-
-        {/* Simulator Tab */}
-        <TabsContent value="simulator" className="flex-1 m-0">
-          <ScrollArea className="h-full">
-            <div className="p-4 space-y-2">
-              {simulatorLoading ? (
-                Array.from({ length: 5 }).map((_, i) => (
-                  <Skeleton key={i} className="h-20 w-full" />
-                ))
-              ) : simulatorLeaderboard && simulatorLeaderboard.length > 0 ? (
-                simulatorLeaderboard.map((entry, index) => (
-                  <Card 
-                    key={entry.user_id}
-                    className={cn(
-                      "transition-all",
-                      index < 3 && "border-primary/30 bg-primary/5"
-                    )}
-                  >
-                    <CardContent className="py-3 px-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 flex justify-center">
-                          {getRankIcon(index + 1)}
-                        </div>
-                        <Avatar className="h-10 w-10">
-                          <AvatarFallback className="bg-primary/10 text-primary text-sm">
-                            {getInitials(entry.user?.first_name, entry.user?.last_name)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="flex-1 min-w-0">
-                          <p className="font-medium text-foreground truncate">
-                            {entry.user?.first_name} {entry.user?.last_name}
-                          </p>
-                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                            <span>{entry.attempts_used || 0} tentativi</span>
-                          </div>
-                        </div>
-                        <div className="text-right flex items-center gap-2">
-                          <Wallet className="w-4 h-4 text-success" />
-                          <p className="text-lg font-bold text-success">
-                            €{entry.total_amount?.toFixed(0) || 0}
-                          </p>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))
-              ) : (
-                <div className="text-center py-12">
-                  <Gamepad2 className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-                  <p className="text-muted-foreground">Nessun partecipante ancora</p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Completa una simulazione contest per entrare in classifica!
-                  </p>
                 </div>
               )}
             </div>
