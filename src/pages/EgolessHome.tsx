@@ -73,7 +73,7 @@ const EgolessHome = () => {
           <p className="text-sm text-muted-foreground">
             Ciao, <span className="font-medium text-foreground">{profile?.first_name}</span>! 👋
           </p>
-          <h1 className="font-bold mt-1 text-3xl text-sky-700 text-left bg-muted">EGOLESS 2026</h1>
+          <h1 className="font-bold mt-1 text-3xl text-sky-700 text-left bg-muted mx-0 mr-px">EGOLESS 2026</h1>
           {program && <p className="text-sm text-muted-foreground mt-1">
               {format(new Date(program.start_date), "MMMM", {
             locale: it
