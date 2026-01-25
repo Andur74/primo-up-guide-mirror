@@ -787,6 +787,7 @@ export type Database = {
       }
       egoless_simulator_contests: {
         Row: {
+          active_phase_id: string | null
           created_at: string | null
           created_by: string | null
           description: string | null
@@ -798,6 +799,7 @@ export type Database = {
           updated_at: string | null
         }
         Insert: {
+          active_phase_id?: string | null
           created_at?: string | null
           created_by?: string | null
           description?: string | null
@@ -809,6 +811,7 @@ export type Database = {
           updated_at?: string | null
         }
         Update: {
+          active_phase_id?: string | null
           created_at?: string | null
           created_by?: string | null
           description?: string | null
@@ -817,6 +820,44 @@ export type Database = {
           start_date?: string
           status?: string
           title?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "egoless_simulator_contests_active_phase_id_fkey"
+            columns: ["active_phase_id"]
+            isOneToOne: false
+            referencedRelation: "egoless_simulator_phases"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      egoless_simulator_phases: {
+        Row: {
+          ai_prompt: string | null
+          created_at: string | null
+          id: string
+          name: string
+          objective: string
+          phase_number: number
+          updated_at: string | null
+        }
+        Insert: {
+          ai_prompt?: string | null
+          created_at?: string | null
+          id?: string
+          name?: string
+          objective?: string
+          phase_number: number
+          updated_at?: string | null
+        }
+        Update: {
+          ai_prompt?: string | null
+          created_at?: string | null
+          id?: string
+          name?: string
+          objective?: string
+          phase_number?: number
           updated_at?: string | null
         }
         Relationships: []
