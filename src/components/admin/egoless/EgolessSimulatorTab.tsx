@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -22,7 +23,10 @@ import {
   Calendar,
   Users,
   Loader2,
-  Settings
+  Settings,
+  Trophy,
+  Wallet,
+  Hash
 } from "lucide-react";
 import {
   useSimulatorContests,
@@ -33,6 +37,7 @@ import {
   useUpdateSimulatorPhase,
   useActivateContest,
   useCloseContest,
+  useContestLeaderboard,
   SimulatorContest,
   SimulatorPhase,
 } from "@/hooks/useSimulator";
@@ -41,6 +46,7 @@ const EgolessSimulatorTab = () => {
   const { data: contests, isLoading: contestsLoading } = useSimulatorContests();
   const { data: activeContest } = useActiveContest();
   const { data: phases, isLoading: phasesLoading } = useSimulatorPhases();
+  const { data: leaderboard } = useContestLeaderboard(activeContest?.id);
 
   const createContest = useCreateContest();
   const updateContest = useUpdateContest();
@@ -54,6 +60,9 @@ const EgolessSimulatorTab = () => {
     description: "",
     start_date: "",
     end_date: "",
+    max_attempts_per_user: 3,
+    reward_amount: 100,
+    enabled_phase_numbers: [1, 2, 3, 4, 5] as number[],
   });
 
   // Track which phase is being edited
@@ -63,7 +72,7 @@ const EgolessSimulatorTab = () => {
     ai_prompt: string;
   }>>({});
 
-  // Selected phase for activation
+  // Selected phase for activation (legacy support)
   const [selectedPhaseId, setSelectedPhaseId] = useState<string>("");
 
   const handleCreateContest = async () => {
@@ -72,10 +81,31 @@ const EgolessSimulatorTab = () => {
       return;
     }
 
+    if (newContest.enabled_phase_numbers.length === 0) {
+      toast.error("Seleziona almeno una fase");
+      return;
+    }
+
     try {
-      await createContest.mutateAsync(newContest);
+      await createContest.mutateAsync({
+        title: newContest.title,
+        description: newContest.description,
+        start_date: newContest.start_date,
+        end_date: newContest.end_date,
+        max_attempts_per_user: newContest.max_attempts_per_user,
+        reward_amount: newContest.reward_amount,
+        enabled_phase_numbers: newContest.enabled_phase_numbers,
+      });
       toast.success("Contest creato in bozza");
-      setNewContest({ title: "", description: "", start_date: "", end_date: "" });
+      setNewContest({ 
+        title: "", 
+        description: "", 
+        start_date: "", 
+        end_date: "",
+        max_attempts_per_user: 3,
+        reward_amount: 100,
+        enabled_phase_numbers: [1, 2, 3, 4, 5],
+      });
     } catch (error) {
       toast.error("Errore nella creazione del contest");
     }
@@ -145,6 +175,15 @@ const EgolessSimulatorTab = () => {
     }
   };
 
+  const togglePhaseNumber = (phaseNum: number) => {
+    setNewContest(prev => ({
+      ...prev,
+      enabled_phase_numbers: prev.enabled_phase_numbers.includes(phaseNum)
+        ? prev.enabled_phase_numbers.filter(n => n !== phaseNum)
+        : [...prev.enabled_phase_numbers, phaseNum].sort(),
+    }));
+  };
+
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "draft":
@@ -186,7 +225,7 @@ const EgolessSimulatorTab = () => {
             Configurazione Fasi Globali
           </CardTitle>
           <CardDescription>
-            Configura le 5 fasi disponibili per tutti i contest. Ogni contest attiverà una sola fase.
+            Configura le 5 fasi disponibili per tutti i contest. I CM scelgono su quale fase allenarsi.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -295,20 +334,50 @@ const EgolessSimulatorTab = () => {
                 <p className="text-muted-foreground mt-1">{activeContest.description}</p>
               )}
             </div>
-            <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
-              <div className="flex items-center gap-1">
-                <Calendar className="w-4 h-4" />
-                <span>
+            
+            {/* Contest Rules Summary */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="bg-muted/50 rounded-lg p-3">
+                <div className="flex items-center gap-2 mb-1">
+                  <Calendar className="w-4 h-4 text-muted-foreground" />
+                  <span className="text-xs text-muted-foreground">Periodo</span>
+                </div>
+                <span className="text-sm font-medium">
                   {format(new Date(activeContest.start_date), "d MMM", { locale: it })} - {" "}
-                  {format(new Date(activeContest.end_date), "d MMM yyyy", { locale: it })}
+                  {format(new Date(activeContest.end_date), "d MMM", { locale: it })}
                 </span>
               </div>
-              {activePhase && (
-                <Badge variant="secondary">
-                  Fase attiva: {activePhase.name}
-                </Badge>
-              )}
+              <div className="bg-muted/50 rounded-lg p-3">
+                <div className="flex items-center gap-2 mb-1">
+                  <Hash className="w-4 h-4 text-muted-foreground" />
+                  <span className="text-xs text-muted-foreground">Tentativi max</span>
+                </div>
+                <span className="text-sm font-medium">{activeContest.max_attempts_per_user}</span>
+              </div>
+              <div className="bg-muted/50 rounded-lg p-3">
+                <div className="flex items-center gap-2 mb-1">
+                  <Wallet className="w-4 h-4 text-muted-foreground" />
+                  <span className="text-xs text-muted-foreground">€ per OK</span>
+                </div>
+                <span className="text-sm font-medium">€{activeContest.reward_amount}</span>
+              </div>
+              <div className="bg-muted/50 rounded-lg p-3">
+                <div className="flex items-center gap-2 mb-1">
+                  <Target className="w-4 h-4 text-muted-foreground" />
+                  <span className="text-xs text-muted-foreground">Fasi abilitate</span>
+                </div>
+                <span className="text-sm font-medium">
+                  {activeContest.enabled_phase_numbers?.join(", ") || "Tutte"}
+                </span>
+              </div>
             </div>
+
+            {activePhase && (
+              <Badge variant="secondary">
+                Fase attiva: {activePhase.name}
+              </Badge>
+            )}
+
             <Button 
               variant="destructive" 
               onClick={() => handleCloseContest(activeContest)}
@@ -321,6 +390,46 @@ const EgolessSimulatorTab = () => {
               )}
               Chiudi Contest
             </Button>
+
+            {/* Leaderboard */}
+            {leaderboard && leaderboard.length > 0 && (
+              <div className="mt-4">
+                <h4 className="font-semibold flex items-center gap-2 mb-3">
+                  <Trophy className="w-5 h-5 text-amber-500" />
+                  Classifica Contest
+                </h4>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-12">#</TableHead>
+                      <TableHead>Partecipante</TableHead>
+                      <TableHead className="text-right">Portafoglio</TableHead>
+                      <TableHead className="text-right">OK</TableHead>
+                      <TableHead className="text-right">KO</TableHead>
+                      <TableHead className="text-right">Tentativi</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {leaderboard.map((entry, index) => (
+                      <TableRow key={entry.id}>
+                        <TableCell className="font-bold">
+                          {index === 0 ? "🥇" : index === 1 ? "🥈" : index === 2 ? "🥉" : index + 1}
+                        </TableCell>
+                        <TableCell>
+                          {entry.user?.first_name || "Utente"} {entry.user?.last_name || ""}
+                        </TableCell>
+                        <TableCell className="text-right font-semibold text-chart-2">
+                          €{entry.total_amount}
+                        </TableCell>
+                        <TableCell className="text-right text-chart-2">{entry.ok_count}</TableCell>
+                        <TableCell className="text-right text-destructive">{entry.ko_count}</TableCell>
+                        <TableCell className="text-right">{entry.attempts_used}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
           </CardContent>
         </Card>
       )}
@@ -335,7 +444,7 @@ const EgolessSimulatorTab = () => {
             </CardTitle>
             <CardDescription>
               {draftContest 
-                ? "Seleziona la fase da attivare e avvia il contest"
+                ? "Configura le regole e attiva il contest"
                 : "Crea un nuovo contest per il Simulator"
               }
             </CardDescription>
@@ -351,15 +460,33 @@ const EgolessSimulatorTab = () => {
                       {format(new Date(draftContest.end_date), "d MMM yyyy", { locale: it })}
                     </p>
                   </div>
+
+                  {/* Contest Rules Summary */}
+                  <div className="grid grid-cols-3 gap-3 text-sm">
+                    <div className="bg-muted/50 rounded-lg p-2 text-center">
+                      <div className="text-muted-foreground">Tentativi</div>
+                      <div className="font-semibold">{draftContest.max_attempts_per_user}</div>
+                    </div>
+                    <div className="bg-muted/50 rounded-lg p-2 text-center">
+                      <div className="text-muted-foreground">€ per OK</div>
+                      <div className="font-semibold">€{draftContest.reward_amount}</div>
+                    </div>
+                    <div className="bg-muted/50 rounded-lg p-2 text-center">
+                      <div className="text-muted-foreground">Fasi</div>
+                      <div className="font-semibold">{draftContest.enabled_phase_numbers?.join(",") || "1-5"}</div>
+                    </div>
+                  </div>
                   
                   <div className="grid gap-2">
-                    <Label>Seleziona la fase da attivare</Label>
+                    <Label>Seleziona la fase iniziale da attivare</Label>
                     <Select value={selectedPhaseId} onValueChange={setSelectedPhaseId}>
                       <SelectTrigger>
                         <SelectValue placeholder="Scegli una fase..." />
                       </SelectTrigger>
                       <SelectContent>
-                        {phases?.map((phase) => (
+                        {phases?.filter(p => 
+                          draftContest.enabled_phase_numbers?.includes(p.phase_number)
+                        ).map((phase) => (
                           <SelectItem key={phase.id} value={phase.id}>
                             Fase {phase.phase_number}: {phase.name || `Fase ${phase.phase_number}`}
                           </SelectItem>
@@ -367,7 +494,7 @@ const EgolessSimulatorTab = () => {
                       </SelectContent>
                     </Select>
                     <p className="text-xs text-muted-foreground">
-                      I CM potranno eseguire simulazioni solo su questa fase.
+                      Questa fase sarà la fase attiva quando il contest parte.
                     </p>
                   </div>
 
@@ -425,6 +552,71 @@ const EgolessSimulatorTab = () => {
                     />
                   </div>
                 </div>
+
+                <Separator />
+
+                {/* Contest Rules */}
+                <div className="space-y-4">
+                  <h4 className="font-medium flex items-center gap-2">
+                    <Settings className="w-4 h-4" />
+                    Regole Contest
+                  </h4>
+                  
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="grid gap-2">
+                      <Label htmlFor="max_attempts">Tentativi max per CM</Label>
+                      <Input
+                        id="max_attempts"
+                        type="number"
+                        min={1}
+                        max={10}
+                        value={newContest.max_attempts_per_user}
+                        onChange={(e) => setNewContest(prev => ({ 
+                          ...prev, 
+                          max_attempts_per_user: parseInt(e.target.value) || 3 
+                        }))}
+                      />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="reward">€ per ogni OK</Label>
+                      <Input
+                        id="reward"
+                        type="number"
+                        min={1}
+                        value={newContest.reward_amount}
+                        onChange={(e) => setNewContest(prev => ({ 
+                          ...prev, 
+                          reward_amount: parseInt(e.target.value) || 100 
+                        }))}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid gap-2">
+                    <Label>Fasi abilitate per il contest</Label>
+                    <div className="flex flex-wrap gap-3">
+                      {[1, 2, 3, 4, 5].map((num) => {
+                        const phase = phases?.find(p => p.phase_number === num);
+                        return (
+                          <div key={num} className="flex items-center space-x-2">
+                            <Checkbox
+                              id={`phase-${num}`}
+                              checked={newContest.enabled_phase_numbers.includes(num)}
+                              onCheckedChange={() => togglePhaseNumber(num)}
+                            />
+                            <Label htmlFor={`phase-${num}`} className="text-sm cursor-pointer">
+                              Fase {num}: {phase?.name || `Fase ${num}`}
+                            </Label>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      I CM potranno scegliere solo tra queste fasi durante il contest.
+                    </p>
+                  </div>
+                </div>
+
                 <Button 
                   onClick={handleCreateContest}
                   disabled={createContest.isPending}
@@ -457,6 +649,7 @@ const EgolessSimulatorTab = () => {
                 <TableRow>
                   <TableHead>Titolo</TableHead>
                   <TableHead>Periodo</TableHead>
+                  <TableHead>Regole</TableHead>
                   <TableHead>Stato</TableHead>
                 </TableRow>
               </TableHeader>
@@ -467,6 +660,9 @@ const EgolessSimulatorTab = () => {
                     <TableCell>
                       {format(new Date(contest.start_date), "d MMM", { locale: it })} - {" "}
                       {format(new Date(contest.end_date), "d MMM yyyy", { locale: it })}
+                    </TableCell>
+                    <TableCell className="text-sm text-muted-foreground">
+                      {contest.max_attempts_per_user} tent. | €{contest.reward_amount}/OK
                     </TableCell>
                     <TableCell>{getStatusBadge(contest.status)}</TableCell>
                   </TableRow>

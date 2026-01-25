@@ -10,6 +10,8 @@ interface RequestBody {
   user_message: string;
 }
 
+const MAX_TURNS = 5;
+
 Deno.serve(async (req) => {
   // Handle CORS preflight
   if (req.method === "OPTIONS") {
@@ -59,6 +61,7 @@ Deno.serve(async (req) => {
       .single();
 
     if (sessionError || !session) {
+      console.error("Session error:", sessionError);
       return new Response(
         JSON.stringify({ error: "Session not found" }),
         { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -79,42 +82,46 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Get contest with active_phase_id
-    const { data: contest, error: contestError } = await supabase
-      .from("egoless_simulator_contests")
+    // Get existing turns to determine turn number
+    const { data: existingTurns, error: turnsError } = await supabase
+      .from("egoless_simulator_session_turns")
       .select("*")
-      .eq("id", session.contest_id)
-      .single();
+      .eq("session_id", session_id)
+      .order("created_at", { ascending: true });
 
-    if (contestError || !contest) {
+    if (turnsError) {
+      console.error("Turns fetch error:", turnsError);
       return new Response(
-        JSON.stringify({ error: "Contest not found" }),
-        { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        JSON.stringify({ error: "Failed to fetch turns" }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    if (!contest.active_phase_id) {
-      return new Response(
-        JSON.stringify({ error: "No active phase configured for this contest" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
+    const turnNumber = (existingTurns?.length || 0) + 1;
+    console.log(`Processing turn ${turnNumber} of ${MAX_TURNS}`);
 
-    // Get the active global phase
+    // Get the phase using phase_number from session
     const { data: phase, error: phaseError } = await supabase
       .from("egoless_simulator_phases")
       .select("*")
-      .eq("id", contest.active_phase_id)
+      .eq("phase_number", session.phase_number)
       .single();
 
     if (phaseError || !phase) {
+      console.error("Phase error:", phaseError);
       return new Response(
         JSON.stringify({ error: "Phase not found" }),
         { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    // Build system prompt
+    // Build conversation history for context
+    const conversationHistory = (existingTurns || []).flatMap((turn: any) => [
+      { role: "user" as const, content: turn.user_message },
+      { role: "assistant" as const, content: turn.ai_response },
+    ]);
+
+    // Build system prompt for patient simulation
     const systemPrompt = `Sei un paziente in una clinica odontoiatrica. Stai partecipando a un role play di training per clinic manager.
 
 REGOLE IMPORTANTI:
@@ -124,11 +131,14 @@ REGOLE IMPORTANTI:
 - Rispondi in italiano, in modo naturale e conversazionale
 - Le tue risposte devono essere concise (2-4 frasi massimo)
 - Esprimi emozioni, dubbi e obiezioni tipiche di un paziente reale
+- Questa è la conversazione turno ${turnNumber} di ${MAX_TURNS}
 
 FASE: ${phase.name}
 OBIETTIVO FORMATIVO PER IL CM: ${phase.objective}
 
 ${phase.ai_prompt ? `ISTRUZIONI SPECIFICHE PER QUESTA FASE:\n${phase.ai_prompt}` : ""}
+
+${turnNumber === MAX_TURNS ? "Questo è l'ULTIMO turno. Conclude la conversazione in modo naturale." : ""}
 
 Rispondi come farebbe un vero paziente.`;
 
@@ -152,6 +162,7 @@ Rispondi come farebbe un vero paziente.`;
         model: "google/gemini-2.5-flash",
         messages: [
           { role: "system", content: systemPrompt },
+          ...conversationHistory,
           { role: "user", content: user_message },
         ],
         temperature: 0.7,
@@ -185,12 +196,13 @@ Rispondi come farebbe un vero paziente.`;
     const aiData = await aiResponse.json();
     const aiMessage = aiData.choices?.[0]?.message?.content || "Mi scusi, non ho capito. Potrebbe ripetere?";
 
-    // Save the turn (using phase_number from the global phase)
+    // Save the turn
     const { error: turnError } = await supabase
       .from("egoless_simulator_session_turns")
       .insert({
         session_id,
-        phase_number: phase.phase_number,
+        phase_number: session.phase_number,
+        turn_number: turnNumber,
         user_message,
         ai_response: aiMessage,
       });
@@ -203,20 +215,164 @@ Rispondi come farebbe un vero paziente.`;
       );
     }
 
-    // Mark session as completed (only 1 turn per simulation now)
-    await supabase
+    // If NOT turn 5: return only response, no completion
+    if (turnNumber < MAX_TURNS) {
+      // Update current_phase (turn counter)
+      await supabase
+        .from("egoless_simulator_sessions")
+        .update({ current_phase: turnNumber })
+        .eq("id", session_id);
+
+      return new Response(
+        JSON.stringify({
+          ai_response: aiMessage,
+          turn_number: turnNumber,
+          simulation_complete: false,
+        }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // ============================================================
+    // TURN 5: Evaluate outcome and complete session
+    // ============================================================
+    console.log("Turn 5 reached - evaluating outcome...");
+
+    // Build full conversation for evaluation
+    const fullConversation = [
+      ...conversationHistory,
+      { role: "user", content: user_message },
+      { role: "assistant", content: aiMessage },
+    ].map((m, i) => `${m.role === "user" ? "CM" : "Paziente"}: ${m.content}`).join("\n");
+
+    // Evaluation prompt
+    const evaluationPrompt = `Sei un valutatore di competenze comunicative per Clinic Manager in ambito odontoiatrico.
+
+OBIETTIVO DELLA FASE "${phase.name}":
+${phase.objective}
+
+CONVERSAZIONE COMPLETA (5 turni):
+${fullConversation}
+
+Valuta se il Clinic Manager ha raggiunto l'obiettivo della fase.
+Considera:
+- Tono e approccio comunicativo
+- Capacità di gestire le obiezioni
+- Chiarezza nelle spiegazioni
+- Empatia dimostrata
+
+Rispondi SOLO con questo JSON valido (senza markdown o altro):
+{"outcome": "ok", "feedback": "Spiegazione in 2-3 frasi del perché"}
+
+oppure
+
+{"outcome": "ko", "feedback": "Spiegazione in 2-3 frasi del perché"}`;
+
+    const evaluationResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${LOVABLE_API_KEY}`,
+      },
+      body: JSON.stringify({
+        model: "google/gemini-2.5-flash",
+        messages: [
+          { role: "user", content: evaluationPrompt },
+        ],
+        temperature: 0.3,
+        max_tokens: 300,
+      }),
+    });
+
+    let outcome: "ok" | "ko" = "ko";
+    let feedback = "Valutazione non disponibile.";
+
+    if (evaluationResponse.ok) {
+      const evalData = await evaluationResponse.json();
+      const evalContent = evalData.choices?.[0]?.message?.content || "";
+      
+      try {
+        // Try to parse JSON from response
+        const jsonMatch = evalContent.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          const parsed = JSON.parse(jsonMatch[0]);
+          outcome = parsed.outcome === "ok" ? "ok" : "ko";
+          feedback = parsed.feedback || feedback;
+        }
+      } catch (e) {
+        console.error("Failed to parse evaluation:", e, evalContent);
+        // Default to ko if parsing fails
+      }
+    } else {
+      console.error("Evaluation API error:", evaluationResponse.status);
+    }
+
+    console.log(`Outcome: ${outcome}, Feedback: ${feedback}`);
+
+    // Update session with outcome and mark as completed
+    const { error: updateError } = await supabase
       .from("egoless_simulator_sessions")
       .update({
         status: "completed",
         completed_at: new Date().toISOString(),
-        current_phase: phase.phase_number,
+        current_phase: MAX_TURNS,
+        outcome,
+        feedback,
       })
       .eq("id", session_id);
+
+    if (updateError) {
+      console.error("Session update error:", updateError);
+    }
+
+    // If mode=contest AND outcome=ok: update wallet
+    let walletUpdated = false;
+    if (session.mode === "contest" && session.contest_id && outcome === "ok") {
+      // Get contest reward amount
+      const { data: contest } = await supabase
+        .from("egoless_simulator_contests")
+        .select("reward_amount")
+        .eq("id", session.contest_id)
+        .single();
+
+      const rewardAmount = contest?.reward_amount || 100;
+
+      // Call the increment function
+      const { error: walletError } = await supabase.rpc("increment_simulator_wallet", {
+        p_user_id: session.user_id,
+        p_contest_id: session.contest_id,
+        p_amount: rewardAmount,
+        p_is_ok: true,
+      });
+
+      if (walletError) {
+        console.error("Wallet update error:", walletError);
+      } else {
+        walletUpdated = true;
+        console.log(`Wallet updated: +€${rewardAmount}`);
+      }
+    } else if (session.mode === "contest" && session.contest_id && outcome === "ko") {
+      // Still track the attempt even if KO
+      const { error: walletError } = await supabase.rpc("increment_simulator_wallet", {
+        p_user_id: session.user_id,
+        p_contest_id: session.contest_id,
+        p_amount: 0,
+        p_is_ok: false,
+      });
+
+      if (walletError) {
+        console.error("Wallet KO update error:", walletError);
+      }
+    }
 
     return new Response(
       JSON.stringify({
         ai_response: aiMessage,
+        turn_number: MAX_TURNS,
         simulation_complete: true,
+        outcome,
+        feedback,
+        wallet_updated: walletUpdated,
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );

@@ -6,6 +6,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
@@ -18,67 +21,138 @@ import {
   Target,
   Calendar,
   CheckCircle2,
+  XCircle,
   Clock,
   ArrowLeft,
-  Loader2
+  Loader2,
+  Trophy,
+  Wallet,
+  Dumbbell,
+  AlertCircle
 } from "lucide-react";
 import {
   useActiveContest,
-  useContestActivePhase,
+  useSimulatorPhases,
   useUserSimulatorSessions,
   useSimulatorSession,
   useStartSimulation,
   useSendSimulatorMessage,
+  useUserWallet,
+  useContestLeaderboard,
+  SimulatorPhase,
 } from "@/hooks/useSimulator";
+import { useAuth } from "@/contexts/AuthContext";
 
-type ViewState = "no_contest" | "contest_info" | "simulation" | "complete";
+type ViewState = "loading" | "mode_selection" | "simulation" | "result";
+
+const MAX_TURNS = 5;
 
 const Simulator = () => {
   const { sessionId } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
   
   const { data: activeContest, isLoading: contestLoading } = useActiveContest();
-  const { data: activePhase } = useContestActivePhase(activeContest?.active_phase_id);
+  const { data: phases, isLoading: phasesLoading } = useSimulatorPhases();
   const { data: userSessions, isLoading: sessionsLoading } = useUserSimulatorSessions();
-  const { data: currentSession, isLoading: sessionLoading } = useSimulatorSession(sessionId);
+  const { data: currentSession, isLoading: sessionLoading, refetch: refetchSession } = useSimulatorSession(sessionId);
+  const { data: userWallet } = useUserWallet(activeContest?.id);
+  const { data: leaderboard } = useContestLeaderboard(activeContest?.id);
   
   const startSimulation = useStartSimulation();
   const sendMessage = useSendSimulatorMessage();
 
-  const [viewState, setViewState] = useState<ViewState>("contest_info");
+  const [viewState, setViewState] = useState<ViewState>("loading");
+  const [selectedMode, setSelectedMode] = useState<"contest" | "training">("contest");
+  const [selectedPhaseNumber, setSelectedPhaseNumber] = useState<number>(1);
   const [message, setMessage] = useState("");
-  const [isComplete, setIsComplete] = useState(false);
+  const [lastResult, setLastResult] = useState<{
+    outcome: "ok" | "ko";
+    feedback: string;
+    walletUpdated: boolean;
+  } | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // Determine view state
   useEffect(() => {
-    if (!contestLoading && !activeContest) {
-      setViewState("no_contest");
+    if (contestLoading || phasesLoading || sessionsLoading) {
+      setViewState("loading");
     } else if (sessionId && currentSession) {
       if (currentSession.status === "completed") {
-        setViewState("complete");
-        setIsComplete(true);
+        setLastResult({
+          outcome: currentSession.outcome || "ko",
+          feedback: currentSession.feedback || "",
+          walletUpdated: false,
+        });
+        setViewState("result");
       } else {
         setViewState("simulation");
       }
-    } else if (activeContest) {
-      setViewState("contest_info");
+    } else {
+      setViewState("mode_selection");
     }
-  }, [activeContest, contestLoading, sessionId, currentSession]);
+  }, [contestLoading, phasesLoading, sessionsLoading, sessionId, currentSession]);
+
+  // Set default selected phase based on mode and contest
+  useEffect(() => {
+    if (selectedMode === "contest" && activeContest?.enabled_phase_numbers?.length) {
+      setSelectedPhaseNumber(activeContest.enabled_phase_numbers[0]);
+    } else if (phases?.length) {
+      setSelectedPhaseNumber(1);
+    }
+  }, [selectedMode, activeContest, phases]);
 
   // Scroll to bottom on new messages
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [currentSession?.turns]);
 
+  // Calculate remaining attempts for contest mode
+  const contestSessions = userSessions?.filter(
+    s => s.contest_id === activeContest?.id && s.mode === "contest"
+  ) || [];
+  const attemptsUsed = contestSessions.length;
+  const maxAttempts = activeContest?.max_attempts_per_user || 3;
+  const remainingAttempts = Math.max(0, maxAttempts - attemptsUsed);
+
+  // Get enabled phases for contest
+  const enabledPhaseNumbers = activeContest?.enabled_phase_numbers || [1, 2, 3, 4, 5];
+  const contestPhases = phases?.filter(p => enabledPhaseNumbers.includes(p.phase_number)) || [];
+
+  // Get user's position in leaderboard
+  const userRank = leaderboard?.findIndex(w => w.user_id === user?.id);
+  const userPosition = userRank !== undefined && userRank >= 0 ? userRank + 1 : null;
+
   const handleStartSimulation = async () => {
-    if (!activeContest) return;
-    
+    const phaseToUse = selectedPhaseNumber;
+    const modeToUse = selectedMode;
+    const contestId = modeToUse === "contest" ? activeContest?.id : undefined;
+
+    // Validate contest mode
+    if (modeToUse === "contest") {
+      if (!activeContest) {
+        toast.error("Nessun contest attivo");
+        return;
+      }
+      if (remainingAttempts <= 0) {
+        toast.error("Tentativi esauriti");
+        return;
+      }
+      if (!enabledPhaseNumbers.includes(phaseToUse)) {
+        toast.error("Fase non abilitata per questo contest");
+        return;
+      }
+    }
+
     try {
-      const session = await startSimulation.mutateAsync(activeContest.id);
+      const session = await startSimulation.mutateAsync({
+        mode: modeToUse,
+        phaseNumber: phaseToUse,
+        contestId,
+      });
       navigate(`/simulator/${session.id}`);
-    } catch (error) {
-      toast.error("Errore nell'avvio della simulazione");
+    } catch (error: any) {
+      toast.error(error.message || "Errore nell'avvio della simulazione");
     }
   };
 
@@ -94,9 +168,14 @@ const Simulator = () => {
       setMessage("");
 
       if (result.simulation_complete) {
-        setIsComplete(true);
-        setViewState("complete");
-        toast.success("Simulazione completata!");
+        setLastResult({
+          outcome: result.outcome || "ko",
+          feedback: result.feedback || "",
+          walletUpdated: result.wallet_updated || false,
+        });
+        setViewState("result");
+        // Refetch session to get updated data
+        refetchSession();
       }
     } catch (error) {
       toast.error("Errore nell'invio del messaggio");
@@ -110,11 +189,12 @@ const Simulator = () => {
     }
   };
 
-  // Filter sessions for current contest
-  const contestSessions = userSessions?.filter(s => s.contest_id === activeContest?.id) || [];
-  const completedSessions = contestSessions.filter(s => s.status === "completed");
+  const getPhaseByNumber = (num: number): SimulatorPhase | undefined => {
+    return phases?.find(p => p.phase_number === num);
+  };
 
-  if (contestLoading || sessionsLoading) {
+  // Loading state
+  if (viewState === "loading") {
     return (
       <div className="flex flex-col h-full p-4 space-y-4">
         <Skeleton className="h-32 w-full" />
@@ -123,24 +203,8 @@ const Simulator = () => {
     );
   }
 
-  // NO CONTEST VIEW
-  if (viewState === "no_contest") {
-    return (
-      <div className="flex flex-col items-center justify-center h-full p-6 text-center">
-        <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mb-4">
-          <Gamepad2 className="w-8 h-8 text-muted-foreground" />
-        </div>
-        <h2 className="text-xl font-semibold mb-2">Nessun Contest Attivo</h2>
-        <p className="text-muted-foreground max-w-sm">
-          Al momento non ci sono contest di simulazione attivi. 
-          Torna a controllare più tardi!
-        </p>
-      </div>
-    );
-  }
-
-  // CONTEST INFO VIEW
-  if (viewState === "contest_info" && activeContest) {
+  // MODE SELECTION VIEW
+  if (viewState === "mode_selection") {
     return (
       <div className="flex flex-col h-full">
         {/* Header */}
@@ -158,93 +222,218 @@ const Simulator = () => {
 
         <ScrollArea className="flex-1 p-4">
           <div className="space-y-4 max-w-lg mx-auto">
-            {/* Contest Card */}
+            
+            {/* Mode Selector */}
+            <div className="space-y-4">
+              {/* Contest Mode Card */}
+              {activeContest && (
+                <Card 
+                  className={`cursor-pointer transition-all ${
+                    selectedMode === "contest" 
+                      ? "border-primary ring-2 ring-primary/20" 
+                      : "hover:border-muted-foreground/50"
+                  }`}
+                  onClick={() => setSelectedMode("contest")}
+                >
+                  <CardHeader className="pb-2">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Trophy className="w-5 h-5 text-amber-500" />
+                        <CardTitle className="text-base">Modalità Contest</CardTitle>
+                      </div>
+                      <Badge className="bg-chart-2 text-white">Attivo</Badge>
+                    </div>
+                    <CardDescription>{activeContest.title}</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    <div className="flex items-center gap-4 text-sm">
+                      <div className="flex items-center gap-1 text-muted-foreground">
+                        <Calendar className="w-4 h-4" />
+                        <span>Fino al {format(new Date(activeContest.end_date), "d MMM", { locale: it })}</span>
+                      </div>
+                    </div>
+                    
+                    {/* Attempts and Wallet */}
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="bg-muted/50 rounded-lg p-3">
+                        <div className="flex items-center gap-2 mb-1">
+                          <Target className="w-4 h-4 text-muted-foreground" />
+                          <span className="text-xs text-muted-foreground">Tentativi</span>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          {Array.from({ length: maxAttempts }).map((_, i) => (
+                            <div 
+                              key={i}
+                              className={`w-3 h-3 rounded-full ${
+                                i < attemptsUsed 
+                                  ? "bg-muted-foreground" 
+                                  : "bg-primary"
+                              }`}
+                            />
+                          ))}
+                          <span className="text-sm ml-2 font-medium">
+                            {remainingAttempts} rimasti
+                          </span>
+                        </div>
+                      </div>
+                      <div className="bg-muted/50 rounded-lg p-3">
+                        <div className="flex items-center gap-2 mb-1">
+                          <Wallet className="w-4 h-4 text-muted-foreground" />
+                          <span className="text-xs text-muted-foreground">Portafoglio</span>
+                        </div>
+                        <span className="text-lg font-semibold text-chart-2">
+                          €{userWallet?.total_amount?.toFixed(0) || 0}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Ranking */}
+                    {userPosition && (
+                      <div className="flex items-center gap-2 text-sm">
+                        <Trophy className="w-4 h-4 text-amber-500" />
+                        <span>Posizione in classifica: <strong>#{userPosition}</strong></span>
+                      </div>
+                    )}
+
+                    {remainingAttempts <= 0 && (
+                      <div className="flex items-center gap-2 text-destructive text-sm">
+                        <AlertCircle className="w-4 h-4" />
+                        <span>Tentativi esauriti per questo contest</span>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* Training Mode Card */}
+              <Card 
+                className={`cursor-pointer transition-all ${
+                  selectedMode === "training" || !activeContest
+                    ? "border-primary ring-2 ring-primary/20" 
+                    : "hover:border-muted-foreground/50"
+                }`}
+                onClick={() => setSelectedMode("training")}
+              >
+                <CardHeader className="pb-2">
+                  <div className="flex items-center gap-2">
+                    <Dumbbell className="w-5 h-5 text-blue-500" />
+                    <CardTitle className="text-base">Allenamento Libero</CardTitle>
+                  </div>
+                  <CardDescription>
+                    Pratica senza limiti su qualsiasi fase
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-muted-foreground">
+                    ✓ Nessun limite di tentativi<br />
+                    ✓ Tutte le 5 fasi disponibili<br />
+                    ✓ Feedback formativo
+                  </p>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Phase Selection */}
             <Card>
               <CardHeader>
-                <div className="flex items-center justify-between">
-                  <Badge className="bg-chart-2 text-white">Contest Attivo</Badge>
-                  <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                    <Calendar className="w-3 h-3" />
-                    <span>
-                      Fino al {format(new Date(activeContest.end_date), "d MMMM", { locale: it })}
-                    </span>
-                  </div>
-                </div>
-                <CardTitle className="text-xl mt-2">{activeContest.title}</CardTitle>
-                {activeContest.description && (
-                  <CardDescription>{activeContest.description}</CardDescription>
-                )}
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Target className="w-5 h-5" />
+                  Scegli la Fase
+                </CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4">
-                {activePhase && (
-                  <div className="bg-muted/50 rounded-lg p-3">
-                    <div className="flex items-center gap-2 mb-1">
-                      <Target className="w-4 h-4 text-primary" />
-                      <span className="font-medium text-sm">{activePhase.name}</span>
-                    </div>
-                    {activePhase.objective && (
-                      <p className="text-sm text-muted-foreground">
-                        {activePhase.objective}
-                      </p>
-                    )}
-                  </div>
-                )}
-                <Button 
-                  className="w-full" 
-                  size="lg"
-                  onClick={handleStartSimulation}
-                  disabled={startSimulation.isPending}
+              <CardContent>
+                <RadioGroup 
+                  value={String(selectedPhaseNumber)} 
+                  onValueChange={(v) => setSelectedPhaseNumber(Number(v))}
                 >
-                  {startSimulation.isPending ? (
-                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  ) : (
-                    <Play className="w-4 h-4 mr-2" />
-                  )}
-                  Avvia Simulazione
-                </Button>
+                  {(selectedMode === "contest" ? contestPhases : phases)?.map((phase) => (
+                    <div key={phase.id} className="flex items-start space-x-3 py-2">
+                      <RadioGroupItem 
+                        value={String(phase.phase_number)} 
+                        id={`phase-${phase.phase_number}`}
+                        disabled={
+                          selectedMode === "contest" && 
+                          !enabledPhaseNumbers.includes(phase.phase_number)
+                        }
+                      />
+                      <Label 
+                        htmlFor={`phase-${phase.phase_number}`}
+                        className="flex-1 cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2">
+                          <Badge variant="outline" className="w-6 h-6 rounded-full flex items-center justify-center p-0 text-xs">
+                            {phase.phase_number}
+                          </Badge>
+                          <span className="font-medium">{phase.name}</span>
+                        </div>
+                        {phase.objective && (
+                          <p className="text-sm text-muted-foreground mt-1">
+                            {phase.objective}
+                          </p>
+                        )}
+                      </Label>
+                    </div>
+                  ))}
+                </RadioGroup>
               </CardContent>
             </Card>
 
-            {/* Info Card */}
-            <Card className="bg-muted/50">
-              <CardContent className="pt-4">
-                <div className="flex items-start gap-3">
-                  <Target className="w-5 h-5 text-primary mt-0.5" />
-                  <div className="space-y-1">
-                    <p className="font-medium">Come funziona</p>
-                    <p className="text-sm text-muted-foreground">
-                      Interagirai con un paziente simulato dall'IA. 
-                      Rispondi come faresti con un paziente reale e 
-                      riceverai una risposta dal "paziente" virtuale.
-                    </p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+            {/* Start Button */}
+            <Button 
+              className="w-full" 
+              size="lg"
+              onClick={handleStartSimulation}
+              disabled={
+                startSimulation.isPending || 
+                (selectedMode === "contest" && remainingAttempts <= 0)
+              }
+            >
+              {startSimulation.isPending ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              ) : (
+                <Play className="w-4 h-4 mr-2" />
+              )}
+              {selectedMode === "contest" ? "Avvia Simulazione Contest" : "Avvia Allenamento"}
+            </Button>
 
-            {/* Previous Sessions */}
-            {completedSessions.length > 0 && (
+            {/* Mini Leaderboard */}
+            {activeContest && leaderboard && leaderboard.length > 0 && (
               <Card>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-base flex items-center gap-2">
-                    <Clock className="w-4 h-4" />
-                    Le tue simulazioni
+                    <Trophy className="w-5 h-5 text-amber-500" />
+                    Classifica Contest
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2">
-                  {completedSessions.slice(0, 5).map((session) => (
+                  {leaderboard.slice(0, 5).map((entry, index) => (
                     <div 
-                      key={session.id}
-                      className="flex items-center justify-between p-2 rounded-lg bg-muted/50 cursor-pointer hover:bg-muted transition-colors"
-                      onClick={() => navigate(`/simulator/${session.id}`)}
+                      key={entry.id}
+                      className={`flex items-center justify-between p-2 rounded-lg ${
+                        entry.user_id === user?.id 
+                          ? "bg-primary/10 border border-primary/30" 
+                          : "bg-muted/50"
+                      }`}
                     >
                       <div className="flex items-center gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-chart-2" />
-                        <span className="text-sm">
-                          {format(new Date(session.started_at), "d MMM, HH:mm", { locale: it })}
+                        <span className={`w-6 text-center font-bold ${
+                          index === 0 ? "text-amber-500" :
+                          index === 1 ? "text-gray-400" :
+                          index === 2 ? "text-amber-700" : ""
+                        }`}>
+                          {index === 0 ? "🥇" : index === 1 ? "🥈" : index === 2 ? "🥉" : `#${index + 1}`}
+                        </span>
+                        <span className="text-sm font-medium">
+                          {entry.user?.first_name || "Utente"} {entry.user?.last_name?.[0] || ""}
+                          {entry.user_id === user?.id && " (Tu)"}
                         </span>
                       </div>
-                      <Badge variant="outline" className="text-xs">Completata</Badge>
+                      <div className="flex items-center gap-3 text-sm">
+                        <span className="font-semibold text-chart-2">€{entry.total_amount}</span>
+                        <span className="text-muted-foreground text-xs">
+                          {entry.ok_count}✓ {entry.ko_count}✗
+                        </span>
+                      </div>
                     </div>
                   ))}
                 </CardContent>
@@ -257,8 +446,11 @@ const Simulator = () => {
   }
 
   // SIMULATION VIEW
-  if ((viewState === "simulation" || viewState === "complete") && sessionId) {
-    const turns = currentSession?.turns || [];
+  if (viewState === "simulation" && sessionId && currentSession) {
+    const turns = currentSession.turns || [];
+    const currentTurn = turns.length;
+    const selectedPhase = getPhaseByNumber(currentSession.phase_number);
+    const isContestMode = currentSession.mode === "contest";
 
     return (
       <div className="flex flex-col h-full">
@@ -274,23 +466,20 @@ const Simulator = () => {
               <ArrowLeft className="w-5 h-5" />
             </Button>
             <div className="flex-1 min-w-0">
-              {isComplete ? (
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-5 h-5 text-chart-2" />
-                  <span className="font-semibold">Simulazione Completata</span>
-                </div>
-              ) : (
-                <>
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium truncate">{activePhase?.name || "Simulazione"}</span>
-                  </div>
-                  {activePhase?.objective && (
-                    <p className="text-xs text-muted-foreground truncate mt-0.5">
-                      🎯 {activePhase.objective}
-                    </p>
-                  )}
-                </>
-              )}
+              <div className="flex items-center gap-2">
+                <Badge variant={isContestMode ? "default" : "secondary"} className="text-xs">
+                  {isContestMode ? "Contest" : "Training"}
+                </Badge>
+                <span className="font-medium text-sm truncate">
+                  Fase {currentSession.phase_number}: {selectedPhase?.name || ""}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 mt-1">
+                <span className="text-xs text-muted-foreground">
+                  Turno {currentTurn + 1} di {MAX_TURNS}
+                </span>
+                <Progress value={((currentTurn) / MAX_TURNS) * 100} className="h-1.5 flex-1 max-w-24" />
+              </div>
             </div>
           </div>
         </div>
@@ -298,117 +487,207 @@ const Simulator = () => {
         {/* Messages */}
         <ScrollArea className="flex-1 p-4">
           <div className="space-y-4 max-w-lg mx-auto">
-            {sessionLoading ? (
-              <div className="space-y-4">
-                <Skeleton className="h-20 w-3/4" />
-                <Skeleton className="h-20 w-3/4 ml-auto" />
+            {turns.length === 0 && (
+              <div className="text-center py-8">
+                <Bot className="w-12 h-12 mx-auto text-muted-foreground mb-3" />
+                <p className="text-muted-foreground">
+                  Inizia la conversazione con il paziente
+                </p>
+                {selectedPhase?.objective && (
+                  <p className="text-sm text-primary mt-2">
+                    🎯 {selectedPhase.objective}
+                  </p>
+                )}
               </div>
-            ) : (
-              <>
-                {turns.length === 0 && !isComplete && (
-                  <div className="text-center py-8">
-                    <Bot className="w-12 h-12 mx-auto text-muted-foreground mb-3" />
-                    <p className="text-muted-foreground">
-                      Inizia la conversazione con il paziente
-                    </p>
-                    {activePhase?.objective && (
-                      <p className="text-sm text-primary mt-2">
-                        Obiettivo: {activePhase.objective}
-                      </p>
-                    )}
-                  </div>
-                )}
-
-                {turns.map((turn) => (
-                  <div key={turn.id}>
-                    {/* User message */}
-                    <div className="flex justify-end mb-3">
-                      <div className="flex items-start gap-2 max-w-[85%]">
-                        <div className="bg-primary text-primary-foreground rounded-2xl rounded-tr-sm px-4 py-2">
-                          <p className="text-sm whitespace-pre-wrap">{turn.user_message}</p>
-                        </div>
-                        <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-                          <User className="w-4 h-4 text-primary" />
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* AI response */}
-                    <div className="flex justify-start mb-3">
-                      <div className="flex items-start gap-2 max-w-[85%]">
-                        <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center shrink-0">
-                          <Bot className="w-4 h-4" />
-                        </div>
-                        <div className="bg-muted rounded-2xl rounded-tl-sm px-4 py-2">
-                          <p className="text-sm whitespace-pre-wrap">{turn.ai_response}</p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-
-                {/* Loading indicator */}
-                {sendMessage.isPending && (
-                  <div className="flex justify-start">
-                    <div className="flex items-start gap-2">
-                      <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center">
-                        <Bot className="w-4 h-4" />
-                      </div>
-                      <div className="bg-muted rounded-2xl px-4 py-3">
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                <div ref={messagesEndRef} />
-              </>
             )}
+
+            {turns.map((turn) => (
+              <div key={turn.id}>
+                {/* User message */}
+                <div className="flex justify-end mb-3">
+                  <div className="flex items-start gap-2 max-w-[85%]">
+                    <div className="bg-primary text-primary-foreground rounded-2xl rounded-tr-sm px-4 py-2">
+                      <p className="text-sm whitespace-pre-wrap">{turn.user_message}</p>
+                    </div>
+                    <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                      <User className="w-4 h-4 text-primary" />
+                    </div>
+                  </div>
+                </div>
+
+                {/* AI response */}
+                <div className="flex justify-start mb-3">
+                  <div className="flex items-start gap-2 max-w-[85%]">
+                    <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center shrink-0">
+                      <Bot className="w-4 h-4" />
+                    </div>
+                    <div className="bg-muted rounded-2xl rounded-tl-sm px-4 py-2">
+                      <p className="text-sm whitespace-pre-wrap">{turn.ai_response}</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+
+            {/* Loading indicator */}
+            {sendMessage.isPending && (
+              <div className="flex justify-start">
+                <div className="flex items-start gap-2">
+                  <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center">
+                    <Bot className="w-4 h-4" />
+                  </div>
+                  <div className="bg-muted rounded-2xl px-4 py-3">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div ref={messagesEndRef} />
           </div>
         </ScrollArea>
 
         {/* Input */}
-        {!isComplete && (
-          <div className="border-t border-border bg-card p-4">
-            <div className="flex gap-2 max-w-lg mx-auto">
-              <Textarea
-                placeholder="Scrivi la tua risposta al paziente..."
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                onKeyDown={handleKeyPress}
-                className="resize-none min-h-[44px] max-h-32"
-                rows={1}
-                disabled={sendMessage.isPending}
-              />
-              <Button 
-                size="icon" 
-                onClick={handleSendMessage}
-                disabled={!message.trim() || sendMessage.isPending}
-              >
-                {sendMessage.isPending ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Send className="w-4 h-4" />
-                )}
-              </Button>
+        <div className="border-t border-border bg-card p-4">
+          <div className="flex gap-2 max-w-lg mx-auto">
+            <Textarea
+              placeholder="Scrivi la tua risposta al paziente..."
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              onKeyDown={handleKeyPress}
+              className="resize-none min-h-[44px] max-h-32"
+              rows={1}
+              disabled={sendMessage.isPending}
+            />
+            <Button 
+              size="icon" 
+              onClick={handleSendMessage}
+              disabled={!message.trim() || sendMessage.isPending}
+            >
+              {sendMessage.isPending ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Send className="w-4 h-4" />
+              )}
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // RESULT VIEW
+  if (viewState === "result" && currentSession) {
+    const isOk = lastResult?.outcome === "ok" || currentSession.outcome === "ok";
+    const feedback = lastResult?.feedback || currentSession.feedback || "";
+    const isContestMode = currentSession.mode === "contest";
+
+    return (
+      <div className="flex flex-col h-full">
+        {/* Header */}
+        <div className="border-b border-border bg-card px-4 py-3">
+          <div className="flex items-center gap-3">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="shrink-0"
+              onClick={() => navigate("/simulator")}
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </Button>
+            <div className="flex items-center gap-2">
+              {isOk ? (
+                <CheckCircle2 className="w-5 h-5 text-chart-2" />
+              ) : (
+                <XCircle className="w-5 h-5 text-destructive" />
+              )}
+              <span className="font-semibold">Simulazione Completata</span>
             </div>
           </div>
-        )}
+        </div>
 
-        {/* Completed Footer */}
-        {isComplete && (
-          <div className="border-t border-border bg-card p-4">
-            <div className="max-w-lg mx-auto">
+        <ScrollArea className="flex-1 p-4">
+          <div className="max-w-lg mx-auto space-y-4">
+            {/* Outcome Card */}
+            <Card className={isOk ? "border-chart-2" : "border-destructive"}>
+              <CardContent className="pt-6 text-center">
+                {isOk ? (
+                  <div className="w-16 h-16 rounded-full bg-chart-2/10 flex items-center justify-center mx-auto mb-4">
+                    <CheckCircle2 className="w-8 h-8 text-chart-2" />
+                  </div>
+                ) : (
+                  <div className="w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center mx-auto mb-4">
+                    <XCircle className="w-8 h-8 text-destructive" />
+                  </div>
+                )}
+                <h2 className={`text-2xl font-bold mb-2 ${isOk ? "text-chart-2" : "text-destructive"}`}>
+                  {isOk ? "ESITO: OK" : "ESITO: KO"}
+                </h2>
+                <p className="text-muted-foreground">{feedback}</p>
+
+                {isContestMode && isOk && (
+                  <div className="mt-4 p-3 bg-chart-2/10 rounded-lg">
+                    <p className="text-chart-2 font-medium">
+                      +€{activeContest?.reward_amount || 100} aggiunti al portafoglio!
+                    </p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Stats Card */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Riepilogo</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Modalità</span>
+                  <Badge variant={isContestMode ? "default" : "secondary"}>
+                    {isContestMode ? "Contest" : "Allenamento"}
+                  </Badge>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Fase</span>
+                  <span>Fase {currentSession.phase_number}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Turni completati</span>
+                  <span>{MAX_TURNS}/{MAX_TURNS}</span>
+                </div>
+                {isContestMode && userWallet && (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Portafoglio totale</span>
+                    <span className="font-semibold text-chart-2">€{userWallet.total_amount}</span>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Actions */}
+            <div className="space-y-2">
               <Button 
-                variant="outline" 
-                className="w-full"
+                className="w-full" 
                 onClick={() => navigate("/simulator")}
               >
-                Torna al Simulator
+                <Play className="w-4 h-4 mr-2" />
+                Nuova Simulazione
               </Button>
+              {sessionId && currentSession.turns && (
+                <Button 
+                  variant="outline"
+                  className="w-full" 
+                  onClick={() => {
+                    setViewState("simulation");
+                  }}
+                >
+                  <Clock className="w-4 h-4 mr-2" />
+                  Rivedi Conversazione
+                </Button>
+              )}
             </div>
           </div>
-        )}
+        </ScrollArea>
       </div>
     );
   }
