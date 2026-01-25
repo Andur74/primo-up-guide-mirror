@@ -14,8 +14,8 @@ import { useClinicsData } from "@/hooks/useClinicsData";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { parseClinicExcel, generateSampleClinicExcel, type ImportedClinic } from "@/lib/excelImport";
-import { Plus, Upload, Download, Users, Shuffle, Loader2, Eye, UserCog, Search, Filter } from "lucide-react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Plus, Upload, Download, Users, Shuffle, Loader2, Eye, UserCog, Search, Filter, Pencil, Check, X } from "lucide-react";
+import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 
 const EgolessGroupsTab = () => {
   const { data: groups, isLoading: groupsLoading } = useEgolessGroups();
@@ -27,6 +27,7 @@ const EgolessGroupsTab = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
+  const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isGenerateOpen, setIsGenerateOpen] = useState(false);
   const [importedClinics, setImportedClinics] = useState<ImportedClinic[]>([]);
@@ -36,10 +37,31 @@ const EgolessGroupsTab = () => {
   const [generatedGroups, setGeneratedGroups] = useState<string[][]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
+  const [isEditingName, setIsEditingName] = useState(false);
+  const [editedName, setEditedName] = useState("");
   
   // Filters for clinic list
   const [nameFilter, setNameFilter] = useState("");
   const [amFilter, setAmFilter] = useState<string>("all");
+  
+  // Mutation to update group name
+  const updateGroupName = useMutation({
+    mutationFn: async ({ groupId, name }: { groupId: string; name: string }) => {
+      const { error } = await supabase
+        .from('egoless_groups')
+        .update({ name })
+        .eq('id', groupId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['egoless-groups'] });
+      toast({ title: "Nome gruppo aggiornato" });
+      setIsEditingName(false);
+    },
+    onError: () => {
+      toast({ title: "Errore", description: "Impossibile aggiornare il nome", variant: "destructive" });
+    }
+  });
 
   // Fetch tutors (users with tutor or cm role)
   const { data: tutors } = useQuery({
@@ -312,7 +334,12 @@ const EgolessGroupsTab = () => {
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => setSelectedGroupId(selectedGroupId === group.id ? null : group.id)}
+                        onClick={() => {
+                          setSelectedGroupId(group.id);
+                          setEditedName(group.name);
+                          setIsEditingName(false);
+                          setIsDetailOpen(true);
+                        }}
                       >
                         <Eye className="w-4 h-4" />
                       </Button>
@@ -325,23 +352,125 @@ const EgolessGroupsTab = () => {
         </CardContent>
       </Card>
 
-      {/* Group Clinics Detail */}
-      {selectedGroupId && selectedGroupClinics && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Cliniche del Gruppo</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex flex-wrap gap-2">
-              {selectedGroupClinics.map((gc) => (
-                <Badge key={gc.id} variant="outline">
-                  {gc.clinic?.name || 'Clinica'} {gc.clinic?.area && <span className="ml-1 text-muted-foreground">({gc.clinic.area})</span>}
-                </Badge>
-              ))}
+      {/* Group Detail Dialog */}
+      <Dialog open={isDetailOpen} onOpenChange={(open) => {
+        setIsDetailOpen(open);
+        if (!open) {
+          setSelectedGroupId(null);
+          setIsEditingName(false);
+        }
+      }}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              {isEditingName ? (
+                <div className="flex items-center gap-2 flex-1">
+                  <Input
+                    value={editedName}
+                    onChange={(e) => setEditedName(e.target.value)}
+                    className="flex-1"
+                    autoFocus
+                  />
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    onClick={() => {
+                      if (selectedGroupId && editedName.trim()) {
+                        updateGroupName.mutate({ groupId: selectedGroupId, name: editedName.trim() });
+                      }
+                    }}
+                    disabled={updateGroupName.isPending}
+                  >
+                    <Check className="w-4 h-4 text-primary" />
+                  </Button>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    onClick={() => {
+                      setIsEditingName(false);
+                      const group = groups?.find(g => g.id === selectedGroupId);
+                      if (group) setEditedName(group.name);
+                    }}
+                  >
+                    <X className="w-4 h-4 text-destructive" />
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <Users className="w-5 h-5" />
+                  {groups?.find(g => g.id === selectedGroupId)?.name || "Dettaglio Gruppo"}
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="ml-2"
+                    onClick={() => setIsEditingName(true)}
+                  >
+                    <Pencil className="w-4 h-4" />
+                  </Button>
+                </>
+              )}
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            {/* Tutor Assignment */}
+            <div className="space-y-2">
+              <Label>Tutor assegnato</Label>
+              <Select
+                value={groups?.find(g => g.id === selectedGroupId)?.tutor_id || ""}
+                onValueChange={(value) => {
+                  if (selectedGroupId) handleAssignTutor(selectedGroupId, value);
+                }}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Seleziona tutor">
+                    {(() => {
+                      const group = groups?.find(g => g.id === selectedGroupId);
+                      return group?.tutor 
+                        ? `${group.tutor.first_name} ${group.tutor.last_name}` 
+                        : "Non assegnato";
+                    })()}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {tutors?.map((t) => (
+                    <SelectItem key={t.user_id} value={t.user_id}>
+                      {t.profile?.first_name} {t.profile?.last_name} ({t.role})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
-          </CardContent>
-        </Card>
-      )}
+
+            {/* Clinics List */}
+            <div className="space-y-2">
+              <Label>Cliniche del gruppo ({selectedGroupClinics?.length || 0})</Label>
+              <div className="max-h-64 overflow-y-auto border rounded p-3 bg-muted/50">
+                {selectedGroupClinics && selectedGroupClinics.length > 0 ? (
+                  <div className="flex flex-wrap gap-2">
+                    {selectedGroupClinics.map((gc) => (
+                      <Badge key={gc.id} variant="outline">
+                        {gc.clinic?.name || 'Clinica'} 
+                        {gc.clinic?.area && <span className="ml-1 text-muted-foreground">({gc.clinic.area})</span>}
+                      </Badge>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground text-center py-4">
+                    Nessuna clinica assegnata a questo gruppo
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsDetailOpen(false)}>
+              Chiudi
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Clinics List with Filters */}
       <Card>
