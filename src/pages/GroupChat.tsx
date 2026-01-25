@@ -70,10 +70,10 @@ const GroupChat = () => {
   const sendMessage = useSendMessage();
   const togglePin = useTogglePinMessage();
 
-  // Get tab from URL or default to "kpi"
+  // Get tab from URL or default to "performance"
   const tabFromUrl = searchParams.get("tab");
-  const validTabs = ["kpi", "clinics", "meetings", "chat", "ranking", "quiz"];
-  const initialTab = tabFromUrl && validTabs.includes(tabFromUrl) ? tabFromUrl : "kpi";
+  const validTabs = ["performance", "clinics", "meetings", "chat"];
+  const initialTab = tabFromUrl && validTabs.includes(tabFromUrl) ? tabFromUrl : "performance";
   
   const [activeTab, setActiveTab] = useState(initialTab);
   const [newMessage, setNewMessage] = useState("");
@@ -298,66 +298,83 @@ const GroupChat = () => {
         )}
       </div>
 
-      {/* Tabs - KPI first */}
+      {/* Tabs - Consolidated to 4 main tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col">
         <div className="border-b border-border px-4">
-          <TabsList className="h-10 bg-transparent p-0 gap-4">
+          <TabsList className="h-10 bg-transparent p-0 gap-6">
             <TabsTrigger 
-              value="kpi" 
+              value="performance" 
               className="h-10 px-0 pb-3 pt-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none bg-transparent data-[state=active]:bg-transparent data-[state=active]:shadow-none"
             >
-              <Target className="w-4 h-4 mr-2" />
-              KPI
+              <Target className="w-4 h-4 mr-1.5" />
+              Performance
             </TabsTrigger>
             <TabsTrigger 
               value="clinics" 
               className="h-10 px-0 pb-3 pt-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none bg-transparent data-[state=active]:bg-transparent data-[state=active]:shadow-none"
             >
-              <Building2 className="w-4 h-4 mr-2" />
+              <Building2 className="w-4 h-4 mr-1.5" />
               Cliniche
             </TabsTrigger>
             <TabsTrigger 
               value="meetings" 
               className="h-10 px-0 pb-3 pt-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none bg-transparent data-[state=active]:bg-transparent data-[state=active]:shadow-none"
             >
-              <Calendar className="w-4 h-4 mr-2" />
+              <Calendar className="w-4 h-4 mr-1.5" />
               Incontri
             </TabsTrigger>
             <TabsTrigger 
               value="chat" 
               className="h-10 px-0 pb-3 pt-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none bg-transparent data-[state=active]:bg-transparent data-[state=active]:shadow-none"
             >
-              <MessageCircle className="w-4 h-4 mr-2" />
+              <MessageCircle className="w-4 h-4 mr-1.5" />
               Chat
               {isAdminViewMode && <Lock className="w-3 h-3 ml-1 text-muted-foreground" />}
-            </TabsTrigger>
-            <TabsTrigger 
-              value="ranking" 
-              className="h-10 px-0 pb-3 pt-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none bg-transparent data-[state=active]:bg-transparent data-[state=active]:shadow-none"
-            >
-              <Trophy className="w-4 h-4 mr-2" />
-              Classifica
-            </TabsTrigger>
-            <TabsTrigger 
-              value="quiz" 
-              className="h-10 px-0 pb-3 pt-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none bg-transparent data-[state=active]:bg-transparent data-[state=active]:shadow-none"
-            >
-              <Brain className="w-4 h-4 mr-2" />
-              Quiz
-            </TabsTrigger>
-            <TabsTrigger 
-              value="simulator" 
-              className="h-10 px-0 pb-3 pt-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none bg-transparent data-[state=active]:bg-transparent data-[state=active]:shadow-none"
-            >
-              <Gamepad2 className="w-4 h-4 mr-2" />
-              Simulator
             </TabsTrigger>
           </TabsList>
         </div>
 
-        {/* KPI Tab (now first) */}
-        <TabsContent value="kpi" className="flex-1 m-0 p-4 overflow-auto data-[state=inactive]:hidden">
-          <GroupKpiSection groupId={effectiveGroup.id} />
+        {/* Performance Tab (merged KPI + Rankings) */}
+        <TabsContent value="performance" className="flex-1 m-0 overflow-auto data-[state=inactive]:hidden">
+          <div className="p-4 space-y-4">
+            {/* Sub-tabs for KPI and Rankings */}
+            <Tabs defaultValue="kpi" className="w-full">
+              <TabsList className="w-full grid grid-cols-4 h-9 mb-4">
+                <TabsTrigger value="kpi" className="text-xs">
+                  <Target className="w-3 h-3 mr-1" />
+                  KPI
+                </TabsTrigger>
+                <TabsTrigger value="ranking" className="text-xs">
+                  <Trophy className="w-3 h-3 mr-1" />
+                  Classifica
+                </TabsTrigger>
+                <TabsTrigger value="quiz" className="text-xs">
+                  <Brain className="w-3 h-3 mr-1" />
+                  Quiz
+                </TabsTrigger>
+                <TabsTrigger value="simulator" className="text-xs">
+                  <Gamepad2 className="w-3 h-3 mr-1" />
+                  Simulator
+                </TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="kpi" className="m-0">
+                <GroupKpiSection groupId={effectiveGroup.id} />
+              </TabsContent>
+
+              <TabsContent value="ranking" className="m-0">
+                <GeneralLeaderboard />
+              </TabsContent>
+
+              <TabsContent value="quiz" className="m-0">
+                <QuizLeaderboard showTitle={false} />
+              </TabsContent>
+
+              <TabsContent value="simulator" className="m-0">
+                <SimulatorLeaderboard showTitle={false} />
+              </TabsContent>
+            </Tabs>
+          </div>
         </TabsContent>
 
         {/* Clinics Tab */}
@@ -368,21 +385,6 @@ const GroupChat = () => {
         {/* Meetings Tab */}
         <TabsContent value="meetings" className="flex-1 m-0 p-4 overflow-auto data-[state=inactive]:hidden">
           <GroupMeetingsSection groupId={effectiveGroup.id} />
-        </TabsContent>
-
-        {/* General Ranking Tab */}
-        <TabsContent value="ranking" className="flex-1 m-0 overflow-auto data-[state=inactive]:hidden">
-          <GeneralLeaderboard />
-        </TabsContent>
-
-        {/* Quiz Leaderboard Tab */}
-        <TabsContent value="quiz" className="flex-1 m-0 p-4 overflow-auto data-[state=inactive]:hidden">
-          <QuizLeaderboard showTitle={false} />
-        </TabsContent>
-
-        {/* Simulator Leaderboard Tab */}
-        <TabsContent value="simulator" className="flex-1 m-0 p-4 overflow-auto data-[state=inactive]:hidden">
-          <SimulatorLeaderboard showTitle={false} />
         </TabsContent>
 
         {/* Chat Tab */}
