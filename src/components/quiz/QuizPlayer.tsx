@@ -257,12 +257,13 @@ const QuizPlayer = ({ quiz }: QuizPlayerProps) => {
       <div className="space-y-3">
         {currentQuestion.answers.map((answer, idx) => {
           const isSelected = selectedAnswer === answer.id;
-          // Only show colors after user has clicked an answer (selectedAnswer is set)
-          const hasAnswered = selectedAnswer !== null;
-          // Show green for correct answer only after user answered
-          const showCorrect = hasAnswered && showResult && answer.is_correct;
+          // Only show colors if selectedAnswer belongs to THIS question's answers
+          const currentQuestionAnswerIds = currentQuestion.answers.map(a => a.id);
+          const hasAnsweredCurrentQuestion = selectedAnswer !== null && currentQuestionAnswerIds.includes(selectedAnswer);
+          // Show green for correct answer only after user answered current question
+          const showCorrect = hasAnsweredCurrentQuestion && showResult && answer.is_correct;
           // Show red for wrong answer only if user selected it
-          const showWrong = hasAnswered && showResult && isSelected && !answer.is_correct;
+          const showWrong = hasAnsweredCurrentQuestion && showResult && isSelected && !answer.is_correct;
 
           return (
             <Button
