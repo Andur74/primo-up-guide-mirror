@@ -20,45 +20,47 @@ import LiveActivityFeed from "@/components/home/LiveActivityFeed";
 import CompanyKpiBanner from "@/components/kpi/CompanyKpiBanner";
 import GroupKpiBanner from "@/components/kpi/GroupKpiBanner";
 import SimulatorBanner from "@/components/home/SimulatorBanner";
-import { 
-  Users, 
-  Trophy, 
-  BookOpen, 
-  TrendingUp,
-  TrendingDown,
-  ArrowRight,
-  Target,
-  Building2
-} from "lucide-react";
+import { Users, Trophy, BookOpen, TrendingUp, TrendingDown, ArrowRight, Target, Building2 } from "lucide-react";
 import { format, differenceInDays } from "date-fns";
 import { it } from "date-fns/locale";
-
 const EgolessHome = () => {
-  const { profile, role } = useAuth();
-  const { data: program, isLoading: programLoading } = useEgolessProgram();
-  const { data: userGroup, isLoading: groupLoading } = useUserEgolessGroup();
-  const { data: currentTheme, isLoading: themeLoading } = useCurrentTheme();
-  const { data: clinicLeaderboard } = useClinicLeaderboard();
-  const { userClinicAssociations } = useUserClinics();
+  const {
+    profile,
+    role
+  } = useAuth();
+  const {
+    data: program,
+    isLoading: programLoading
+  } = useEgolessProgram();
+  const {
+    data: userGroup,
+    isLoading: groupLoading
+  } = useUserEgolessGroup();
+  const {
+    data: currentTheme,
+    isLoading: themeLoading
+  } = useCurrentTheme();
+  const {
+    data: clinicLeaderboard
+  } = useClinicLeaderboard();
+  const {
+    userClinicAssociations
+  } = useUserClinics();
 
   // Check if user is Area Manager
   const isAreaManager = role === 'am';
-  
-  // Fetch AM clinics count for AM users
-  const { data: amClinics } = useAMClinics();
 
+  // Fetch AM clinics count for AM users
+  const {
+    data: amClinics
+  } = useAMClinics();
   const userClinic = userClinicAssociations?.[0];
   const userClinicRank = clinicLeaderboard?.find(c => c.clinic_id === userClinic?.clinic_id);
-  
+
   // Ranking trend indicator
   const rankingTrend = useRankingTrend(userClinic?.clinic_id, userClinicRank?.rank);
-
-  const daysRemaining = program?.end_date 
-    ? differenceInDays(new Date(program.end_date), new Date())
-    : null;
-
-  return (
-    <div className="flex flex-col min-h-full pb-20">
+  const daysRemaining = program?.end_date ? differenceInDays(new Date(program.end_date), new Date()) : null;
+  return <div className="flex flex-col min-h-full pb-20">
       {/* CTA: crea un post */}
       <CreatePostFAB />
 
@@ -71,19 +73,18 @@ const EgolessHome = () => {
           <p className="text-sm text-muted-foreground">
             Ciao, <span className="font-medium text-foreground">{profile?.first_name}</span>! 👋
           </p>
-          <h1 className="text-2xl font-bold text-foreground mt-1">Egoless 2026</h1>
-          {program && (
-            <p className="text-sm text-muted-foreground mt-1">
-              {format(new Date(program.start_date), "MMMM", { locale: it })} - {format(new Date(program.end_date), "MMMM yyyy", { locale: it })}
-            </p>
-          )}
+          <h1 className="font-bold mt-1 text-3xl bg-primary text-sky-700 text-left">EGOLESS 2026</h1>
+          {program && <p className="text-sm text-muted-foreground mt-1">
+              {format(new Date(program.start_date), "MMMM", {
+            locale: it
+          })} - {format(new Date(program.end_date), "MMMM yyyy", {
+            locale: it
+          })}
+            </p>}
         </div>
 
         {/* Program Status Card - Compact */}
-        {programLoading ? (
-          <Skeleton className="h-16 w-full rounded-lg" />
-        ) : program ? (
-          <Card className="border-primary/20 bg-card/80 backdrop-blur">
+        {programLoading ? <Skeleton className="h-16 w-full rounded-lg" /> : program ? <Card className="border-primary/20 bg-card/80 backdrop-blur">
             <CardContent className="py-3 px-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -95,24 +96,19 @@ const EgolessHome = () => {
                     <p className="text-sm font-semibold text-foreground">{program.name}</p>
                   </div>
                 </div>
-                {daysRemaining !== null && daysRemaining > 0 && (
-                  <div className="text-right">
+                {daysRemaining !== null && daysRemaining > 0 && <div className="text-right">
                     <p className="text-lg font-bold text-primary">{daysRemaining}</p>
                     <p className="text-[10px] text-muted-foreground">giorni</p>
-                  </div>
-                )}
+                  </div>}
               </div>
             </CardContent>
-          </Card>
-        ) : (
-          <Card className="border-warning/20 bg-warning/5">
+          </Card> : <Card className="border-warning/20 bg-warning/5">
             <CardContent className="py-3 px-4">
               <p className="text-xs text-muted-foreground">
                 Nessun programma attivo al momento.
               </p>
             </CardContent>
-          </Card>
-        )}
+          </Card>}
       </div>
 
       {/* Main Content */}
@@ -135,18 +131,15 @@ const EgolessHome = () => {
         <CompanyKpiBanner compact />
         
         {/* Group KPI Banner - Only for CM users with a group */}
-        {!isAreaManager && userGroup && (
-          <GroupKpiBanner groupId={userGroup.id} compact />
-        )}
+        {!isAreaManager && userGroup && <GroupKpiBanner groupId={userGroup.id} compact />}
 
         {/* Notifications Banners */}
         <PushNotificationBanner />
         <InstallAppBanner />
 
         {/* Quick Stats Grid - Different for AM vs regular users */}
-        {isAreaManager ? (
-          /* Area Manager: Single card linking to their area dashboard */
-          <Link to="/group">
+        {isAreaManager ? (/* Area Manager: Single card linking to their area dashboard */
+      <Link to="/group">
             <Card className="border-0 shadow-sm hover:shadow-md transition-shadow">
               <CardContent className="pt-4">
                 <div className="flex items-center justify-between">
@@ -166,10 +159,8 @@ const EgolessHome = () => {
                 </div>
               </CardContent>
             </Card>
-          </Link>
-        ) : (
-          /* Regular users: Clinic + Group cards */
-          <div className="grid grid-cols-2 gap-3">
+          </Link>) : (/* Regular users: Clinic + Group cards */
+      <div className="grid grid-cols-2 gap-3">
             {/* My Ranking */}
             <Card className="border-0 shadow-sm">
               <CardContent className="pt-4">
@@ -177,32 +168,24 @@ const EgolessHome = () => {
                   <Trophy className="w-4 h-4 text-accent" />
                   <span className="text-xs text-muted-foreground">La mia clinica</span>
                 </div>
-                {userClinicRank ? (
-                  <>
+                {userClinicRank ? <>
                     <div className="flex items-center gap-1.5">
                       <p className="text-2xl font-bold text-foreground">
                         #{userClinicRank.rank}
                       </p>
-                      {rankingTrend.direction === 'up' && (
-                        <span className="flex items-center text-xs font-medium text-accent">
+                      {rankingTrend.direction === 'up' && <span className="flex items-center text-xs font-medium text-accent">
                           <TrendingUp className="w-3 h-3 mr-0.5" />
                           +{rankingTrend.difference}
-                        </span>
-                      )}
-                      {rankingTrend.direction === 'down' && (
-                        <span className="flex items-center text-xs font-medium text-destructive">
+                        </span>}
+                      {rankingTrend.direction === 'down' && <span className="flex items-center text-xs font-medium text-destructive">
                           <TrendingDown className="w-3 h-3 mr-0.5" />
                           -{rankingTrend.difference}
-                        </span>
-                      )}
+                        </span>}
                     </div>
                     <p className="text-xs text-muted-foreground truncate">
                       {userClinicRank.clinic_name}
                     </p>
-                  </>
-                ) : (
-                  <p className="text-sm text-muted-foreground">Non in classifica</p>
-                )}
+                  </> : <p className="text-sm text-muted-foreground">Non in classifica</p>}
               </CardContent>
             </Card>
 
@@ -213,30 +196,20 @@ const EgolessHome = () => {
                   <Users className="w-4 h-4 text-secondary" />
                   <span className="text-xs text-muted-foreground">Il mio gruppo</span>
                 </div>
-                {groupLoading ? (
-                  <Skeleton className="h-8 w-20" />
-                ) : userGroup ? (
-                  <>
+                {groupLoading ? <Skeleton className="h-8 w-20" /> : userGroup ? <>
                     <p className="text-lg font-bold text-foreground truncate">
                       {userGroup.name}
                     </p>
                     <Link to="/group" className="text-xs text-primary hover:underline">
                       Vai alla chat →
                     </Link>
-                  </>
-                ) : (
-                  <p className="text-sm text-muted-foreground">Non assegnato</p>
-                )}
+                  </> : <p className="text-sm text-muted-foreground">Non assegnato</p>}
               </CardContent>
             </Card>
-          </div>
-        )}
+          </div>)}
 
         {/* Current Theme Card */}
-        {themeLoading ? (
-          <Skeleton className="h-32 w-full rounded-xl" />
-        ) : currentTheme ? (
-          <Card className="overflow-hidden">
+        {themeLoading ? <Skeleton className="h-32 w-full rounded-xl" /> : currentTheme ? <Card className="overflow-hidden">
             <div className="bg-gradient-to-r from-primary to-secondary p-4">
               <div className="flex items-center gap-2 text-primary-foreground">
                 <BookOpen className="w-5 h-5" />
@@ -247,11 +220,9 @@ const EgolessHome = () => {
               </h3>
             </div>
             <CardContent className="pt-4">
-              {currentTheme.description && (
-                <p className="text-sm text-muted-foreground mb-3 line-clamp-2">
+              {currentTheme.description && <p className="text-sm text-muted-foreground mb-3 line-clamp-2">
                   {currentTheme.description}
-                </p>
-              )}
+                </p>}
               <Button asChild variant="outline" size="sm" className="w-full">
                 <Link to="/materials" className="flex items-center justify-center gap-2">
                   Scopri i materiali
@@ -259,8 +230,7 @@ const EgolessHome = () => {
                 </Link>
               </Button>
             </CardContent>
-          </Card>
-        ) : null}
+          </Card> : null}
 
 
         {/* Live Activity Feed */}
@@ -269,8 +239,6 @@ const EgolessHome = () => {
         {/* Announcements Section */}
         <EgolessAnnouncements />
       </div>
-    </div>
-  );
+    </div>;
 };
-
 export default EgolessHome;
