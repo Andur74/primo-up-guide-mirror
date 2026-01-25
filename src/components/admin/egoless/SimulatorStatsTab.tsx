@@ -170,16 +170,28 @@ const useSimulatorStats = () => {
       const phaseStats = Array.from(phaseStatsMap.values())
         .sort((a, b) => a.phase_number - b.phase_number);
 
-      // Daily stats (last 30 days)
+      // Daily stats (last 30 days) - initialize all 30 days with 0
+      const now = new Date();
+      const dailyMap = new Map<string, number>();
+      
+      // Pre-populate all 30 days with 0
+      for (let i = 29; i >= 0; i--) {
+        const date = new Date(now);
+        date.setDate(date.getDate() - i);
+        const dateStr = date.toISOString().split('T')[0];
+        dailyMap.set(dateStr, 0);
+      }
+
       const { data: dailySessions } = await supabase
         .from('egoless_simulator_sessions')
         .select('created_at')
         .gte('created_at', new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString());
 
-      const dailyMap = new Map<string, number>();
       dailySessions?.forEach(s => {
         const date = s.created_at.split('T')[0];
-        dailyMap.set(date, (dailyMap.get(date) || 0) + 1);
+        if (dailyMap.has(date)) {
+          dailyMap.set(date, (dailyMap.get(date) || 0) + 1);
+        }
       });
 
       const dailyStats = Array.from(dailyMap.entries())
