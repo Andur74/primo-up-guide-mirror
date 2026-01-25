@@ -32,20 +32,14 @@ export const useClinicsData = () => {
 
       if (clinicsError) throw clinicsError;
 
-      // Fetch CM associations - users with role 'cm' and their clinic associations
-      const { data: cmAssociations, error: assocError } = await supabase
-        .from('user_clinic_associations')
-        .select(`
-          clinic_id,
-          user_id,
-          profiles!inner(id, first_name, last_name, email),
-          user_roles!inner(role)
-        `)
-        .eq('user_roles.role', 'cm');
+      // Step 1: Get all users with CM role
+      const { data: cmRoles, error: rolesError } = await supabase
+        .from('user_roles')
+        .select('user_id')
+        .eq('role', 'cm');
 
-      if (assocError) {
-        console.error('Error fetching CM associations:', assocError);
-        // Return clinics without CM data if association query fails
+      if (rolesError) {
+        console.error('Error fetching CM roles:', rolesError);
         return clinicsData.map((clinic) => ({
           id: clinic.id,
           clinic: clinic.name,
@@ -57,21 +51,70 @@ export const useClinicsData = () => {
         }));
       }
 
-      // Create a map of clinic_id -> CM info
+      const cmUserIds = (cmRoles || []).map(r => r.user_id);
+
+      if (cmUserIds.length === 0) {
+        return clinicsData.map((clinic) => ({
+          id: clinic.id,
+          clinic: clinic.name,
+          name: clinic.name,
+          area: clinic.area,
+          cm_id: null,
+          cm_name: null,
+          cm_email: null,
+        }));
+      }
+
+      // Step 2: Get clinic associations for these CM users
+      const { data: associations, error: assocError } = await supabase
+        .from('user_clinic_associations')
+        .select('clinic_id, user_id')
+        .in('user_id', cmUserIds);
+
+      if (assocError) {
+        console.error('Error fetching associations:', assocError);
+        return clinicsData.map((clinic) => ({
+          id: clinic.id,
+          clinic: clinic.name,
+          name: clinic.name,
+          area: clinic.area,
+          cm_id: null,
+          cm_name: null,
+          cm_email: null,
+        }));
+      }
+
+      // Step 3: Get profiles for CM users
+      const { data: profiles, error: profilesError } = await supabase
+        .from('profiles')
+        .select('id, first_name, last_name, email')
+        .in('id', cmUserIds);
+
+      if (profilesError) {
+        console.error('Error fetching profiles:', profilesError);
+      }
+
+      // Create profile map
+      const profileMap = new Map<string, { first_name: string | null; last_name: string | null; email: string | null }>();
+      (profiles || []).forEach(p => {
+        profileMap.set(p.id, { first_name: p.first_name, last_name: p.last_name, email: p.email });
+      });
+
+      // Create clinic -> CM map
       const cmByClinic = new Map<string, { id: string; name: string; email: string | null }>();
-      (cmAssociations || []).forEach((assoc: any) => {
-        const profile = assoc.profiles;
+      (associations || []).forEach((assoc) => {
+        const profile = profileMap.get(assoc.user_id);
         if (profile) {
           const name = `${profile.first_name || ''} ${profile.last_name || ''}`.trim() || profile.email || 'N/A';
           cmByClinic.set(assoc.clinic_id, {
-            id: profile.id,
+            id: assoc.user_id,
             name,
             email: profile.email,
           });
         }
       });
 
-      // Map database format to component format with CM data
+      // Map clinics with CM data
       return clinicsData.map((clinic) => {
         const cmInfo = cmByClinic.get(clinic.id);
         return {
