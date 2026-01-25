@@ -13,14 +13,15 @@ export interface SimulatorContest {
   start_date: string;
   end_date: string;
   status: "draft" | "active" | "closed";
+  active_phase_id: string | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;
 }
 
-export interface SimulatorContestPhase {
+// Global phase (shared across all contests)
+export interface SimulatorPhase {
   id: string;
-  contest_id: string;
   phase_number: number;
   name: string;
   objective: string;
@@ -57,6 +58,49 @@ export interface SimulatorSessionTurn {
 }
 
 // =====================================================
+// GLOBAL PHASES QUERIES (shared across all contests)
+// =====================================================
+
+export const useSimulatorPhases = () => {
+  return useQuery({
+    queryKey: ["simulator-phases"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("egoless_simulator_phases" as any)
+        .select("*")
+        .order("phase_number", { ascending: true });
+
+      if (error) throw error;
+      return data as unknown as SimulatorPhase[];
+    },
+  });
+};
+
+export const useUpdateSimulatorPhase = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      id,
+      ...updates
+    }: Partial<SimulatorPhase> & { id: string }) => {
+      const { data, error } = await supabase
+        .from("egoless_simulator_phases" as any)
+        .update({ ...updates, updated_at: new Date().toISOString() })
+        .eq("id", id)
+        .select()
+        .single();
+
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["simulator-phases"] });
+    },
+  });
+};
+
+// =====================================================
 // CONTEST QUERIES
 // =====================================================
 
@@ -91,22 +135,23 @@ export const useActiveContest = () => {
   });
 };
 
-export const useContestPhases = (contestId: string | undefined) => {
+// Get the active phase for a contest
+export const useContestActivePhase = (activePhaseId: string | null | undefined) => {
   return useQuery({
-    queryKey: ["simulator-contest-phases", contestId],
+    queryKey: ["simulator-phase", activePhaseId],
     queryFn: async () => {
-      if (!contestId) return [];
+      if (!activePhaseId) return null;
       
       const { data, error } = await supabase
-        .from("egoless_simulator_contest_phases")
+        .from("egoless_simulator_phases" as any)
         .select("*")
-        .eq("contest_id", contestId)
-        .order("phase_number", { ascending: true });
+        .eq("id", activePhaseId)
+        .single();
 
       if (error) throw error;
-      return data as SimulatorContestPhase[];
+      return data as unknown as SimulatorPhase;
     },
-    enabled: !!contestId,
+    enabled: !!activePhaseId,
   });
 };
 
@@ -171,45 +216,21 @@ export const useUpdateContest = () => {
   });
 };
 
-export const useUpdateContestPhase = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async ({
-      id,
-      ...updates
-    }: Partial<SimulatorContestPhase> & { id: string }) => {
-      const { data, error } = await supabase
-        .from("egoless_simulator_contest_phases")
-        .update(updates)
-        .eq("id", id)
-        .select()
-        .single();
-
-      if (error) throw error;
-      return data;
-    },
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: ["simulator-contest-phases"] });
-    },
-  });
-};
-
 export const useActivateContest = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (contestId: string) => {
+    mutationFn: async ({ contestId, activePhaseId }: { contestId: string; activePhaseId: string }) => {
       // First, close any existing active contest
       await supabase
         .from("egoless_simulator_contests")
         .update({ status: "closed" })
         .eq("status", "active");
 
-      // Then activate the new one
+      // Then activate the new one with selected phase
       const { data, error } = await supabase
         .from("egoless_simulator_contests")
-        .update({ status: "active" })
+        .update({ status: "active", active_phase_id: activePhaseId })
         .eq("id", contestId)
         .select()
         .single();
@@ -365,7 +386,7 @@ export const useStartSimulation = () => {
           user_id: user.id,
           contest_id: contestId,
           status: "in_progress",
-          current_phase: 1,
+          current_phase: 1, // Only 1 turn now
         })
         .select()
         .single();
@@ -385,17 +406,14 @@ export const useSendSimulatorMessage = () => {
   return useMutation({
     mutationFn: async ({
       sessionId,
-      phaseNumber,
       userMessage,
     }: {
       sessionId: string;
-      phaseNumber: number;
       userMessage: string;
     }) => {
       const { data, error } = await supabase.functions.invoke("simulator-chat", {
         body: {
           session_id: sessionId,
-          phase_number: phaseNumber,
           user_message: userMessage,
         },
       });
@@ -403,9 +421,7 @@ export const useSendSimulatorMessage = () => {
       if (error) throw error;
       return data as {
         ai_response: string;
-        phase_complete: boolean;
         simulation_complete: boolean;
-        next_phase: number | null;
       };
     },
     onSuccess: (_, variables) => {

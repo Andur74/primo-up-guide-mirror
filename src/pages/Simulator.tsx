@@ -6,7 +6,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
@@ -25,7 +24,7 @@ import {
 } from "lucide-react";
 import {
   useActiveContest,
-  useContestPhases,
+  useContestActivePhase,
   useUserSimulatorSessions,
   useSimulatorSession,
   useStartSimulation,
@@ -39,7 +38,7 @@ const Simulator = () => {
   const navigate = useNavigate();
   
   const { data: activeContest, isLoading: contestLoading } = useActiveContest();
-  const { data: phases } = useContestPhases(activeContest?.id);
+  const { data: activePhase } = useContestActivePhase(activeContest?.active_phase_id);
   const { data: userSessions, isLoading: sessionsLoading } = useUserSimulatorSessions();
   const { data: currentSession, isLoading: sessionLoading } = useSimulatorSession(sessionId);
   
@@ -48,7 +47,6 @@ const Simulator = () => {
 
   const [viewState, setViewState] = useState<ViewState>("contest_info");
   const [message, setMessage] = useState("");
-  const [currentPhase, setCurrentPhase] = useState(1);
   const [isComplete, setIsComplete] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -62,7 +60,6 @@ const Simulator = () => {
         setIsComplete(true);
       } else {
         setViewState("simulation");
-        setCurrentPhase(currentSession.current_phase || 1);
       }
     } else if (activeContest) {
       setViewState("contest_info");
@@ -91,7 +88,6 @@ const Simulator = () => {
     try {
       const result = await sendMessage.mutateAsync({
         sessionId,
-        phaseNumber: currentPhase,
         userMessage: message.trim(),
       });
       
@@ -101,8 +97,6 @@ const Simulator = () => {
         setIsComplete(true);
         setViewState("complete");
         toast.success("Simulazione completata!");
-      } else if (result.next_phase) {
-        setCurrentPhase(result.next_phase);
       }
     } catch (error) {
       toast.error("Errore nell'invio del messaggio");
@@ -114,10 +108,6 @@ const Simulator = () => {
       e.preventDefault();
       handleSendMessage();
     }
-  };
-
-  const getCurrentPhaseInfo = () => {
-    return phases?.find(p => p.phase_number === currentPhase);
   };
 
   // Filter sessions for current contest
@@ -185,7 +175,20 @@ const Simulator = () => {
                   <CardDescription>{activeContest.description}</CardDescription>
                 )}
               </CardHeader>
-              <CardContent>
+              <CardContent className="space-y-4">
+                {activePhase && (
+                  <div className="bg-muted/50 rounded-lg p-3">
+                    <div className="flex items-center gap-2 mb-1">
+                      <Target className="w-4 h-4 text-primary" />
+                      <span className="font-medium text-sm">{activePhase.name}</span>
+                    </div>
+                    {activePhase.objective && (
+                      <p className="text-sm text-muted-foreground">
+                        {activePhase.objective}
+                      </p>
+                    )}
+                  </div>
+                )}
                 <Button 
                   className="w-full" 
                   size="lg"
@@ -210,9 +213,9 @@ const Simulator = () => {
                   <div className="space-y-1">
                     <p className="font-medium">Come funziona</p>
                     <p className="text-sm text-muted-foreground">
-                      Affronterai una simulazione in 5 fasi. In ogni fase, 
-                      interagirai con un paziente simulato dall'IA. 
-                      Rispondi come faresti con un paziente reale!
+                      Interagirai con un paziente simulato dall'IA. 
+                      Rispondi come faresti con un paziente reale e 
+                      riceverai una risposta dal "paziente" virtuale.
                     </p>
                   </div>
                 </div>
@@ -255,7 +258,6 @@ const Simulator = () => {
 
   // SIMULATION VIEW
   if ((viewState === "simulation" || viewState === "complete") && sessionId) {
-    const phaseInfo = getCurrentPhaseInfo();
     const turns = currentSession?.turns || [];
 
     return (
@@ -280,12 +282,11 @@ const Simulator = () => {
               ) : (
                 <>
                   <div className="flex items-center gap-2">
-                    <Badge variant="outline">Fase {currentPhase}/5</Badge>
-                    <span className="font-medium truncate">{phaseInfo?.name}</span>
+                    <span className="font-medium truncate">{activePhase?.name || "Simulazione"}</span>
                   </div>
-                  {phaseInfo?.objective && (
+                  {activePhase?.objective && (
                     <p className="text-xs text-muted-foreground truncate mt-0.5">
-                      🎯 {phaseInfo.objective}
+                      🎯 {activePhase.objective}
                     </p>
                   )}
                 </>
@@ -310,56 +311,41 @@ const Simulator = () => {
                     <p className="text-muted-foreground">
                       Inizia la conversazione con il paziente
                     </p>
-                    {phaseInfo?.objective && (
+                    {activePhase?.objective && (
                       <p className="text-sm text-primary mt-2">
-                        Obiettivo: {phaseInfo.objective}
+                        Obiettivo: {activePhase.objective}
                       </p>
                     )}
                   </div>
                 )}
 
-                {turns.map((turn, index) => {
-                  const turnPhase = phases?.find(p => p.phase_number === turn.phase_number);
-                  const showPhaseHeader = index === 0 || turns[index - 1]?.phase_number !== turn.phase_number;
-
-                  return (
-                    <div key={turn.id}>
-                      {showPhaseHeader && (
-                        <div className="flex items-center gap-2 my-4">
-                          <Separator className="flex-1" />
-                          <Badge variant="secondary" className="text-xs">
-                            Fase {turn.phase_number}: {turnPhase?.name}
-                          </Badge>
-                          <Separator className="flex-1" />
+                {turns.map((turn) => (
+                  <div key={turn.id}>
+                    {/* User message */}
+                    <div className="flex justify-end mb-3">
+                      <div className="flex items-start gap-2 max-w-[85%]">
+                        <div className="bg-primary text-primary-foreground rounded-2xl rounded-tr-sm px-4 py-2">
+                          <p className="text-sm whitespace-pre-wrap">{turn.user_message}</p>
                         </div>
-                      )}
-
-                      {/* User message */}
-                      <div className="flex justify-end mb-3">
-                        <div className="flex items-start gap-2 max-w-[85%]">
-                          <div className="bg-primary text-primary-foreground rounded-2xl rounded-tr-sm px-4 py-2">
-                            <p className="text-sm whitespace-pre-wrap">{turn.user_message}</p>
-                          </div>
-                          <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-                            <User className="w-4 h-4 text-primary" />
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* AI response */}
-                      <div className="flex justify-start mb-3">
-                        <div className="flex items-start gap-2 max-w-[85%]">
-                          <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center shrink-0">
-                            <Bot className="w-4 h-4" />
-                          </div>
-                          <div className="bg-muted rounded-2xl rounded-tl-sm px-4 py-2">
-                            <p className="text-sm whitespace-pre-wrap">{turn.ai_response}</p>
-                          </div>
+                        <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                          <User className="w-4 h-4 text-primary" />
                         </div>
                       </div>
                     </div>
-                  );
-                })}
+
+                    {/* AI response */}
+                    <div className="flex justify-start mb-3">
+                      <div className="flex items-start gap-2 max-w-[85%]">
+                        <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center shrink-0">
+                          <Bot className="w-4 h-4" />
+                        </div>
+                        <div className="bg-muted rounded-2xl rounded-tl-sm px-4 py-2">
+                          <p className="text-sm whitespace-pre-wrap">{turn.ai_response}</p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
 
                 {/* Loading indicator */}
                 {sendMessage.isPending && (
