@@ -11,6 +11,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
 import { motion } from 'framer-motion';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { 
   Loader2, 
   ArrowRight, 
@@ -20,7 +30,8 @@ import {
   GraduationCap, 
   Calendar, 
   Bell, 
-  Users
+  Users,
+  AlertTriangle
 } from 'lucide-react';
 import logoEgolessSales from '@/assets/logo-egoless-sales.jpeg';
 import type { Database } from '@/integrations/supabase/types';
@@ -236,6 +247,11 @@ const Auth = () => {
   
   const [registrationComplete, setRegistrationComplete] = useState(false);
   const [isRegistering, setIsRegistering] = useState(false);
+  
+  // Track clinics already assigned to CMs
+  const [clinicsWithCM, setClinicsWithCM] = useState<Map<string, string>>(new Map());
+  const [pendingClinicId, setPendingClinicId] = useState<string | null>(null);
+  const [showClinicWarning, setShowClinicWarning] = useState(false);
 
   // Redirect if already logged in (only for login, not registration)
   useEffect(() => {
@@ -259,6 +275,51 @@ const Auth = () => {
       }
     };
     fetchClinics();
+  }, []);
+
+  // Fetch existing CM assignments for clinics
+  useEffect(() => {
+    const fetchClinicCMAssignments = async () => {
+      // Get all clinic associations for users with CM role
+      const { data: cmRoles } = await supabase
+        .from('user_roles')
+        .select('user_id')
+        .eq('role', 'cm');
+
+      if (!cmRoles || cmRoles.length === 0) return;
+
+      const cmUserIds = cmRoles.map(r => r.user_id);
+
+      // Get associations for CM users
+      const { data: associations } = await supabase
+        .from('user_clinic_associations')
+        .select('clinic_id, user_id')
+        .in('user_id', cmUserIds);
+
+      if (!associations) return;
+
+      // Get profiles for names
+      const { data: profiles } = await supabase
+        .from('profiles')
+        .select('id, first_name, last_name, email')
+        .in('id', cmUserIds);
+
+      const profilesMap = new Map(profiles?.map(p => [p.id, p]) || []);
+      
+      // Build map of clinic_id -> CM name
+      const clinicCMMap = new Map<string, string>();
+      associations.forEach(assoc => {
+        const profile = profilesMap.get(assoc.user_id);
+        if (profile) {
+          const name = `${profile.first_name || ''} ${profile.last_name || ''}`.trim() || profile.email || 'altro CM';
+          clinicCMMap.set(assoc.clinic_id, name);
+        }
+      });
+
+      setClinicsWithCM(clinicCMMap);
+    };
+
+    fetchClinicCMAssignments();
   }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -532,7 +593,15 @@ const Auth = () => {
     setIsRegistering(false);
   };
 
-  const toggleClinicSelection = (clinicId: string) => {
+  const toggleClinicSelection = (clinicId: string, bypassWarning = false) => {
+    // Check if clinic is already assigned to a CM (only for CM role)
+    if (role === 'cm' && !bypassWarning && clinicsWithCM.has(clinicId) && !selectedClinics.includes(clinicId)) {
+      // Show confirmation dialog
+      setPendingClinicId(clinicId);
+      setShowClinicWarning(true);
+      return;
+    }
+
     if (role === 'tutor') {
       // Single selection for Tutor
       setSelectedClinics([clinicId]);
@@ -544,6 +613,19 @@ const Auth = () => {
           : [...prev, clinicId]
       );
     }
+  };
+
+  const handleConfirmClinicSelection = () => {
+    if (pendingClinicId) {
+      toggleClinicSelection(pendingClinicId, true);
+    }
+    setShowClinicWarning(false);
+    setPendingClinicId(null);
+  };
+
+  const handleCancelClinicSelection = () => {
+    setShowClinicWarning(false);
+    setPendingClinicId(null);
   };
 
   const needsClinics = ['tutor', 'cm', 'am'].includes(role);
@@ -1007,20 +1089,30 @@ const Auth = () => {
                                   Caricamento cliniche...
                                 </div>
                               ) : (
-                                clinics.map((clinic) => (
-                                  <div
-                                    key={clinic.id}
-                                    className="flex items-center space-x-2 rounded p-2"
-                                  >
-                                    <Checkbox
-                                      id={`clinic-multi-${clinic.id}`}
-                                      checked={selectedClinics.includes(clinic.id)}
-                                      onCheckedChange={() => toggleClinicSelection(clinic.id)}
-                                      aria-label={`Seleziona clinica ${clinic.name}`}
-                                    />
-                                    <span className="text-sm flex-1 select-none">{clinic.name}</span>
-                                  </div>
-                                ))
+                                clinics.map((clinic) => {
+                                  const existingCM = role === 'cm' ? clinicsWithCM.get(clinic.id) : null;
+                                  return (
+                                    <div
+                                      key={clinic.id}
+                                      className={`flex items-center space-x-2 rounded p-2 ${existingCM ? 'bg-amber-50 dark:bg-amber-950/20' : ''}`}
+                                    >
+                                      <Checkbox
+                                        id={`clinic-multi-${clinic.id}`}
+                                        checked={selectedClinics.includes(clinic.id)}
+                                        onCheckedChange={() => toggleClinicSelection(clinic.id)}
+                                        aria-label={`Seleziona clinica ${clinic.name}`}
+                                      />
+                                      <div className="flex-1">
+                                        <span className="text-sm select-none">{clinic.name}</span>
+                                        {existingCM && (
+                                          <p className="text-xs text-amber-600 dark:text-amber-400">
+                                            Assegnata a: {existingCM}
+                                          </p>
+                                        )}
+                                      </div>
+                                    </div>
+                                  );
+                                })
                               )}
                             </div>
                           ) : (
@@ -1120,6 +1212,31 @@ const Auth = () => {
           </p>
         </motion.div>
       </div>
+
+      {/* Clinic Already Assigned Warning Dialog */}
+      <AlertDialog open={showClinicWarning} onOpenChange={setShowClinicWarning}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="w-5 h-5 text-amber-500" />
+              Clinica già assegnata
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Questa clinica risulta già assegnata a <strong>{pendingClinicId ? clinicsWithCM.get(pendingClinicId) : ''}</strong>.
+              <br /><br />
+              Se confermi, verrai associato anche tu a questa clinica. Questo potrebbe essere corretto in casi dove una clinica ha più Clinic Manager.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={handleCancelClinicSelection}>
+              Annulla
+            </AlertDialogCancel>
+            <AlertDialogAction onClick={handleConfirmClinicSelection}>
+              Conferma comunque
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };
