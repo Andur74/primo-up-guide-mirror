@@ -124,11 +124,11 @@ const DynamicPost = ({ post, onDelete }: DynamicPostProps) => {
 
       {/* Media Content */}
       {post.image_url && (
-        <div className="w-full aspect-[16/9] bg-muted">
+        <div className="w-full bg-muted">
           <img
             src={post.image_url}
             alt={post.title}
-            className="w-full h-full object-cover"
+            className="w-full h-auto max-h-[500px] object-contain"
           />
         </div>
       )}
