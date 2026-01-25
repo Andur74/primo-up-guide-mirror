@@ -909,7 +909,7 @@ export type Database = {
       egoless_simulator_sessions: {
         Row: {
           completed_at: string | null
-          contest_id: string
+          contest_id: string | null
           created_at: string | null
           current_phase: number | null
           feedback: string | null
@@ -923,7 +923,7 @@ export type Database = {
         }
         Insert: {
           completed_at?: string | null
-          contest_id: string
+          contest_id?: string | null
           created_at?: string | null
           current_phase?: number | null
           feedback?: string | null
@@ -937,7 +937,7 @@ export type Database = {
         }
         Update: {
           completed_at?: string | null
-          contest_id?: string
+          contest_id?: string | null
           created_at?: string | null
           current_phase?: number | null
           feedback?: string | null
