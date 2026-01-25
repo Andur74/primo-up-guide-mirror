@@ -429,6 +429,7 @@ export const useAssignTutor = () => {
 
   return useMutation({
     mutationFn: async ({ groupId, tutorId }: { groupId: string; tutorId: string }) => {
+      // Update group with tutor
       const { data, error } = await supabase
         .from('egoless_groups')
         .update({ tutor_id: tutorId })
@@ -437,10 +438,25 @@ export const useAssignTutor = () => {
         .single();
 
       if (error) throw error;
+
+      // Add tutor role if not already present
+      const { error: roleError } = await supabase
+        .from('user_roles')
+        .upsert(
+          { user_id: tutorId, role: 'tutor' },
+          { onConflict: 'user_id,role', ignoreDuplicates: true }
+        );
+
+      if (roleError) {
+        console.error('Error adding tutor role:', roleError);
+        // Don't throw - the group assignment succeeded
+      }
+
       return data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['egoless-groups'] });
+      queryClient.invalidateQueries({ queryKey: ['user-roles'] });
     }
   });
 };
