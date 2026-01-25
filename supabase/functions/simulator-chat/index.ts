@@ -8,7 +8,6 @@ const corsHeaders = {
 
 interface RequestBody {
   session_id: string;
-  phase_number: number;
   user_message: string;
 }
 
@@ -43,19 +42,12 @@ Deno.serve(async (req) => {
       );
     }
 
-    const { session_id, phase_number, user_message }: RequestBody = await req.json();
+    const { session_id, user_message }: RequestBody = await req.json();
 
     // Validate input
-    if (!session_id || !phase_number || !user_message) {
+    if (!session_id || !user_message) {
       return new Response(
         JSON.stringify({ error: "Missing required fields" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    if (phase_number < 1 || phase_number > 5) {
-      return new Response(
-        JSON.stringify({ error: "Phase number must be between 1 and 5" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -88,12 +80,32 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Get contest and phase info
-    const { data: phase, error: phaseError } = await supabase
-      .from("egoless_simulator_contest_phases")
+    // Get contest with active_phase_id
+    const { data: contest, error: contestError } = await supabase
+      .from("egoless_simulator_contests")
       .select("*")
-      .eq("contest_id", session.contest_id)
-      .eq("phase_number", phase_number)
+      .eq("id", session.contest_id)
+      .single();
+
+    if (contestError || !contest) {
+      return new Response(
+        JSON.stringify({ error: "Contest not found" }),
+        { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    if (!contest.active_phase_id) {
+      return new Response(
+        JSON.stringify({ error: "No active phase configured for this contest" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Get the active global phase
+    const { data: phase, error: phaseError } = await supabase
+      .from("egoless_simulator_phases")
+      .select("*")
+      .eq("id", contest.active_phase_id)
       .single();
 
     if (phaseError || !phase) {
@@ -102,19 +114,6 @@ Deno.serve(async (req) => {
         { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
-
-    // Get previous turns for context
-    const { data: previousTurns } = await supabase
-      .from("egoless_simulator_session_turns")
-      .select("*")
-      .eq("session_id", session_id)
-      .order("phase_number", { ascending: true });
-
-    // Build conversation history
-    const conversationHistory = (previousTurns || []).map(turn => ([
-      { role: "user", content: turn.user_message },
-      { role: "assistant", content: turn.ai_response },
-    ])).flat();
 
     // Build system prompt
     const systemPrompt = `Sei un paziente in una clinica odontoiatrica. Stai partecipando a un role play di training per clinic manager.
@@ -127,25 +126,33 @@ REGOLE IMPORTANTI:
 - Le tue risposte devono essere concise (2-4 frasi massimo)
 - Esprimi emozioni, dubbi e obiezioni tipiche di un paziente reale
 
-FASE ATTUALE: ${phase.name}
+FASE: ${phase.name}
 OBIETTIVO FORMATIVO PER IL CM: ${phase.objective}
 
 ${phase.ai_prompt ? `ISTRUZIONI SPECIFICHE PER QUESTA FASE:\n${phase.ai_prompt}` : ""}
 
-Rispondi come farebbe un vero paziente, mantenendo coerenza con la conversazione precedente.`;
+Rispondi come farebbe un vero paziente.`;
 
     // Call Lovable AI Gateway
-    const aiResponse = await fetch("https://ai-gateway.lovable.dev/chat/completions", {
+    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+    if (!LOVABLE_API_KEY) {
+      console.error("LOVABLE_API_KEY not configured");
+      return new Response(
+        JSON.stringify({ error: "AI service not configured" }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const aiResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Authorization": `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`,
+        "Authorization": `Bearer ${LOVABLE_API_KEY}`,
       },
       body: JSON.stringify({
         model: "google/gemini-2.5-flash",
         messages: [
           { role: "system", content: systemPrompt },
-          ...conversationHistory,
           { role: "user", content: user_message },
         ],
         temperature: 0.7,
@@ -155,7 +162,21 @@ Rispondi come farebbe un vero paziente, mantenendo coerenza con la conversazione
 
     if (!aiResponse.ok) {
       const errorText = await aiResponse.text();
-      console.error("AI Gateway error:", errorText);
+      console.error("AI Gateway error:", aiResponse.status, errorText);
+      
+      if (aiResponse.status === 429) {
+        return new Response(
+          JSON.stringify({ error: "Rate limit exceeded. Please try again later." }),
+          { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      if (aiResponse.status === 402) {
+        return new Response(
+          JSON.stringify({ error: "AI credits exhausted. Please add funds." }),
+          { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      
       return new Response(
         JSON.stringify({ error: "AI service error" }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -165,12 +186,12 @@ Rispondi come farebbe un vero paziente, mantenendo coerenza con la conversazione
     const aiData = await aiResponse.json();
     const aiMessage = aiData.choices?.[0]?.message?.content || "Mi scusi, non ho capito. Potrebbe ripetere?";
 
-    // Save the turn
+    // Save the turn (using phase_number from the global phase)
     const { error: turnError } = await supabase
       .from("egoless_simulator_session_turns")
       .insert({
         session_id,
-        phase_number,
+        phase_number: phase.phase_number,
         user_message,
         ai_response: aiMessage,
       });
@@ -183,36 +204,20 @@ Rispondi come farebbe un vero paziente, mantenendo coerenza con la conversazione
       );
     }
 
-    // Check if this is the last phase
-    const isLastPhase = phase_number === 5;
-
-    // Update session
-    if (isLastPhase) {
-      // Mark as completed
-      await supabase
-        .from("egoless_simulator_sessions")
-        .update({
-          status: "completed",
-          completed_at: new Date().toISOString(),
-          current_phase: 5,
-        })
-        .eq("id", session_id);
-    } else {
-      // Advance to next phase
-      await supabase
-        .from("egoless_simulator_sessions")
-        .update({
-          current_phase: phase_number + 1,
-        })
-        .eq("id", session_id);
-    }
+    // Mark session as completed (only 1 turn per simulation now)
+    await supabase
+      .from("egoless_simulator_sessions")
+      .update({
+        status: "completed",
+        completed_at: new Date().toISOString(),
+        current_phase: phase.phase_number,
+      })
+      .eq("id", session_id);
 
     return new Response(
       JSON.stringify({
         ai_response: aiMessage,
-        phase_complete: true,
-        simulation_complete: isLastPhase,
-        next_phase: isLastPhase ? null : phase_number + 1,
+        simulation_complete: true,
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );

@@ -785,47 +785,6 @@ export type Database = {
           },
         ]
       }
-      egoless_simulator_contest_phases: {
-        Row: {
-          ai_prompt: string | null
-          contest_id: string
-          created_at: string | null
-          id: string
-          name: string
-          objective: string
-          phase_number: number
-          updated_at: string | null
-        }
-        Insert: {
-          ai_prompt?: string | null
-          contest_id: string
-          created_at?: string | null
-          id?: string
-          name?: string
-          objective?: string
-          phase_number: number
-          updated_at?: string | null
-        }
-        Update: {
-          ai_prompt?: string | null
-          contest_id?: string
-          created_at?: string | null
-          id?: string
-          name?: string
-          objective?: string
-          phase_number?: number
-          updated_at?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "egoless_simulator_contest_phases_contest_id_fkey"
-            columns: ["contest_id"]
-            isOneToOne: false
-            referencedRelation: "egoless_simulator_contests"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       egoless_simulator_contests: {
         Row: {
           created_at: string | null
