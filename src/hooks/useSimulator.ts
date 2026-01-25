@@ -386,7 +386,75 @@ export const useContestLeaderboard = (contestId: string | undefined) => {
   });
 };
 
-// =====================================================
+// Global leaderboard aggregating all contests
+export const useGlobalSimulatorLeaderboard = () => {
+  return useQuery({
+    queryKey: ["simulator-global-leaderboard"],
+    queryFn: async () => {
+      // Get all wallets from all contests
+      const { data: wallets, error: walletsError } = await supabase
+        .from("egoless_simulator_wallets" as any)
+        .select("*");
+
+      if (walletsError) throw walletsError;
+      if (!wallets || wallets.length === 0) return [];
+
+      // Aggregate by user_id
+      const userAggregates = new Map<string, {
+        user_id: string;
+        total_amount: number;
+        ok_count: number;
+        ko_count: number;
+        attempts_used: number;
+      }>();
+
+      for (const wallet of wallets as any[]) {
+        const existing = userAggregates.get(wallet.user_id);
+        if (existing) {
+          existing.total_amount += Number(wallet.total_amount) || 0;
+          existing.ok_count += wallet.ok_count || 0;
+          existing.ko_count += wallet.ko_count || 0;
+          existing.attempts_used += wallet.attempts_used || 0;
+        } else {
+          userAggregates.set(wallet.user_id, {
+            user_id: wallet.user_id,
+            total_amount: Number(wallet.total_amount) || 0,
+            ok_count: wallet.ok_count || 0,
+            ko_count: wallet.ko_count || 0,
+            attempts_used: wallet.attempts_used || 0,
+          });
+        }
+      }
+
+      // Get user profiles
+      const userIds = Array.from(userAggregates.keys());
+      const { data: profiles, error: profilesError } = await supabase
+        .from("profiles")
+        .select("id, first_name, last_name")
+        .in("id", userIds);
+
+      if (profilesError) throw profilesError;
+
+      const profileMap = new Map(profiles?.map(p => [p.id, p]) || []);
+
+      // Build sorted leaderboard
+      const leaderboard = Array.from(userAggregates.values())
+        .map(agg => ({
+          ...agg,
+          user: profileMap.get(agg.user_id) || null,
+        }))
+        .sort((a, b) => {
+          if (a.total_amount !== b.total_amount) {
+            return b.total_amount - a.total_amount;
+          }
+          return a.attempts_used - b.attempts_used;
+        });
+
+      return leaderboard;
+    },
+  });
+};
+
 // SESSION QUERIES
 // =====================================================
 

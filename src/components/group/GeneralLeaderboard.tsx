@@ -1,5 +1,5 @@
 import { useClinicLeaderboard, useGroupLeaderboard } from "@/hooks/useLeaderboard";
-import { useActiveContest, useContestLeaderboard } from "@/hooks/useSimulator";
+import { useGlobalSimulatorLeaderboard } from "@/hooks/useSimulator";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -47,8 +47,7 @@ const getInitials = (firstName?: string | null, lastName?: string | null) => {
 const GeneralLeaderboard = () => {
   const { data: clinicLeaderboard, isLoading: clinicsLoading } = useClinicLeaderboard();
   const { data: groupLeaderboard, isLoading: groupsLoading } = useGroupLeaderboard();
-  const { data: activeContest } = useActiveContest();
-  const { data: simulatorLeaderboard, isLoading: simulatorLoading } = useContestLeaderboard(activeContest?.id);
+  const { data: simulatorLeaderboard, isLoading: simulatorLoading } = useGlobalSimulatorLeaderboard();
 
   return (
     <div className="flex flex-col h-full">
@@ -210,15 +209,7 @@ const GeneralLeaderboard = () => {
         <TabsContent value="simulator" className="flex-1 m-0">
           <ScrollArea className="h-full">
             <div className="p-4 space-y-2">
-              {!activeContest ? (
-                <div className="text-center py-12">
-                  <Gamepad2 className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-                  <p className="text-muted-foreground">Nessun contest attivo</p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    La classifica sarà visibile quando un contest è in corso
-                  </p>
-                </div>
-              ) : simulatorLoading ? (
+              {simulatorLoading ? (
                 Array.from({ length: 5 }).map((_, i) => (
                   <Skeleton key={i} className="h-20 w-full" />
                 ))
