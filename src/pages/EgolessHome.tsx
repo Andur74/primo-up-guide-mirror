@@ -19,6 +19,7 @@ import DailyStreakBadge from "@/components/home/DailyStreakBadge";
 import LiveActivityFeed from "@/components/home/LiveActivityFeed";
 import CompanyKpiBanner from "@/components/kpi/CompanyKpiBanner";
 import GroupKpiBanner from "@/components/kpi/GroupKpiBanner";
+import SimulatorBanner from "@/components/home/SimulatorBanner";
 import { 
   Users, 
   Trophy, 
@@ -124,7 +125,10 @@ const EgolessHome = () => {
           <DailyStreakBadge />
         </div>
 
-        {/* Enhanced Quiz Card - Priority Position */}
+        {/* Simulator Banner - Priority Position */}
+        <SimulatorBanner />
+
+        {/* Enhanced Quiz Card - Compact */}
         <EnhancedQuizCard />
 
         {/* Company KPI Banner - Visible to all */}
