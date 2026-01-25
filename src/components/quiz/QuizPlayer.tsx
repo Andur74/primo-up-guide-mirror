@@ -271,7 +271,8 @@ const QuizPlayer = ({ quiz }: QuizPlayerProps) => {
               variant="outline"
               className={cn(
                 "w-full h-auto p-4 justify-start text-left whitespace-normal",
-                "transition-all duration-200",
+                 // Override default outline hover (often uses `accent`, which appears green and can get stuck on mobile)
+                 "transition-all duration-200 hover:bg-background hover:text-foreground active:bg-background",
                 isSelected && !showResult && "ring-2 ring-primary",
                 showCorrect && "bg-accent/20 border-accent text-accent-foreground",
                 showWrong && "bg-destructive/20 border-destructive text-destructive"
