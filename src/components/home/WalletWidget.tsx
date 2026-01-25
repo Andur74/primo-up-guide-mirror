@@ -65,7 +65,7 @@ const WalletWidget = () => {
             )}
           </div>
           <Link 
-            to="/group?tab=quiz" 
+            to="/group?tab=performance&subtab=quiz" 
             className="text-xs text-primary flex items-center gap-0.5 hover:underline"
           >
             Classifica <ChevronRight className="w-3 h-3" />

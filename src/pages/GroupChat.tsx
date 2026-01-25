@@ -70,13 +70,17 @@ const GroupChat = () => {
   const sendMessage = useSendMessage();
   const togglePin = useTogglePinMessage();
 
-  // Get tab from URL or default to "performance"
+  // Get tab and subtab from URL or default to "performance"
   const tabFromUrl = searchParams.get("tab");
+  const subTabFromUrl = searchParams.get("subtab");
   // HQ users only see performance and chat tabs
   const validTabs = isHQ ? ["performance", "chat"] : ["performance", "clinics", "meetings", "chat"];
+  const validSubTabs = ["kpi", "ranking", "quiz", "simulator"];
   const initialTab = tabFromUrl && validTabs.includes(tabFromUrl) ? tabFromUrl : "performance";
+  const initialSubTab = subTabFromUrl && validSubTabs.includes(subTabFromUrl) ? subTabFromUrl : "kpi";
   
   const [activeTab, setActiveTab] = useState(initialTab);
+  const [activeSubTab, setActiveSubTab] = useState(initialSubTab);
   const [newMessage, setNewMessage] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -441,7 +445,7 @@ const GroupChat = () => {
         <TabsContent value="performance" className="flex-1 m-0 overflow-auto data-[state=inactive]:hidden">
           <div className="p-4 space-y-4">
             {/* Sub-tabs for KPI and Rankings */}
-            <Tabs defaultValue="kpi" className="w-full">
+            <Tabs value={activeSubTab} onValueChange={setActiveSubTab} className="w-full">
               <TabsList className="w-full grid grid-cols-4 h-9 mb-4">
                 <TabsTrigger value="kpi" className="text-xs">
                   <Target className="w-3 h-3 mr-1" />
