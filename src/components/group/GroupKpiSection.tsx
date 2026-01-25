@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { useClinicKpis, useGroupClinics, EgolessClinicKpi } from "@/hooks/useEgolessProgram";
 import KpiDataNote from "@/components/kpi/KpiDataNote";
 import CompanyKpiBanner from "@/components/kpi/CompanyKpiBanner";
+import GroupKpiBanner from "@/components/kpi/GroupKpiBanner";
 
 interface GroupKpiSectionProps {
   groupId: string;
@@ -211,9 +212,12 @@ const GroupKpiSection = ({ groupId }: GroupKpiSectionProps) => {
   const hasAnyData = clinicScores.some(c => c.baseline || c.monthsCount > 0);
 
   return (
-    <div className="space-y-4">
-      {/* Company-wide KPI Banner */}
-      <CompanyKpiBanner />
+    <div className="space-y-3">
+      {/* Compact Company-wide KPI Banner */}
+      <CompanyKpiBanner compact />
+      
+      {/* Group KPI Banner */}
+      <GroupKpiBanner groupId={groupId} compact />
 
       <Card>
         <CardHeader className="pb-3">
