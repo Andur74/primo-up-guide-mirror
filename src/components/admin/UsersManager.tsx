@@ -67,6 +67,7 @@ const ROLE_LABELS: Record<string, string> = {
   tutor: 'Tutor',
   cm: 'Clinic Manager',
   am: 'Area Manager',
+  hq: 'Sede Centrale',
   admin: 'Admin',
 };
 
@@ -74,6 +75,7 @@ const ROLE_COLORS: Record<string, string> = {
   tutor: 'bg-emerald-500',
   cm: 'bg-blue-500',
   am: 'bg-purple-500',
+  hq: 'bg-indigo-500',
   admin: 'bg-red-500',
 };
 
