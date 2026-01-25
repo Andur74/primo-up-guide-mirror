@@ -40,120 +40,92 @@ const EnhancedQuizCard = () => {
 
   return (
     <Card className={cn(
-      "overflow-hidden border-2 transition-all duration-300",
+      "overflow-hidden border transition-all duration-300",
       hasCompleted 
         ? "border-accent/30 bg-gradient-to-br from-accent/5 to-accent/10" 
-        : "border-primary/30 bg-gradient-to-br from-primary/5 via-background to-secondary/5"
+        : "border-primary/20 bg-card"
     )}>
-      <CardContent className="p-4">
-        {/* Header Row */}
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-3">
-            {/* Circular Countdown or Completion Badge */}
-            {hasCompleted ? (
-              <motion.div 
-                initial={{ scale: 0 }}
-                animate={{ scale: 1 }}
-                className="w-14 h-14 rounded-full bg-accent/20 flex items-center justify-center"
-              >
-                <CheckCircle className="w-7 h-7 text-accent" />
-              </motion.div>
-            ) : (
-              <CircularCountdown endDate={quiz.ends_at} size={56} />
-            )}
+      <CardContent className="p-3">
+        {/* Compact Header Row */}
+        <div className="flex items-center gap-3">
+          {/* Circular Countdown or Completion Badge - smaller */}
+          {hasCompleted ? (
+            <motion.div 
+              initial={{ scale: 0 }}
+              animate={{ scale: 1 }}
+              className="w-10 h-10 rounded-full bg-accent/20 flex items-center justify-center flex-shrink-0"
+            >
+              <CheckCircle className="w-5 h-5 text-accent" />
+            </motion.div>
+          ) : (
+            <CircularCountdown endDate={quiz.ends_at} size={40} />
+          )}
 
-            <div>
-              <div className="flex items-center gap-2 mb-0.5">
-                <Brain className="w-4 h-4 text-primary" />
-                <h3 className="text-sm font-bold text-foreground">Quiz Settimanale</h3>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Settimana {quiz.week_number} • {quiz.time_limit_minutes} min
-              </p>
+          {/* Title and info */}
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-1.5 mb-0.5">
+              <Brain className="w-3.5 h-3.5 text-primary" />
+              <h3 className="text-sm font-semibold text-foreground truncate">{quiz.title}</h3>
             </div>
+            <p className="text-xs text-muted-foreground">
+              Sett. {quiz.week_number} • {quiz.time_limit_minutes} min • 10 domande
+            </p>
           </div>
 
-          {/* Reward Preview Badge */}
-          {!hasCompleted && (
+          {/* Right side: Score or Points Badge */}
+          {hasCompleted ? (
+            <div className="text-right flex-shrink-0">
+              <p className="text-lg font-bold text-accent">{score}</p>
+              <p className="text-[10px] text-muted-foreground">punti</p>
+            </div>
+          ) : (
             <motion.div
               animate={{ scale: [1, 1.05, 1] }}
               transition={{ repeat: Infinity, duration: 2 }}
+              className="flex-shrink-0"
             >
-              <Badge className="bg-gradient-to-r from-amber-400 to-orange-500 text-white border-0 shadow-md">
-                <Sparkles className="w-3 h-3 mr-1" />
-                Fino a 100 pt
+              <Badge className="bg-gradient-to-r from-amber-400 to-orange-500 text-white border-0 text-[10px] px-2">
+                <Sparkles className="w-2.5 h-2.5 mr-0.5" />
+                100 pt
               </Badge>
             </motion.div>
           )}
         </div>
 
-        {/* Quiz Title */}
-        <p className="text-sm font-medium text-foreground mb-4 line-clamp-2">
-          {quiz.title}
-        </p>
-
-        {/* Action Area */}
-        {hasCompleted ? (
-          <div className="flex items-center justify-between bg-card/50 rounded-lg p-3">
-            <div className="flex items-center gap-3">
-              <div className="text-center">
-                <p className="text-2xl font-bold text-accent">{score}</p>
-                <p className="text-[10px] text-muted-foreground">punti</p>
-              </div>
-              <div className="h-8 w-px bg-border" />
-              <div className="text-center">
-                <p className="text-lg font-semibold text-foreground">{Math.round(scorePercentage)}%</p>
-                <p className="text-[10px] text-muted-foreground">corretto</p>
-              </div>
-            </div>
-
-            {scorePercentage >= 80 && (
-              <Badge variant="secondary" className="bg-amber-100 text-amber-800">
-                <Trophy className="w-3 h-3 mr-1" />
-                Ottimo!
-              </Badge>
-            )}
-          </div>
-        ) : (
+        {/* Compact CTA */}
+        {!hasCompleted && (
           <motion.div
-            animate={hasStarted ? {} : { scale: [1, 1.02, 1] }}
+            className="mt-3"
+            animate={hasStarted ? {} : { scale: [1, 1.01, 1] }}
             transition={{ repeat: Infinity, duration: 1.5 }}
           >
             <Button 
               asChild 
+              size="sm"
               className={cn(
-                "w-full h-12 text-base font-semibold gap-2",
+                "w-full font-semibold gap-1.5",
                 hasStarted 
                   ? "bg-secondary hover:bg-secondary/90" 
-                  : "bg-gradient-to-r from-primary to-primary/80 hover:from-primary/90 hover:to-primary/70 shadow-lg"
+                  : "bg-primary hover:bg-primary/90"
               )}
             >
               <Link to={`/quiz/${quiz.id}`}>
-                {hasStarted ? (
-                  <>
-                    Continua Quiz
-                    <ArrowRight className="w-4 h-4" />
-                  </>
-                ) : (
-                  <>
-                    <Brain className="w-4 h-4" />
-                    Inizia il Quiz
-                    <ArrowRight className="w-4 h-4" />
-                  </>
-                )}
+                {hasStarted ? "Continua Quiz" : "Inizia Quiz"}
+                <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </Button>
           </motion.div>
         )}
 
-        {/* Quick Info Footer */}
-        <div className="flex items-center justify-center gap-4 mt-3 pt-3 border-t border-border/50 text-[10px] text-muted-foreground">
-          <span>10 domande</span>
-          <span>•</span>
-          <span>10 pt per risposta</span>
-          <span>•</span>
-          <span>Singolo tentativo</span>
-        </div>
+        {/* Completed footer */}
+        {hasCompleted && scorePercentage >= 80 && (
+          <div className="mt-2 flex items-center justify-center">
+            <Badge variant="secondary" className="bg-amber-100 text-amber-800 text-[10px]">
+              <Trophy className="w-3 h-3 mr-1" />
+              Ottimo risultato!
+            </Badge>
+          </div>
+        )}
       </CardContent>
     </Card>
   );
