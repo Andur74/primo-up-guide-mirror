@@ -195,16 +195,13 @@ export const GlobalSearch = ({ open, onOpenChange }: GlobalSearchProps) => {
     
     switch (link.type) {
       case "tutorial":
-        navigate(`/guide?tab=tutorials&tutorial=${link.id}`);
-        break;
       case "medico_tutorial":
-        navigate(`/guide?tab=medico&tutorial=${link.id}`);
-        break;
       case "course":
-        navigate("/guide?tab=courses");
+        // All learning content goes to /materials
+        navigate("/materials");
         break;
       case "faq":
-        navigate(`/guide?tab=faq&faq=${link.id}`);
+        navigate("/faq");
         break;
       case "post":
         navigate(`/?post=${link.id}`);
