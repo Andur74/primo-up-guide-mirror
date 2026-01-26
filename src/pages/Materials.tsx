@@ -58,9 +58,7 @@ const Materials = () => {
               Temi mensili e risorse formative Egoless 2026
             </p>
           </div>
-          <div className="bg-white rounded-full p-1 shadow-sm">
-            <GlobalSearchTrigger />
-          </div>
+          <GlobalSearchTrigger />
         </div>
       </div>
 
