@@ -1,23 +1,98 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-// @ts-ignore - PDF.js for Deno
-import * as pdfjsLib from "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.min.mjs";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+// Simple PDF text extraction using regex patterns for text streams
+function extractTextFromPdf(pdfBuffer: Uint8Array): string[] {
+  const decoder = new TextDecoder("latin1");
+  const pdfContent = decoder.decode(pdfBuffer);
+  
+  const pages: string[] = [];
+  
+  // Find all text streams in the PDF
+  const streamRegex = /stream\s*([\s\S]*?)\s*endstream/g;
+  let match;
+  
+  while ((match = streamRegex.exec(pdfContent)) !== null) {
+    const streamContent = match[1];
+    
+    // Extract text from BT...ET blocks (text objects)
+    const textBlocks = streamContent.match(/BT[\s\S]*?ET/g) || [];
+    
+    let pageText = "";
+    for (const block of textBlocks) {
+      // Extract text from Tj, TJ, ' and " operators
+      const tjMatches = block.match(/\(([^)]*)\)\s*Tj/g) || [];
+      const tjArrayMatches = block.match(/\[([^\]]*)\]\s*TJ/gi) || [];
+      
+      for (const tj of tjMatches) {
+        const textMatch = tj.match(/\(([^)]*)\)/);
+        if (textMatch) {
+          pageText += textMatch[1] + " ";
+        }
+      }
+      
+      for (const tjArray of tjArrayMatches) {
+        const arrayContent = tjArray.match(/\[([^\]]*)\]/);
+        if (arrayContent) {
+          const texts = arrayContent[1].match(/\(([^)]*)\)/g) || [];
+          for (const t of texts) {
+            const tm = t.match(/\(([^)]*)\)/);
+            if (tm) {
+              pageText += tm[1];
+            }
+          }
+          pageText += " ";
+        }
+      }
+    }
+    
+    // Clean up the text
+    pageText = pageText
+      .replace(/\\n/g, "\n")
+      .replace(/\\r/g, "")
+      .replace(/\\t/g, " ")
+      .replace(/\\\(/g, "(")
+      .replace(/\\\)/g, ")")
+      .replace(/\\\\/g, "\\")
+      .replace(/\s+/g, " ")
+      .trim();
+    
+    if (pageText.length > 10) {
+      pages.push(pageText);
+    }
+  }
+  
+  // If no text found with stream parsing, try finding raw text patterns
+  if (pages.length === 0) {
+    // Look for text in parentheses after Tj operator
+    const allText = pdfContent.match(/\(([^)]{3,})\)\s*Tj/g) || [];
+    let combinedText = "";
+    for (const t of allText) {
+      const m = t.match(/\(([^)]+)\)/);
+      if (m) {
+        combinedText += m[1] + " ";
+      }
+    }
+    if (combinedText.length > 20) {
+      pages.push(combinedText.replace(/\s+/g, " ").trim());
+    }
+  }
+  
+  return pages;
+}
+
 serve(async (req) => {
-  // Handle CORS preflight requests
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
     const body = await req.json();
-    
-    // Support both theme_id (for themes) and course_id (for courses)
     const { theme_id, course_id, pdf_path } = body;
     const entityType = theme_id ? "theme" : course_id ? "course" : null;
     const entityId = theme_id || course_id;
@@ -35,10 +110,8 @@ serve(async (req) => {
     const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseKey);
 
-    // Determine bucket based on entity type
     const bucket = entityType === "course" ? "courses" : "theme-materials";
     
-    // Download PDF from storage
     const { data: pdfData, error: downloadError } = await supabase.storage
       .from(bucket)
       .download(pdf_path);
@@ -53,102 +126,70 @@ serve(async (req) => {
 
     console.log("PDF downloaded, size:", pdfData.size);
 
-    // Convert blob to ArrayBuffer
     const arrayBuffer = await pdfData.arrayBuffer();
+    const pdfBuffer = new Uint8Array(arrayBuffer);
+    
+    // Extract text from PDF
+    const pages = extractTextFromPdf(pdfBuffer);
+    console.log(`Extracted ${pages.length} pages with text`);
 
-    // Disable worker for Deno environment
-    pdfjsLib.GlobalWorkerOptions.workerSrc = "";
+    // If no pages extracted, create a single chunk with minimal info
+    if (pages.length === 0) {
+      console.log("No text extracted - PDF may be image-based or encrypted");
+      return new Response(
+        JSON.stringify({
+          success: true,
+          entity_type: entityType,
+          pages_processed: 0,
+          chunks_created: 0,
+          warning: "Nessun testo estratto - il PDF potrebbe essere basato su immagini o protetto"
+        }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
 
-    // Load PDF document
-    const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer, useWorkerFetch: false, isEvalSupported: false, useSystemFonts: true });
-    const pdfDoc = await loadingTask.promise;
-    const numPages = pdfDoc.numPages;
-
-    console.log(`PDF has ${numPages} pages`);
-
-    // Delete existing chunks for this entity (in case of re-indexing)
+    // Delete existing chunks
     if (entityType === "course") {
-      const { error: deleteError } = await supabase
-        .from("course_pdf_chunks")
-        .delete()
-        .eq("course_id", entityId);
-      if (deleteError) {
-        console.error("Error deleting old course chunks:", deleteError);
-      }
+      await supabase.from("course_pdf_chunks").delete().eq("course_id", entityId);
     } else {
-      const { error: deleteError } = await supabase
-        .from("pdf_chunks")
-        .delete()
-        .eq("theme_id", entityId);
-      if (deleteError) {
-        console.error("Error deleting old theme chunks:", deleteError);
+      await supabase.from("pdf_chunks").delete().eq("theme_id", entityId);
+    }
+
+    // Create chunks
+    const chunks: any[] = pages.map((text, index) => {
+      const chunk: any = {
+        pdf_path,
+        page_number: index + 1,
+        text_content: text.substring(0, 10000), // Limit text size
+      };
+      if (entityType === "course") {
+        chunk.course_id = entityId;
+      } else {
+        chunk.theme_id = entityId;
+      }
+      return chunk;
+    });
+
+    console.log(`Inserting ${chunks.length} chunks`);
+
+    const tableName = entityType === "course" ? "course_pdf_chunks" : "pdf_chunks";
+    const batchSize = 50;
+    for (let i = 0; i < chunks.length; i += batchSize) {
+      const batch = chunks.slice(i, i + batchSize);
+      const { error: insertError } = await supabase.from(tableName).insert(batch);
+      if (insertError) {
+        console.error(`Error inserting batch:`, insertError);
+        throw insertError;
       }
     }
 
-    // Extract text from each page
-    const chunks: { 
-      theme_id?: string; 
-      course_id?: string; 
-      pdf_path: string; 
-      page_number: number; 
-      text_content: string 
-    }[] = [];
-
-    for (let pageNum = 1; pageNum <= numPages; pageNum++) {
-      try {
-        const page = await pdfDoc.getPage(pageNum);
-        const textContent = await page.getTextContent();
-        
-        // Combine text items into a single string
-        const pageText = textContent.items
-          .map((item: any) => item.str)
-          .join(" ")
-          .replace(/\s+/g, " ")
-          .trim();
-
-        if (pageText.length > 0) {
-          const chunk: any = {
-            pdf_path,
-            page_number: pageNum,
-            text_content: pageText,
-          };
-          if (entityType === "course") {
-            chunk.course_id = entityId;
-          } else {
-            chunk.theme_id = entityId;
-          }
-          chunks.push(chunk);
-        }
-
-        console.log(`Page ${pageNum}: ${pageText.length} chars extracted`);
-      } catch (pageError) {
-        console.error(`Error processing page ${pageNum}:`, pageError);
-      }
-    }
-
-    console.log(`Total chunks to insert: ${chunks.length}`);
-
-    // Insert chunks in batches
-    if (chunks.length > 0) {
-      const tableName = entityType === "course" ? "course_pdf_chunks" : "pdf_chunks";
-      const batchSize = 50;
-      for (let i = 0; i < chunks.length; i += batchSize) {
-        const batch = chunks.slice(i, i + batchSize);
-        const { error: insertError } = await supabase.from(tableName).insert(batch);
-        if (insertError) {
-          console.error(`Error inserting batch ${i / batchSize}:`, insertError);
-          throw insertError;
-        }
-      }
-    }
-
-    console.log("PDF processing completed successfully");
+    console.log("PDF processing completed");
 
     return new Response(
       JSON.stringify({
         success: true,
         entity_type: entityType,
-        pages_processed: numPages,
+        pages_processed: pages.length,
         chunks_created: chunks.length,
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
