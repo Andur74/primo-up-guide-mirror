@@ -5,7 +5,7 @@ import { usePushNotifications } from '@/hooks/usePushNotifications';
 import { toast } from 'sonner';
 
 const PushNotificationBanner = () => {
-  const { isSupported, isSubscribedForCurrentUser, permission, isLoading, requestPermission } = usePushNotifications();
+  const { isSupported, isSubscribedForCurrentUser, permission, isLoading, requestPermission, lastError } = usePushNotifications();
   const [isRequesting, setIsRequesting] = useState(false);
   const [dismissed, setDismissed] = useState(() => {
     // Check if user dismissed the banner in this session
@@ -32,7 +32,7 @@ const PushNotificationBanner = () => {
       });
     } else {
       toast.error('Impossibile attivare le notifiche', {
-        description: 'Controlla le impostazioni del browser',
+        description: lastError || 'Controlla le impostazioni del browser',
       });
     }
   };
