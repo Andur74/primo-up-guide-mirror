@@ -33,16 +33,22 @@ serve(async (req) => {
 
     console.log("Searching for:", query);
 
-    // Fetch all content from database including PDF chunks
-    const [tutorialsRes, medicoTutorialsRes, coursesRes, postsRes, pdfChunksRes, themesRes] = await Promise.all([
+    // Fetch all content from database including PDF chunks (themes and courses)
+    const [tutorialsRes, medicoTutorialsRes, coursesRes, postsRes, pdfChunksRes, coursePdfChunksRes, themesRes] = await Promise.all([
       supabase.from("videos").select("id, title, category").eq("type", "tutorial").limit(50),
       supabase.from("videos").select("id, title, category").eq("type", "medico_tutorial").limit(50),
       supabase.from("courses").select("id, title, description, url").eq("is_published", true).limit(30),
       supabase.from("posts").select("id, title, content").eq("is_published", true).limit(20),
-      // Search PDF chunks using full-text search with Italian configuration
+      // Search theme PDF chunks using full-text search with Italian configuration
       supabase
         .from("pdf_chunks")
         .select("id, theme_id, page_number, text_content")
+        .textSearch("text_content", query.split(" ").join(" & "), { type: "websearch", config: "italian" })
+        .limit(10),
+      // Search course PDF chunks using full-text search with Italian configuration
+      supabase
+        .from("course_pdf_chunks")
+        .select("id, course_id, page_number, text_content")
         .textSearch("text_content", query.split(" ").join(" & "), { type: "websearch", config: "italian" })
         .limit(10),
       // Get all themes for title lookup (and to know if a PDF is actually available)
@@ -128,12 +134,13 @@ Il simulatore ti permette di:
     const courses = coursesRes.data || [];
     const posts = postsRes.data || [];
     const pdfChunks = pdfChunksRes.data || [];
+    const coursePdfChunks = coursePdfChunksRes.data || [];
     const themes = themesRes.data || [];
 
-    // Build PDF context with theme titles - prioritize PDF content
-    const pdfContext = pdfChunks.length > 0 ? `
-## CONTENUTI DAI MATERIALI PDF FORMATIVI (PRIORITÀ ALTA)
-Questi contenuti provengono direttamente dai materiali formativi caricati. USA QUESTI CONTENUTI PER RISPONDERE!
+    // Build theme PDF context with theme titles - prioritize PDF content
+    const themePdfContext = pdfChunks.length > 0 ? `
+## CONTENUTI DAI MATERIALI PDF DEI TEMI MENSILI (PRIORITÀ ALTA)
+Questi contenuti provengono direttamente dai materiali formativi dei temi mensili.
 
 ${pdfChunks.map(chunk => {
   const theme = themes.find(t => t.id === chunk.theme_id);
@@ -143,9 +150,23 @@ ${chunk.text_content.substring(0, 1500)}${chunk.text_content.length > 1500 ? '..
 }).join('\n\n')}
 ` : '';
 
-    const contentContext = `
-${pdfContext}
+    // Build course PDF context
+    const coursePdfContext = coursePdfChunks.length > 0 ? `
+## CONTENUTI DAI PDF DEI CORSI FORMATIVI (PRIORITÀ ALTA)
+Questi contenuti provengono direttamente dai PDF dei corsi formativi.
 
+${coursePdfChunks.map(chunk => {
+  const course = courses.find((c: any) => c.id === chunk.course_id);
+  const courseTitle = course ? course.title : 'Corso Formativo';
+  return `### ${courseTitle} - Pagina ${chunk.page_number} [COURSEPDF:${chunk.course_id}:${chunk.page_number}]
+${chunk.text_content.substring(0, 1500)}${chunk.text_content.length > 1500 ? '...' : ''}`;
+}).join('\n\n')}
+` : '';
+
+    const contentContext = `
+${themePdfContext}
+
+${coursePdfContext}
 ${staticKnowledge}
 
 ${faqKnowledge}
@@ -161,7 +182,9 @@ ${posts.map(p => `### "${p.title}" [LINK:post:${p.id}]
 ${p.content || 'Nessun contenuto'}`).join('\n\n')}
 `;
 
-    const hasIndexedPdf = pdfChunks.length > 0;
+    const hasIndexedThemePdf = pdfChunks.length > 0;
+    const hasIndexedCoursePdf = coursePdfChunks.length > 0;
+    const hasIndexedPdf = hasIndexedThemePdf || hasIndexedCoursePdf;
 
     const systemPrompt = `Sei l'assistente AI di Egoless, il programma di formazione commerciale per i Clinic Manager di Denti e Salute.
 Il tuo compito è aiutare gli utenti a trovare informazioni sui materiali formativi, rispondere a domande sui contenuti dei corsi e supportare il loro percorso di apprendimento.
@@ -172,28 +195,30 @@ ${contentContext}
 ISTRUZIONI CRITICHE:
 1. Rispondi SEMPRE in italiano
 2. Sii conciso ma esaustivo (max 250 parole)
-3. SE TROVI INFORMAZIONI NEI CONTENUTI PDF, USA QUELLI PER RISPONDERE! I PDF contengono i materiali formativi ufficiali.
-4. Quando trovi la risposta in un PDF, indica la pagina con: [LINK:pdf:theme_id:page_number] dove theme_id è l'UUID del tema
-5. Se NON ci sono contenuti PDF nel contesto (nessun PDF indicizzato), NON citare pagine e NON usare link PDF.
-5. Quando suggerisci altri contenuti, usa SOLO questi formati con ID validi già presenti nel contesto:
+3. SE TROVI INFORMAZIONI NEI CONTENUTI PDF (temi o corsi), USA QUELLI PER RISPONDERE! I PDF contengono i materiali formativi ufficiali.
+4. Per PDF dei temi mensili, usa: [LINK:pdf:theme_id:page_number]
+5. Per PDF dei corsi, usa: [LINK:coursepdf:course_id:page_number]
+6. Se NON ci sono contenuti PDF nel contesto, NON citare pagine e NON usare link PDF.
+7. Quando suggerisci altri contenuti, usa SOLO questi formati con ID validi già presenti nel contesto:
    - Tutorial: [LINK:tutorial:uuid_reale]
    - Corso: [LINK:course:uuid_reale]
    - Post/News: [LINK:post:uuid_reale]
-6. NON creare link a FAQ - le FAQ sono solo per tua conoscenza, non sono navigabili
-7. NON inventare ID o link - usa SOLO gli ID che trovi nel contesto sopra
-8. NON parlare MAI di "Primo Up", "Dentalware", "migrazione" o "gestionale" - questo è un programma di FORMAZIONE COMMERCIALE
-9. Sii amichevole, motivante e professionale
-10. Se la domanda riguarda tecniche di vendita, comunicazione con il paziente, emozioni, obiezioni - cerca PRIMA nei PDF formativi
-11. Se non trovi risposte nei materiali, suggerisci di consultare il tutor del gruppo
+8. NON creare link a FAQ - le FAQ sono solo per tua conoscenza, non sono navigabili
+9. NON inventare ID o link - usa SOLO gli ID che trovi nel contesto sopra
+10. NON parlare MAI di "Primo Up", "Dentalware", "migrazione" o "gestionale" - questo è un programma di FORMAZIONE COMMERCIALE
+11. Sii amichevole, motivante e professionale
+12. Se la domanda riguarda tecniche di vendita, comunicazione con il paziente, emozioni, obiezioni - cerca PRIMA nei PDF formativi
+13. Se non trovi risposte nei materiali, suggerisci di consultare il tutor del gruppo
 
 STATO PDF:
-- PDF indicizzati disponibili: ${hasIndexedPdf ? 'SÌ' : 'NO'}
+- PDF temi indicizzati: ${hasIndexedThemePdf ? 'SÌ' : 'NO'}
+- PDF corsi indicizzati: ${hasIndexedCoursePdf ? 'SÌ' : 'NO'}
 
 FORMATO RISPOSTA:
 Rispondi direttamente alla domanda usando i contenuti dei materiali formativi. Se ci sono risorse utili da consultare, elencale alla fine con i link corretti.`;
 
     console.log("Calling AI gateway...");
-    console.log(`PDF chunks found: ${pdfChunks.length}`);
+    console.log(`Theme PDF chunks found: ${pdfChunks.length}, Course PDF chunks found: ${coursePdfChunks.length}`);
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
@@ -235,9 +260,9 @@ Rispondi direttamente alla domanda usando i contenuti dei materiali formativi. S
 
     console.log("AI response received:", aiResponse.substring(0, 100));
 
-    // Parse links from AI response - including PDF links
+    // Parse links from AI response - including PDF links (theme and course)
     // Only accept valid link types (no faq)
-    const linkPattern = /\[LINK:(tutorial|medico_tutorial|course|post|pdf):([^\]]+)\]/g;
+    const linkPattern = /\[LINK:(tutorial|medico_tutorial|course|post|pdf|coursepdf):([^\]]+)\]/g;
     const links: Array<{ type: string; id: string; title: string; page?: number }> = [];
     let match;
     
@@ -256,11 +281,26 @@ Rispondi direttamente alla domanda usando i contenuti dei materiali formativi. S
         const pdfPath = (theme as any)?.pdf_path as string | null | undefined;
         const hasPdf = Boolean(pdfPath) || (typeof materialsUrl === 'string' && materialsUrl.toLowerCase().includes('.pdf'));
 
-        if (theme && hasPdf && hasIndexedPdf) {
+        if (theme && hasPdf && hasIndexedThemePdf) {
           links.push({
             type: "pdf",
             id: themeId,
             title: `${theme.title}, pagina ${page}`,
+            page,
+          });
+        }
+      } else if (type === "coursepdf") {
+        // Format: [LINK:coursepdf:course_id:page_number]
+        const parts = idPart.split(":");
+        const courseId = parts[0];
+        const page = parseInt(parts[1]) || 1;
+        const course = courses.find((c: any) => c.id === courseId);
+
+        if (course && hasIndexedCoursePdf) {
+          links.push({
+            type: "coursepdf",
+            id: courseId,
+            title: `${course.title}, pagina ${page}`,
             page,
           });
         }

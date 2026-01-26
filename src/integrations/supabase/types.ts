@@ -41,6 +41,41 @@ export type Database = {
         }
         Relationships: []
       }
+      course_pdf_chunks: {
+        Row: {
+          course_id: string
+          created_at: string
+          id: string
+          page_number: number
+          pdf_path: string
+          text_content: string
+        }
+        Insert: {
+          course_id: string
+          created_at?: string
+          id?: string
+          page_number: number
+          pdf_path: string
+          text_content: string
+        }
+        Update: {
+          course_id?: string
+          created_at?: string
+          id?: string
+          page_number?: number
+          pdf_path?: string
+          text_content?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "course_pdf_chunks_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       courses: {
         Row: {
           category: string | null

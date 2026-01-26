@@ -15,24 +15,32 @@ serve(async (req) => {
   }
 
   try {
-    const { theme_id, pdf_path } = await req.json();
+    const body = await req.json();
+    
+    // Support both theme_id (for themes) and course_id (for courses)
+    const { theme_id, course_id, pdf_path } = body;
+    const entityType = theme_id ? "theme" : course_id ? "course" : null;
+    const entityId = theme_id || course_id;
 
-    if (!theme_id || !pdf_path) {
+    if (!entityId || !pdf_path) {
       return new Response(
-        JSON.stringify({ error: "theme_id e pdf_path sono obbligatori" }),
+        JSON.stringify({ error: "theme_id/course_id e pdf_path sono obbligatori" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    console.log(`Processing PDF: ${pdf_path} for theme: ${theme_id}`);
+    console.log(`Processing PDF: ${pdf_path} for ${entityType}: ${entityId}`);
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseKey);
 
+    // Determine bucket based on entity type
+    const bucket = entityType === "course" ? "courses" : "theme-materials";
+    
     // Download PDF from storage
     const { data: pdfData, error: downloadError } = await supabase.storage
-      .from("theme-materials")
+      .from(bucket)
       .download(pdf_path);
 
     if (downloadError || !pdfData) {
@@ -58,18 +66,33 @@ serve(async (req) => {
 
     console.log(`PDF has ${numPages} pages`);
 
-    // Delete existing chunks for this theme (in case of re-indexing)
-    const { error: deleteError } = await supabase
-      .from("pdf_chunks")
-      .delete()
-      .eq("theme_id", theme_id);
-
-    if (deleteError) {
-      console.error("Error deleting old chunks:", deleteError);
+    // Delete existing chunks for this entity (in case of re-indexing)
+    if (entityType === "course") {
+      const { error: deleteError } = await supabase
+        .from("course_pdf_chunks")
+        .delete()
+        .eq("course_id", entityId);
+      if (deleteError) {
+        console.error("Error deleting old course chunks:", deleteError);
+      }
+    } else {
+      const { error: deleteError } = await supabase
+        .from("pdf_chunks")
+        .delete()
+        .eq("theme_id", entityId);
+      if (deleteError) {
+        console.error("Error deleting old theme chunks:", deleteError);
+      }
     }
 
     // Extract text from each page
-    const chunks: { theme_id: string; pdf_path: string; page_number: number; text_content: string }[] = [];
+    const chunks: { 
+      theme_id?: string; 
+      course_id?: string; 
+      pdf_path: string; 
+      page_number: number; 
+      text_content: string 
+    }[] = [];
 
     for (let pageNum = 1; pageNum <= numPages; pageNum++) {
       try {
@@ -84,12 +107,17 @@ serve(async (req) => {
           .trim();
 
         if (pageText.length > 0) {
-          chunks.push({
-            theme_id,
+          const chunk: any = {
             pdf_path,
             page_number: pageNum,
             text_content: pageText,
-          });
+          };
+          if (entityType === "course") {
+            chunk.course_id = entityId;
+          } else {
+            chunk.theme_id = entityId;
+          }
+          chunks.push(chunk);
         }
 
         console.log(`Page ${pageNum}: ${pageText.length} chars extracted`);
@@ -102,10 +130,11 @@ serve(async (req) => {
 
     // Insert chunks in batches
     if (chunks.length > 0) {
+      const tableName = entityType === "course" ? "course_pdf_chunks" : "pdf_chunks";
       const batchSize = 50;
       for (let i = 0; i < chunks.length; i += batchSize) {
         const batch = chunks.slice(i, i + batchSize);
-        const { error: insertError } = await supabase.from("pdf_chunks").insert(batch);
+        const { error: insertError } = await supabase.from(tableName).insert(batch);
         if (insertError) {
           console.error(`Error inserting batch ${i / batchSize}:`, insertError);
           throw insertError;
@@ -118,6 +147,7 @@ serve(async (req) => {
     return new Response(
       JSON.stringify({
         success: true,
+        entity_type: entityType,
         pages_processed: numPages,
         chunks_created: chunks.length,
       }),
