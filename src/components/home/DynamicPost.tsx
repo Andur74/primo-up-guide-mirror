@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { motion } from "framer-motion";
 import { BadgeCheck, Pin, Heart, Sparkles, MessageCircle, Trash2 } from "lucide-react";
 import { formatDistanceToNow, differenceInHours } from "date-fns";
 import { it } from "date-fns/locale";
@@ -56,11 +55,7 @@ const DynamicPost = ({ post, onDelete }: DynamicPostProps) => {
   const canDelete = user?.id === post.author_id || isAdmin;
 
   return (
-    <motion.article
-      initial={{ opacity: 0, y: 20 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-50px" }}
-      transition={{ duration: 0.4 }}
+    <article
       className="bg-card rounded-xl border border-border shadow-md mx-2 md:mx-0 mb-3 overflow-hidden"
     >
       {/* Post Header */}
@@ -202,7 +197,7 @@ const DynamicPost = ({ post, onDelete }: DynamicPostProps) => {
           </p>
         )}
       </div>
-    </motion.article>
+    </article>
   );
 };
 
