@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   CommandDialog,
@@ -22,12 +22,17 @@ import { toast } from "sonner";
 import { DialogTitle } from "@/components/ui/dialog";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import { PdfViewer } from "@/components/pdf/PdfViewer";
+import TutorialPlayer from "@/components/tutorials/TutorialPlayer";
+import type { Tutorial } from "@/hooks/useTutorials";
 
 interface SearchLink {
   type: "tutorial" | "medico_tutorial" | "course" | "faq" | "post" | "pdf" | "coursepdf";
   id: string;
   title: string;
   page?: number;
+  url?: string;
+  video_url?: string;
+  category?: string | null;
 }
 
 interface GlobalSearchProps {
@@ -72,6 +77,10 @@ export const GlobalSearch = ({ open, onOpenChange }: GlobalSearchProps) => {
   const [aiResponse, setAiResponse] = useState<string | null>(null);
   const [links, setLinks] = useState<SearchLink[]>([]);
   const navigate = useNavigate();
+
+  // Video player state (for tutorial links)
+  const [tutorialPlayerOpen, setTutorialPlayerOpen] = useState(false);
+  const [tutorialToPlay, setTutorialToPlay] = useState<Tutorial | null>(null);
   
   // PDF Viewer state
   const [pdfViewerOpen, setPdfViewerOpen] = useState(false);
@@ -102,6 +111,25 @@ export const GlobalSearch = ({ open, onOpenChange }: GlobalSearchProps) => {
       setLinks([]);
     }
   }, [isOpen]);
+
+  const filteredLinks = useMemo(() => {
+    const q = query.toLowerCase().trim();
+    const tokens = q.split(/\s+/).filter((t) => t.length >= 4);
+
+    return links.filter((l) => {
+      // Always keep the Manuale Egoless link if it shows up
+      if (l.type === "course" && l.title.toLowerCase().includes("manuale egoless")) return true;
+
+      // Hide generic/unrelated courses when they don't match any query token
+      if (l.type === "course" && tokens.length > 0) {
+        const title = l.title.toLowerCase();
+        const matches = tokens.some((t) => title.includes(t));
+        return matches;
+      }
+
+      return true;
+    });
+  }, [links, query]);
 
   const handleSearch = async () => {
     if (query.trim().length < 2) return;
@@ -190,15 +218,100 @@ export const GlobalSearch = ({ open, onOpenChange }: GlobalSearchProps) => {
       }
       return;
     }
+
+    if (link.type === "tutorial" || link.type === "medico_tutorial") {
+      // Prefer opening the tutorial player directly (works even if user is already on /materials)
+      try {
+        let videoUrl = link.video_url;
+        let category = link.category ?? null;
+
+        if (!videoUrl) {
+          const { data, error } = await supabase
+            .from("videos")
+            .select("id, title, category, video_url")
+            .eq("id", link.id)
+            .maybeSingle();
+
+          if (error) throw error;
+          videoUrl = data?.video_url || undefined;
+          category = data?.category ?? null;
+        }
+
+        if (!videoUrl) {
+          toast.error("Video non disponibile");
+          return;
+        }
+
+        // TutorialPlayer expects the full Tutorial shape; we provide safe defaults.
+        const tutorial: Tutorial = {
+          id: link.id,
+          title: link.title,
+          video_url: videoUrl,
+          category,
+          thumbnail_url: null,
+          author: null,
+          order_index: 0,
+          duration: null,
+          views_count: 0,
+          created_at: new Date().toISOString(),
+        };
+
+        setTutorialToPlay(tutorial);
+        setTutorialPlayerOpen(true);
+        setIsOpen(false);
+      } catch (err) {
+        console.error("Error opening tutorial:", err);
+        toast.error("Errore nell'apertura del tutorial");
+      }
+      return;
+    }
+
+    if (link.type === "course") {
+      // Open external course directly (no-op navigation to /materials would look like "nothing happens")
+      const openUrl = (url: string) => {
+        if (url.toLowerCase().includes(".pdf")) {
+          setPdfViewerUrl(url);
+          setPdfViewerPage(1);
+          setPdfViewerTitle(link.title);
+          setPdfViewerOpen(true);
+          return;
+        }
+        window.open(url, "_blank", "noopener,noreferrer");
+      };
+
+      try {
+        if (link.url) {
+          openUrl(link.url);
+          setIsOpen(false);
+          return;
+        }
+
+        const { data, error } = await supabase
+          .from("courses")
+          .select("url")
+          .eq("id", link.id)
+          .maybeSingle();
+
+        if (error) throw error;
+        if (!data?.url) {
+          toast.error("Corso non trovato");
+          return;
+        }
+
+        openUrl(data.url);
+        setIsOpen(false);
+      } catch (err) {
+        console.error("Error opening course:", err);
+        toast.error("Errore nell'apertura del corso");
+      }
+      return;
+    }
     
     setIsOpen(false);
     
+    // At this point only non-media links remain (tutorial/course are handled above)
     switch (link.type) {
-      case "tutorial":
-      case "medico_tutorial":
-      case "course":
       case "faq":
-        // All learning content goes to /materials
         navigate("/materials");
         break;
       case "post":
@@ -263,13 +376,13 @@ export const GlobalSearch = ({ open, onOpenChange }: GlobalSearchProps) => {
               </div>
 
               {/* Related Links */}
-              {links.length > 0 && (
+              {filteredLinks.length > 0 && (
                 <div className="space-y-2">
                   <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide px-1">
                     Contenuti correlati
                   </p>
                   <div className="space-y-1">
-                    {links.map((link, index) => {
+                    {filteredLinks.map((link, index) => {
                       const Icon = typeIcons[link.type];
                       const colorClass = typeColors[link.type];
                       const label = typeLabels[link.type];
@@ -296,6 +409,17 @@ export const GlobalSearch = ({ open, onOpenChange }: GlobalSearchProps) => {
           )}
         </CommandList>
       </CommandDialog>
+
+      {/* Tutorial Player Overlay */}
+      {tutorialPlayerOpen && tutorialToPlay && (
+        <TutorialPlayer
+          tutorial={tutorialToPlay}
+          onClose={() => {
+            setTutorialPlayerOpen(false);
+            setTutorialToPlay(null);
+          }}
+        />
+      )}
 
       {/* PDF Viewer Modal */}
       <PdfViewer
