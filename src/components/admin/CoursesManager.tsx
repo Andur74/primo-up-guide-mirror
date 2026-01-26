@@ -1,11 +1,14 @@
-import { useState } from "react";
-import { GraduationCap, Plus, Pencil, Trash2, ExternalLink } from "lucide-react";
+import { useState, useRef } from "react";
+import { GraduationCap, Plus, Pencil, Trash2, ExternalLink, Upload, FileText, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Progress } from "@/components/ui/progress";
+import { uploadCourseFile } from "@/lib/courseStorage";
+import { toast } from "sonner";
 import {
   Dialog,
   DialogContent,
@@ -285,6 +288,45 @@ interface CourseFormProps {
 }
 
 const CourseForm = ({ formData, setFormData, onSubmit, isLoading, submitLabel, showNotificationOption = true }: CourseFormProps) => {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Validate file type
+    const allowedTypes = ['application/pdf', 'video/mp4', 'video/webm', 'application/zip'];
+    if (!allowedTypes.includes(file.type)) {
+      toast.error("Tipo file non supportato. Usa PDF, MP4, WebM o ZIP.");
+      return;
+    }
+
+    // Validate file size (max 500MB)
+    if (file.size > 500 * 1024 * 1024) {
+      toast.error("File troppo grande. Massimo 500MB.");
+      return;
+    }
+
+    setIsUploading(true);
+    setUploadProgress(0);
+
+    try {
+      const result = await uploadCourseFile(file, setUploadProgress);
+      setFormData({ ...formData, url: result.url });
+      setUploadedFileName(file.name);
+      toast.success("File caricato con successo!");
+    } catch (error) {
+      console.error("Upload error:", error);
+      toast.error("Errore durante il caricamento del file");
+    } finally {
+      setIsUploading(false);
+      setUploadProgress(0);
+    }
+  };
+
   return (
     <div className="space-y-4">
       <div className="space-y-2">
@@ -298,11 +340,63 @@ const CourseForm = ({ formData, setFormData, onSubmit, isLoading, submitLabel, s
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="url">URL del corso *</Label>
+        <Label>Contenuto del corso *</Label>
+        
+        {/* File Upload Section */}
+        <div className="border-2 border-dashed border-muted-foreground/25 rounded-lg p-4 space-y-3">
+          <div className="flex items-center justify-center gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".pdf,.mp4,.webm,.zip"
+              onChange={handleFileUpload}
+              className="hidden"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isUploading}
+              className="gap-2"
+            >
+              {isUploading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Upload className="h-4 w-4" />
+              )}
+              {isUploading ? "Caricamento..." : "Carica file"}
+            </Button>
+            <span className="text-xs text-muted-foreground">
+              PDF, MP4, WebM, ZIP (max 500MB)
+            </span>
+          </div>
+          
+          {isUploading && (
+            <Progress value={uploadProgress} className="h-2" />
+          )}
+          
+          {uploadedFileName && !isUploading && (
+            <div className="flex items-center gap-2 text-sm text-primary">
+              <FileText className="h-4 w-4" />
+              {uploadedFileName}
+            </div>
+          )}
+        </div>
+
+        {/* URL Input as alternative */}
+        <div className="flex items-center gap-2 text-xs text-muted-foreground my-2">
+          <div className="flex-1 h-px bg-border" />
+          <span>oppure inserisci URL</span>
+          <div className="flex-1 h-px bg-border" />
+        </div>
+        
         <Input
           id="url"
           value={formData.url}
-          onChange={(e) => setFormData({ ...formData, url: e.target.value })}
+          onChange={(e) => {
+            setFormData({ ...formData, url: e.target.value });
+            setUploadedFileName(null);
+          }}
           placeholder="https://share.articulate.com/..."
         />
       </div>
@@ -374,7 +468,7 @@ const CourseForm = ({ formData, setFormData, onSubmit, isLoading, submitLabel, s
 
       <Button
         onClick={onSubmit}
-        disabled={isLoading || !formData.title || !formData.url}
+        disabled={isLoading || isUploading || !formData.title || !formData.url}
         className="w-full"
       >
         {isLoading ? "Salvataggio..." : submitLabel}
