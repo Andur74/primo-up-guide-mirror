@@ -23,7 +23,7 @@ import Auth from "./pages/Auth";
 import Messages from "./pages/Messages";
 import NotFound from "./pages/NotFound";
 import Feedback from "./pages/Feedback";
-import Survey from "./pages/Survey";
+
 import QuizPage from "./pages/QuizPage";
 import RoleplaySurvey from "./pages/RoleplaySurvey";
 import Simulator from "./pages/Simulator";
@@ -67,7 +67,7 @@ const App = () => (
               {/* Standalone Routes */}
               <Route path="/feed" element={<ProtectedRoute><Feed /></ProtectedRoute>} />
               <Route path="/feedback/:feedbackId" element={<Feedback />} />
-              <Route path="/survey/:surveyId" element={<ProtectedRoute><Survey /></ProtectedRoute>} />
+              
               <Route path="/roleplay-survey/:sessionId" element={<ProtectedRoute><RoleplaySurvey /></ProtectedRoute>} />
               <Route path="/faq" element={<FAQPage />} />
               
