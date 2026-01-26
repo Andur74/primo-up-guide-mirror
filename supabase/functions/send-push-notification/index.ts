@@ -370,6 +370,14 @@ async function sendWebPush(
         const errorText = await response.text();
         console.error(`Push (no-payload) failed: ${response.status} - ${errorText}`);
 
+        // VAPID mismatch / wrong credentials => subscription is not usable with current VAPID keys
+        if (
+          response.status === 400 && errorText.includes('VapidPkHashMismatch') ||
+          response.status === 403 && errorText.toLowerCase().includes('vapid')
+        ) {
+          return { success: false, error: 'vapid_mismatch' };
+        }
+
         if (response.status === 404 || response.status === 410) {
           return { success: false, error: "subscription_expired" };
         }
@@ -413,6 +421,14 @@ async function sendWebPush(
     if (!response.ok) {
       const errorText = await response.text();
       console.error(`Push failed: ${response.status} - ${errorText}`);
+
+      // VAPID mismatch / wrong credentials => subscription is not usable with current VAPID keys
+      if (
+        (response.status === 400 && errorText.includes('VapidPkHashMismatch')) ||
+        (response.status === 403 && errorText.toLowerCase().includes('vapid'))
+      ) {
+        return { success: false, error: 'vapid_mismatch' };
+      }
 
       if (response.status === 404 || response.status === 410) {
         return { success: false, error: "subscription_expired" };
@@ -560,6 +576,7 @@ serve(async (req) => {
     let successCount = 0;
     let failureCount = 0;
     const expiredSubscriptions: string[] = [];
+    const mismatchSubscriptions: string[] = [];
 
     // Send to all subscriptions
     for (const sub of subscriptions) {
@@ -577,17 +594,22 @@ serve(async (req) => {
         failureCount++;
         if (result.error === "subscription_expired") {
           expiredSubscriptions.push(sub.id);
+        } else if (result.error === 'vapid_mismatch') {
+          mismatchSubscriptions.push(sub.id);
         }
       }
     }
 
     // Remove expired subscriptions
-    if (expiredSubscriptions.length > 0) {
-      console.log(`Removing ${expiredSubscriptions.length} expired subscriptions`);
+    const toRemove = [...new Set([...expiredSubscriptions, ...mismatchSubscriptions])];
+    if (toRemove.length > 0) {
+      console.log(
+        `Removing ${toRemove.length} invalid subscriptions (expired: ${expiredSubscriptions.length}, vapid_mismatch: ${mismatchSubscriptions.length})`
+      );
       await supabase
         .from("push_subscriptions")
         .delete()
-        .in("id", expiredSubscriptions);
+        .in("id", toRemove);
     }
 
     // Log the notification and save to user_notifications
@@ -650,6 +672,7 @@ serve(async (req) => {
         failed: failureCount,
         total: subscriptions.length,
         expired_removed: expiredSubscriptions.length,
+        vapid_mismatch_removed: mismatchSubscriptions.length,
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
