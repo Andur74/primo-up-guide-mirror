@@ -1503,6 +1503,41 @@ export type Database = {
         }
         Relationships: []
       }
+      pdf_chunks: {
+        Row: {
+          created_at: string
+          id: string
+          page_number: number
+          pdf_path: string
+          text_content: string
+          theme_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          page_number: number
+          pdf_path: string
+          text_content: string
+          theme_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          page_number?: number
+          pdf_path?: string
+          text_content?: string
+          theme_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pdf_chunks_theme_id_fkey"
+            columns: ["theme_id"]
+            isOneToOne: false
+            referencedRelation: "egoless_monthly_themes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       post_comments: {
         Row: {
           content: string

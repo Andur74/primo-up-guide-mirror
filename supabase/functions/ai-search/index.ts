@@ -33,12 +33,20 @@ serve(async (req) => {
 
     console.log("Searching for:", query);
 
-    // Fetch all content from database
-    const [tutorialsRes, medicoTutorialsRes, coursesRes, postsRes] = await Promise.all([
+    // Fetch all content from database including PDF chunks
+    const [tutorialsRes, medicoTutorialsRes, coursesRes, postsRes, pdfChunksRes, themesRes] = await Promise.all([
       supabase.from("videos").select("id, title, category").eq("type", "tutorial").limit(50),
       supabase.from("videos").select("id, title, category").eq("type", "medico_tutorial").limit(50),
       supabase.from("courses").select("id, title, description, url").eq("is_published", true).limit(30),
       supabase.from("posts").select("id, title, content").eq("is_published", true).limit(20),
+      // Search PDF chunks using full-text search with Italian configuration
+      supabase
+        .from("pdf_chunks")
+        .select("id, theme_id, page_number, text_content")
+        .textSearch("text_content", query.split(" ").join(" & "), { type: "websearch", config: "italian" })
+        .limit(10),
+      // Get all themes for title lookup
+      supabase.from("egoless_monthly_themes").select("id, title, month_number, year"),
     ]);
 
     // Extended FAQ items with all migration info
@@ -114,9 +122,24 @@ Primo Up è il nuovo gestionale per le cliniche dentali che sostituisce Dentalwa
     const medicoTutorials = medicoTutorialsRes.data || [];
     const courses = coursesRes.data || [];
     const posts = postsRes.data || [];
+    const pdfChunks = pdfChunksRes.data || [];
+    const themes = themesRes.data || [];
+
+    // Build PDF context with theme titles
+    const pdfContext = pdfChunks.length > 0 ? `
+## CONTENUTI DAI MATERIALI PDF FORMATIVI
+${pdfChunks.map(chunk => {
+  const theme = themes.find(t => t.id === chunk.theme_id);
+  const themeTitle = theme ? `${theme.title} (${['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'][theme.month_number - 1]} ${theme.year})` : 'Materiale Formativo';
+  return `### ${themeTitle} - Pagina ${chunk.page_number} [PDF:${chunk.theme_id}:${chunk.page_number}]
+${chunk.text_content.substring(0, 1000)}${chunk.text_content.length > 1000 ? '...' : ''}`;
+}).join('\n\n')}
+` : '';
 
     const contentContext = `
 ${staticKnowledge}
+
+${pdfContext}
 
 ## TUTORIAL DISPONIBILI (per Reception/ASO)
 ${tutorials.map(t => `- "${t.title}" (categoria: ${t.category || 'Generale'}) [ID: ${t.id}]`).join('\n')}
@@ -144,17 +167,26 @@ ${contentContext}
 ISTRUZIONI:
 1. Rispondi SEMPRE in italiano
 2. Sii conciso ma utile (max 200 parole)
-3. Quando suggerisci contenuti specifici (tutorial, corsi, FAQ, post), includi gli ID nel formato [LINK:tipo:id] dove tipo può essere: tutorial, medico_tutorial, course, faq, post
-4. Se la domanda è generica (es. sulla migrazione, supporto, formazione), rispondi usando le informazioni della knowledge base senza necessariamente linkare contenuti
-5. Sii amichevole e professionale
-6. Se la domanda riguarda come fare qualcosa specifico in Primo Up, cerca prima nei tutorial
-7. Se la domanda riguarda la migrazione o tempistiche, usa le FAQ e le info pre-migrazione
-8. Se non trovi risposte pertinenti, suggerisci di contattare il supporto
+3. Quando suggerisci contenuti specifici, includi gli ID nel formato:
+   - Tutorial: [LINK:tutorial:id]
+   - Tutorial Medico: [LINK:medico_tutorial:id]
+   - Corso: [LINK:course:id]
+   - FAQ: [LINK:faq:id]
+   - Post/News: [LINK:post:id]
+   - PDF con pagina specifica: [LINK:pdf:theme_id:page_number]
+4. Se trovi informazioni nei CONTENUTI PDF, suggerisci il link al PDF con la pagina specifica
+5. Se la domanda è generica (es. sulla migrazione, supporto, formazione), rispondi usando le informazioni della knowledge base senza necessariamente linkare contenuti
+6. Sii amichevole e professionale
+7. Se la domanda riguarda come fare qualcosa specifico in Primo Up, cerca prima nei tutorial
+8. Se la domanda riguarda la migrazione o tempistiche, usa le FAQ e le info pre-migrazione
+9. Se trovi la risposta nei materiali PDF, indica sempre la pagina specifica
+10. Se non trovi risposte pertinenti, suggerisci di contattare il supporto
 
 FORMATO RISPOSTA:
 Dai una risposta completa e utile. Se ci sono contenuti correlati da consultare, elencali alla fine.`;
 
     console.log("Calling AI gateway...");
+    console.log(`PDF chunks found: ${pdfChunks.length}`);
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
@@ -196,35 +228,52 @@ Dai una risposta completa e utile. Se ci sono contenuti correlati da consultare,
 
     console.log("AI response received:", aiResponse.substring(0, 100));
 
-    // Parse links from AI response
-    const linkPattern = /\[LINK:(tutorial|medico_tutorial|course|faq|post):([^\]]+)\]/g;
-    const links: Array<{ type: string; id: string; title: string }> = [];
+    // Parse links from AI response - including PDF links
+    const linkPattern = /\[LINK:(tutorial|medico_tutorial|course|faq|post|pdf):([^\]]+)\]/g;
+    const links: Array<{ type: string; id: string; title: string; page?: number }> = [];
     let match;
     
     while ((match = linkPattern.exec(aiResponse)) !== null) {
-      const [, type, id] = match;
-      let title = "";
+      const [, type, idPart] = match;
       
-      switch (type) {
-        case "tutorial":
-          title = tutorials.find(t => t.id === id)?.title || "Tutorial";
-          break;
-        case "medico_tutorial":
-          title = medicoTutorials.find(t => t.id === id)?.title || "Tutorial Medico";
-          break;
-        case "course":
-          title = courses.find(c => c.id === id)?.title || "Corso";
-          break;
-        case "faq":
-          title = faqItems.find(f => f.id === id)?.question || "FAQ";
-          break;
-        case "post":
-          title = posts.find(p => p.id === id)?.title || "News";
-          break;
-      }
-      
-      if (title) {
-        links.push({ type, id, title });
+      if (type === "pdf") {
+        // Format: [LINK:pdf:theme_id:page_number]
+        const [themeId, pageStr] = idPart.split(":");
+        const page = parseInt(pageStr) || 1;
+        const theme = themes.find(t => t.id === themeId);
+        const themeTitle = theme ? theme.title : "Materiale Formativo";
+        
+        links.push({
+          type: "pdf",
+          id: themeId,
+          title: `${themeTitle}, pagina ${page}`,
+          page,
+        });
+      } else {
+        let title = "";
+        const id = idPart;
+        
+        switch (type) {
+          case "tutorial":
+            title = tutorials.find(t => t.id === id)?.title || "Tutorial";
+            break;
+          case "medico_tutorial":
+            title = medicoTutorials.find(t => t.id === id)?.title || "Tutorial Medico";
+            break;
+          case "course":
+            title = courses.find(c => c.id === id)?.title || "Corso";
+            break;
+          case "faq":
+            title = faqItems.find(f => f.id === id)?.question || "FAQ";
+            break;
+          case "post":
+            title = posts.find(p => p.id === id)?.title || "News";
+            break;
+        }
+        
+        if (title) {
+          links.push({ type, id, title });
+        }
       }
     }
 
