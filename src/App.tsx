@@ -13,6 +13,7 @@ import EgolessHome from "./pages/EgolessHome";
 import GroupChat from "./pages/GroupChat";
 import Leaderboard from "./pages/Leaderboard";
 import Materials from "./pages/Materials";
+import Guide from "./pages/Guide";
 import RolePlay from "./pages/RolePlay";
 import Install from "./pages/Install";
 import Admin from "./pages/Admin";
@@ -48,6 +49,7 @@ const App = () => (
                 <Route path="/group" element={<GroupChat />} />
                 <Route path="/leaderboard" element={<Leaderboard />} />
                 <Route path="/materials" element={<Materials />} />
+                <Route path="/guide" element={<Guide />} />
                 <Route path="/roleplay" element={<RolePlay />} />
                 <Route path="/quiz/:quizId" element={<QuizPage />} />
                 <Route path="/quiz/:quizId/results" element={<QuizPage />} />
