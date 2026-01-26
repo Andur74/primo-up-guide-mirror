@@ -27,6 +27,26 @@ function toArrayBuffer(u8: Uint8Array): ArrayBuffer {
   return u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength) as ArrayBuffer;
 }
 
+function arrayBufferToBase64Url(buf: ArrayBuffer): string {
+  const bytes = new Uint8Array(buf);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  const base64 = window.btoa(binary);
+  return base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function normalizeBase64Url(str: string): string {
+  return str.trim().replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function getSubscriptionVapidKeyB64(subscription: PushSubscription): string | null {
+  // Not all browsers expose options.applicationServerKey, so we guard.
+  const key = (subscription as unknown as { options?: { applicationServerKey?: ArrayBuffer } })
+    .options?.applicationServerKey;
+  if (!key) return null;
+  return arrayBufferToBase64Url(key);
+}
+
 export function usePushNotifications() {
   const { user } = useAuth();
   const [isSupported, setIsSupported] = useState(false);
@@ -109,31 +129,79 @@ export function usePushNotifications() {
         return false;
       }
 
-      // Get service worker registration
+      // Get service worker registration (ensure we have the latest SW)
       const registration = await navigator.serviceWorker.ready;
+      try {
+        await registration.update();
+      } catch {
+        // ignore
+      }
 
-      // Always re-create the subscription to ensure it's tied to the current VAPID key.
-      // This avoids VapidPkHashMismatch when keys were rotated in the past.
+      const desiredVapidKey = normalizeBase64Url(VAPID_PUBLIC_KEY);
+      const applicationServerKeyBytes: Uint8Array = urlBase64ToUint8Array(desiredVapidKey);
+
+      let subscription: PushSubscription | null = null;
       const existing = await registration.pushManager.getSubscription();
       if (existing) {
-        try {
-          // Best-effort cleanup in DB
-          await supabase.from('push_subscriptions').delete().eq('endpoint', existing.endpoint);
-        } catch {
-          // Ignore
-        }
-        try {
-          await existing.unsubscribe();
-        } catch {
-          // Ignore
+        const existingKey = getSubscriptionVapidKeyB64(existing);
+
+        // If browser exposes the key and it matches, keep the existing subscription.
+        if (existingKey && normalizeBase64Url(existingKey) === desiredVapidKey) {
+          subscription = existing;
+        } else {
+          // Try to fully remove the old subscription (key mismatch)
+          try {
+            await supabase.from('push_subscriptions').delete().eq('endpoint', existing.endpoint);
+          } catch {
+            // ignore
+          }
+
+          let unsubOk = false;
+          try {
+            unsubOk = await existing.unsubscribe();
+          } catch {
+            unsubOk = false;
+          }
+
+          // Verify actually removed
+          const after = await registration.pushManager.getSubscription();
+          if (after) {
+            // Still stuck with the old subscription: on iOS this can happen if the PWA isn't refreshed correctly.
+            await supabase.from('push_subscriptions').delete().eq('endpoint', after.endpoint);
+            setLastError(
+              "Ho rilevato una vecchia subscription push legata a una chiave precedente. Su iPhone: rimuovi l'app dalla Home, riavviala (o chiudi/riapri), poi reinstallala e riattiva le notifiche dall'app installata."
+            );
+            return false;
+          }
+
+          if (!unsubOk) {
+            // Not fatal if it's actually removed, but keep note.
+            console.warn('Push unsubscribe returned false, but subscription appears removed');
+          }
         }
       }
 
-      const applicationServerKey: Uint8Array = urlBase64ToUint8Array(VAPID_PUBLIC_KEY);
-      const subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: toArrayBuffer(applicationServerKey),
-      });
+      if (!subscription) {
+        subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: toArrayBuffer(applicationServerKeyBytes),
+        });
+      }
+
+      // Final safety check (when exposed by browser)
+      const finalKey = getSubscriptionVapidKeyB64(subscription);
+      if (finalKey && normalizeBase64Url(finalKey) !== desiredVapidKey) {
+        await supabase.from('push_subscriptions').delete().eq('endpoint', subscription.endpoint);
+        try {
+          await subscription.unsubscribe();
+        } catch {
+          // ignore
+        }
+        setLastError(
+          'La subscription push risulta ancora legata a una chiave non aggiornata. Rimuovi e reinstalla l’app dalla Home e poi riattiva le notifiche.'
+        );
+        return false;
+      }
 
       // Get subscription details
       const subscriptionJson = subscription.toJSON();
