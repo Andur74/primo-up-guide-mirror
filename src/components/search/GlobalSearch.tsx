@@ -285,19 +285,30 @@ export const GlobalSearch = ({ open, onOpenChange }: GlobalSearchProps) => {
 };
 
 // Trigger button component
-export const GlobalSearchTrigger = () => {
+export const GlobalSearchTrigger = ({ showLabel = false }: { showLabel?: boolean }) => {
   const [open, setOpen] = useState(false);
 
   return (
     <>
-      <Button
-        variant="ghost"
-        size="icon"
-        className="w-11 h-11 rounded-full bg-white hover:bg-white/90 shadow-md"
-        onClick={() => setOpen(true)}
-      >
-        <Search className="h-7 w-7 text-primary" />
-      </Button>
+      {showLabel ? (
+        <Button
+          variant="ghost"
+          className="h-11 px-4 rounded-full bg-white hover:bg-white/90 shadow-md gap-2"
+          onClick={() => setOpen(true)}
+        >
+          <Search className="h-5 w-5 text-primary" />
+          <span className="text-primary font-medium">Cerca con AI</span>
+        </Button>
+      ) : (
+        <Button
+          variant="ghost"
+          size="icon"
+          className="w-11 h-11 rounded-full bg-white hover:bg-white/90 shadow-md"
+          onClick={() => setOpen(true)}
+        >
+          <Search className="h-7 w-7 text-primary" />
+        </Button>
+      )}
       <GlobalSearch open={open} onOpenChange={setOpen} />
     </>
   );
