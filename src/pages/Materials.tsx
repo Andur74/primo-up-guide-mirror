@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { GlobalSearchTrigger } from "@/components/search/GlobalSearch";
 import { 
   BookOpen, 
   ExternalLink, 
@@ -16,8 +15,6 @@ import {
   CheckCircle2,
   Clock
 } from "lucide-react";
-import { format } from "date-fns";
-import { it } from "date-fns/locale";
 
 const MONTH_NAMES: Record<number, string> = {
   1: "Gennaio",
@@ -48,18 +45,13 @@ const Materials = () => {
     <div className="flex flex-col h-full">
       {/* Header */}
       <div className="bg-gradient-to-r from-primary to-secondary px-4 py-6 text-primary-foreground">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold flex items-center gap-2">
-              <BookOpen className="w-6 h-6" />
-              Materiali e Corsi
-            </h1>
-            <p className="text-sm opacity-90 mt-1">
-              Temi mensili e risorse formative Egoless 2026
-            </p>
-          </div>
-          <GlobalSearchTrigger showLabel />
-        </div>
+        <h1 className="text-2xl font-bold flex items-center gap-2">
+          <BookOpen className="w-6 h-6" />
+          Materiali e Corsi
+        </h1>
+        <p className="text-sm opacity-90 mt-1">
+          Temi mensili e risorse formative Egoless 2026
+        </p>
       </div>
 
       <ScrollArea className="flex-1">
