@@ -2,8 +2,9 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 
-// VAPID public key - this should match the one in the edge function
-const VAPID_PUBLIC_KEY = 'BGWKXrI85sNFtU0b-PLPek2HXNpFUpzK_3wpXHKP3dfwqhZ4BiKiOETn0pbFCe1hhdRWNPIwKJ-J3Bym7_fF2Zw';
+// VAPID public key - MUST match the backend VAPID_PUBLIC_KEY exactly
+// NOTE: Keep this in sync with the backend secret to avoid VapidPkHashMismatch
+const VAPID_PUBLIC_KEY = 'BGWKXrl85sNFtU0b-PLPek2HXNpFUpzK_3wpXHKP3dfwqhZ4BiKiOETn0pbFCe1hhdRWNPIwKJ-J3Bym7_fF2Zw';
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -20,6 +21,12 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
   return outputArray;
 }
 
+// Ensure we pass an actual ArrayBuffer (not ArrayBufferLike) to PushManager for TS compatibility
+function toArrayBuffer(u8: Uint8Array): ArrayBuffer {
+  // slice() returns an ArrayBuffer in browsers; we cast for TS which models it as ArrayBufferLike
+  return u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength) as ArrayBuffer;
+}
+
 export function usePushNotifications() {
   const { user } = useAuth();
   const [isSupported, setIsSupported] = useState(false);
@@ -27,6 +34,7 @@ export function usePushNotifications() {
   const [isSubscribedForCurrentUser, setIsSubscribedForCurrentUser] = useState(false);
   const [permission, setPermission] = useState<NotificationPermission>('default');
   const [isLoading, setIsLoading] = useState(true);
+  const [lastError, setLastError] = useState<string | null>(null);
 
   // Check existing subscription - verifies if current user has this subscription
   const checkSubscription = useCallback(async () => {
@@ -90,6 +98,7 @@ export function usePushNotifications() {
 
     try {
       setIsLoading(true);
+      setLastError(null);
       
       // Request notification permission
       const result = await Notification.requestPermission();
@@ -103,17 +112,28 @@ export function usePushNotifications() {
       // Get service worker registration
       const registration = await navigator.serviceWorker.ready;
 
-      // Check for existing subscription
-      let subscription = await registration.pushManager.getSubscription();
-
-      // If no subscription exists, create one
-      if (!subscription) {
-        const applicationServerKey = urlBase64ToUint8Array(VAPID_PUBLIC_KEY);
-        subscription = await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: applicationServerKey.buffer as ArrayBuffer,
-        });
+      // Always re-create the subscription to ensure it's tied to the current VAPID key.
+      // This avoids VapidPkHashMismatch when keys were rotated in the past.
+      const existing = await registration.pushManager.getSubscription();
+      if (existing) {
+        try {
+          // Best-effort cleanup in DB
+          await supabase.from('push_subscriptions').delete().eq('endpoint', existing.endpoint);
+        } catch {
+          // Ignore
+        }
+        try {
+          await existing.unsubscribe();
+        } catch {
+          // Ignore
+        }
       }
+
+      const applicationServerKey: Uint8Array = urlBase64ToUint8Array(VAPID_PUBLIC_KEY);
+      const subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: toArrayBuffer(applicationServerKey),
+      });
 
       // Get subscription details
       const subscriptionJson = subscription.toJSON();
@@ -152,6 +172,17 @@ export function usePushNotifications() {
       return true;
     } catch (error) {
       console.error('Error requesting push permission:', error);
+
+      // Provide a clearer message for iOS Safari limitations
+      const errName = error instanceof DOMException ? error.name : '';
+      const errMsg = error instanceof Error ? error.message : String(error);
+      if (errName === 'NotAllowedError' || /not\s+allowed|not\s+permitted|permission/i.test(errMsg)) {
+        setLastError(
+          'Su iPhone le notifiche push funzionano solo se hai installato l\'app (Aggiungi a Home) e poi attivi le notifiche dall\'app installata.'
+        );
+      } else {
+        setLastError('Impossibile completare l\'attivazione delle notifiche su questo dispositivo/browser.');
+      }
       return false;
     } finally {
       setIsLoading(false);
@@ -223,5 +254,6 @@ export function usePushNotifications() {
     isLoading,
     requestPermission,
     unsubscribe,
+    lastError,
   };
 }
