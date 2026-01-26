@@ -152,7 +152,9 @@ export const GlobalSearch = ({ open, onOpenChange }: GlobalSearchProps) => {
           setPdfViewerOpen(true);
           setIsOpen(false);
         } else {
-          toast.error("PDF non trovato");
+          toast.error("PDF non collegato/indicizzato. In Admin → Egoless → Temi carica il PDF e salva (indicizzazione).", {
+            duration: 6000,
+          });
         }
       } catch (err) {
         console.error("Error fetching PDF:", err);

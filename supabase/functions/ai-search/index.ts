@@ -45,8 +45,8 @@ serve(async (req) => {
         .select("id, theme_id, page_number, text_content")
         .textSearch("text_content", query.split(" ").join(" & "), { type: "websearch", config: "italian" })
         .limit(10),
-      // Get all themes for title lookup
-      supabase.from("egoless_monthly_themes").select("id, title, month_number, year"),
+      // Get all themes for title lookup (and to know if a PDF is actually available)
+      supabase.from("egoless_monthly_themes").select("id, title, month_number, year, pdf_path, materials_url"),
     ]);
 
     // FAQ items for Egoless program - these are static knowledge, no links needed
@@ -161,6 +161,8 @@ ${posts.map(p => `### "${p.title}" [LINK:post:${p.id}]
 ${p.content || 'Nessun contenuto'}`).join('\n\n')}
 `;
 
+    const hasIndexedPdf = pdfChunks.length > 0;
+
     const systemPrompt = `Sei l'assistente AI di Egoless, il programma di formazione commerciale per i Clinic Manager di Denti e Salute.
 Il tuo compito è aiutare gli utenti a trovare informazioni sui materiali formativi, rispondere a domande sui contenuti dei corsi e supportare il loro percorso di apprendimento.
 
@@ -172,6 +174,7 @@ ISTRUZIONI CRITICHE:
 2. Sii conciso ma esaustivo (max 250 parole)
 3. SE TROVI INFORMAZIONI NEI CONTENUTI PDF, USA QUELLI PER RISPONDERE! I PDF contengono i materiali formativi ufficiali.
 4. Quando trovi la risposta in un PDF, indica la pagina con: [LINK:pdf:theme_id:page_number] dove theme_id è l'UUID del tema
+5. Se NON ci sono contenuti PDF nel contesto (nessun PDF indicizzato), NON citare pagine e NON usare link PDF.
 5. Quando suggerisci altri contenuti, usa SOLO questi formati con ID validi già presenti nel contesto:
    - Tutorial: [LINK:tutorial:uuid_reale]
    - Corso: [LINK:course:uuid_reale]
@@ -182,6 +185,9 @@ ISTRUZIONI CRITICHE:
 9. Sii amichevole, motivante e professionale
 10. Se la domanda riguarda tecniche di vendita, comunicazione con il paziente, emozioni, obiezioni - cerca PRIMA nei PDF formativi
 11. Se non trovi risposte nei materiali, suggerisci di consultare il tutor del gruppo
+
+STATO PDF:
+- PDF indicizzati disponibili: ${hasIndexedPdf ? 'SÌ' : 'NO'}
 
 FORMATO RISPOSTA:
 Rispondi direttamente alla domanda usando i contenuti dei materiali formativi. Se ci sono risorse utili da consultare, elencale alla fine con i link corretti.`;
@@ -243,10 +249,14 @@ Rispondi direttamente alla domanda usando i contenuti dei materiali formativi. S
         const parts = idPart.split(":");
         const themeId = parts[0];
         const page = parseInt(parts[1]) || 1;
-        const theme = themes.find(t => t.id === themeId);
-        
-        // Only add PDF link if theme exists
-        if (theme) {
+        const theme = themes.find((t: any) => t.id === themeId);
+
+        // Only add PDF link if theme exists AND a PDF is actually available
+        const materialsUrl = (theme as any)?.materials_url as string | null | undefined;
+        const pdfPath = (theme as any)?.pdf_path as string | null | undefined;
+        const hasPdf = Boolean(pdfPath) || (typeof materialsUrl === 'string' && materialsUrl.toLowerCase().includes('.pdf'));
+
+        if (theme && hasPdf && hasIndexedPdf) {
           links.push({
             type: "pdf",
             id: themeId,
