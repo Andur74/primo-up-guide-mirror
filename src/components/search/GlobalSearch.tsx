@@ -2,7 +2,6 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   CommandDialog,
-  CommandInput,
   CommandList,
 } from "@/components/ui/command";
 import { 
@@ -14,18 +13,21 @@ import {
   Search, 
   Sparkles,
   Loader2,
-  ExternalLink 
+  ExternalLink,
+  FileText
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { DialogTitle } from "@/components/ui/dialog";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
+import { PdfViewer } from "@/components/pdf/PdfViewer";
 
 interface SearchLink {
-  type: "tutorial" | "medico_tutorial" | "course" | "faq" | "post";
+  type: "tutorial" | "medico_tutorial" | "course" | "faq" | "post" | "pdf";
   id: string;
   title: string;
+  page?: number;
 }
 
 interface GlobalSearchProps {
@@ -39,6 +41,7 @@ const typeIcons = {
   course: GraduationCap,
   faq: HelpCircle,
   post: Newspaper,
+  pdf: FileText,
 };
 
 const typeLabels = {
@@ -47,6 +50,7 @@ const typeLabels = {
   course: "Corsi",
   faq: "FAQ",
   post: "News",
+  pdf: "Materiale PDF",
 };
 
 const typeColors = {
@@ -55,6 +59,7 @@ const typeColors = {
   course: "text-green-500",
   faq: "text-amber-500",
   post: "text-pink-500",
+  pdf: "text-red-500",
 };
 
 export const GlobalSearch = ({ open, onOpenChange }: GlobalSearchProps) => {
@@ -64,6 +69,12 @@ export const GlobalSearch = ({ open, onOpenChange }: GlobalSearchProps) => {
   const [aiResponse, setAiResponse] = useState<string | null>(null);
   const [links, setLinks] = useState<SearchLink[]>([]);
   const navigate = useNavigate();
+  
+  // PDF Viewer state
+  const [pdfViewerOpen, setPdfViewerOpen] = useState(false);
+  const [pdfViewerUrl, setPdfViewerUrl] = useState("");
+  const [pdfViewerPage, setPdfViewerPage] = useState(1);
+  const [pdfViewerTitle, setPdfViewerTitle] = useState("");
   
   const isOpen = open ?? internalOpen;
   const setIsOpen = onOpenChange ?? setInternalOpen;
@@ -120,7 +131,36 @@ export const GlobalSearch = ({ open, onOpenChange }: GlobalSearchProps) => {
     }
   };
 
-  const handleLinkClick = (link: SearchLink) => {
+  const handleLinkClick = async (link: SearchLink) => {
+    if (link.type === "pdf") {
+      // Fetch theme to get PDF path
+      try {
+        const { data: theme } = await supabase
+          .from("egoless_monthly_themes")
+          .select("pdf_path, title")
+          .eq("id", link.id)
+          .single();
+        
+        if (theme?.pdf_path) {
+          const { data: urlData } = supabase.storage
+            .from("theme-materials")
+            .getPublicUrl(theme.pdf_path);
+          
+          setPdfViewerUrl(urlData.publicUrl);
+          setPdfViewerPage(link.page || 1);
+          setPdfViewerTitle(link.title);
+          setPdfViewerOpen(true);
+          setIsOpen(false);
+        } else {
+          toast.error("PDF non trovato");
+        }
+      } catch (err) {
+        console.error("Error fetching PDF:", err);
+        toast.error("Errore nel caricamento del PDF");
+      }
+      return;
+    }
+    
     setIsOpen(false);
     
     switch (link.type) {
@@ -143,93 +183,104 @@ export const GlobalSearch = ({ open, onOpenChange }: GlobalSearchProps) => {
   };
 
   return (
-    <CommandDialog open={isOpen} onOpenChange={setIsOpen}>
-      <VisuallyHidden>
-        <DialogTitle>Cerca nell'app con AI</DialogTitle>
-      </VisuallyHidden>
-      <div className="flex items-center border-b px-3 pr-12">
-        <Sparkles className="mr-2 h-4 w-4 shrink-0 text-primary" />
-        <input
-          className="flex h-11 w-full rounded-md bg-transparent py-3 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
-          placeholder="Chiedi all'AI... (es: come creo un appuntamento?)"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={handleKeyDown}
-        />
-        <Button 
-          size="sm" 
-          onClick={handleSearch} 
-          disabled={isLoading || query.trim().length < 2}
-          className="ml-2 shrink-0"
-        >
-          {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-        </Button>
-      </div>
-      <CommandList className="max-h-[400px]">
-        {!aiResponse && !isLoading && (
-          <div className="py-8 text-center text-sm text-muted-foreground">
-            <Sparkles className="h-10 w-10 mx-auto mb-3 text-primary/30" />
-            <p className="font-medium">Assistente AI di Primo Up</p>
-            <p className="mt-1">Scrivi la tua domanda e premi Invio</p>
-            <p className="text-xs mt-2 text-muted-foreground/70">
-              Posso aiutarti a trovare tutorial, corsi, FAQ e informazioni sulla migrazione
-            </p>
-          </div>
-        )}
-
-        {isLoading && (
-          <div className="py-12 text-center">
-            <Loader2 className="h-8 w-8 mx-auto mb-3 animate-spin text-primary" />
-            <p className="text-sm text-muted-foreground">Sto cercando...</p>
-          </div>
-        )}
-
-        {aiResponse && (
-          <div className="p-4 space-y-4">
-            {/* AI Response */}
-            <div className="bg-primary/5 rounded-lg p-4 border border-primary/10">
-              <div className="flex items-start gap-3">
-                <div className="p-2 bg-primary/10 rounded-full shrink-0">
-                  <Sparkles className="h-4 w-4 text-primary" />
-                </div>
-                <p className="text-sm leading-relaxed text-foreground">{aiResponse}</p>
-              </div>
+    <>
+      <CommandDialog open={isOpen} onOpenChange={setIsOpen}>
+        <VisuallyHidden>
+          <DialogTitle>Cerca nell'app con AI</DialogTitle>
+        </VisuallyHidden>
+        <div className="flex items-center border-b px-3 pr-12">
+          <Sparkles className="mr-2 h-4 w-4 shrink-0 text-primary" />
+          <input
+            className="flex h-11 w-full rounded-md bg-transparent py-3 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
+            placeholder="Chiedi all'AI... (es: come creo un appuntamento?)"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={handleKeyDown}
+          />
+          <Button 
+            size="sm" 
+            onClick={handleSearch} 
+            disabled={isLoading || query.trim().length < 2}
+            className="ml-2 shrink-0"
+          >
+            {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+          </Button>
+        </div>
+        <CommandList className="max-h-[400px]">
+          {!aiResponse && !isLoading && (
+            <div className="py-8 text-center text-sm text-muted-foreground">
+              <Sparkles className="h-10 w-10 mx-auto mb-3 text-primary/30" />
+              <p className="font-medium">Assistente AI di Primo Up</p>
+              <p className="mt-1">Scrivi la tua domanda e premi Invio</p>
+              <p className="text-xs mt-2 text-muted-foreground/70">
+                Posso aiutarti a trovare tutorial, corsi, FAQ, PDF formativi e informazioni sulla migrazione
+              </p>
             </div>
+          )}
 
-            {/* Related Links */}
-            {links.length > 0 && (
-              <div className="space-y-2">
-                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide px-1">
-                  Contenuti correlati
-                </p>
-                <div className="space-y-1">
-                  {links.map((link, index) => {
-                    const Icon = typeIcons[link.type];
-                    const colorClass = typeColors[link.type];
-                    const label = typeLabels[link.type];
-                    
-                    return (
-                      <button
-                        key={`${link.type}-${link.id}-${index}`}
-                        onClick={() => handleLinkClick(link)}
-                        className="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-muted transition-colors text-left group"
-                      >
-                        <Icon className={`h-4 w-4 ${colorClass} shrink-0`} />
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium truncate">{link.title}</p>
-                          <p className="text-xs text-muted-foreground">{label}</p>
-                        </div>
-                        <ExternalLink className="h-3 w-3 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
-                      </button>
-                    );
-                  })}
+          {isLoading && (
+            <div className="py-12 text-center">
+              <Loader2 className="h-8 w-8 mx-auto mb-3 animate-spin text-primary" />
+              <p className="text-sm text-muted-foreground">Sto cercando...</p>
+            </div>
+          )}
+
+          {aiResponse && (
+            <div className="p-4 space-y-4">
+              {/* AI Response */}
+              <div className="bg-primary/5 rounded-lg p-4 border border-primary/10">
+                <div className="flex items-start gap-3">
+                  <div className="p-2 bg-primary/10 rounded-full shrink-0">
+                    <Sparkles className="h-4 w-4 text-primary" />
+                  </div>
+                  <p className="text-sm leading-relaxed text-foreground">{aiResponse}</p>
                 </div>
               </div>
-            )}
-          </div>
-        )}
-      </CommandList>
-    </CommandDialog>
+
+              {/* Related Links */}
+              {links.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide px-1">
+                    Contenuti correlati
+                  </p>
+                  <div className="space-y-1">
+                    {links.map((link, index) => {
+                      const Icon = typeIcons[link.type];
+                      const colorClass = typeColors[link.type];
+                      const label = typeLabels[link.type];
+                      
+                      return (
+                        <button
+                          key={`${link.type}-${link.id}-${index}`}
+                          onClick={() => handleLinkClick(link)}
+                          className="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-muted transition-colors text-left group"
+                        >
+                          <Icon className={`h-4 w-4 ${colorClass} shrink-0`} />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium truncate">{link.title}</p>
+                            <p className="text-xs text-muted-foreground">{label}</p>
+                          </div>
+                          <ExternalLink className="h-3 w-3 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </CommandList>
+      </CommandDialog>
+
+      {/* PDF Viewer Modal */}
+      <PdfViewer
+        open={pdfViewerOpen}
+        onOpenChange={setPdfViewerOpen}
+        pdfUrl={pdfViewerUrl}
+        initialPage={pdfViewerPage}
+        title={pdfViewerTitle}
+      />
+    </>
   );
 };
 

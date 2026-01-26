@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -15,7 +16,7 @@ import { useCourses } from "@/hooks/useCourses";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
-import { Plus, Pencil, Trash2, BookOpen, Loader2, FileText, Upload, X } from "lucide-react";
+import { Plus, Pencil, Trash2, BookOpen, Loader2, FileText, Upload, X, Sparkles, CheckCircle } from "lucide-react";
 
 const MONTHS = [
   "Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno",
@@ -34,6 +35,8 @@ const EgolessThemesTab = () => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [isIndexing, setIsIndexing] = useState(false);
+  const [indexingResult, setIndexingResult] = useState<{ pages: number } | null>(null);
   const [existingPdfPath, setExistingPdfPath] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [formData, setFormData] = useState({
@@ -59,6 +62,7 @@ const EgolessThemesTab = () => {
     setEditingId(null);
     setPdfFile(null);
     setExistingPdfPath(null);
+    setIndexingResult(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
@@ -82,7 +86,38 @@ const EgolessThemesTab = () => {
     setEditingId(theme.id);
     setExistingPdfPath((theme as any).pdf_path || null);
     setPdfFile(null);
+    setIndexingResult(null);
     setIsDialogOpen(true);
+  };
+
+  const indexPdf = async (themeId: string, pdfPath: string) => {
+    setIsIndexing(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("process-pdf", {
+        body: { theme_id: themeId, pdf_path: pdfPath },
+      });
+
+      if (error) throw error;
+
+      if (data.success) {
+        setIndexingResult({ pages: data.chunks_created || data.pages_processed });
+        toast({
+          title: "PDF indicizzato",
+          description: `${data.chunks_created || data.pages_processed} pagine pronte per la ricerca AI`,
+        });
+      } else {
+        throw new Error(data.error || "Errore durante l'indicizzazione");
+      }
+    } catch (error) {
+      console.error("PDF indexing error:", error);
+      toast({
+        title: "Errore indicizzazione",
+        description: "Il PDF è stato caricato ma non è stato possibile indicizzarlo per la ricerca AI",
+        variant: "destructive",
+      });
+    } finally {
+      setIsIndexing(false);
+    }
   };
 
   const uploadPdf = async (file: File): Promise<string> => {
@@ -127,6 +162,7 @@ const EgolessThemesTab = () => {
 
     try {
       let pdfPath = existingPdfPath;
+      let shouldIndex = false;
 
       // Upload new PDF if selected
       if (pdfFile) {
@@ -135,6 +171,7 @@ const EgolessThemesTab = () => {
           await deletePdf(existingPdfPath);
         }
         pdfPath = await uploadPdf(pdfFile);
+        shouldIndex = true;
       }
 
       const payload = {
@@ -143,6 +180,8 @@ const EgolessThemesTab = () => {
         materials_url: formData.materials_url || null,
         course_id: formData.course_id || null,
       };
+
+      let themeId = editingId;
 
       if (editingId) {
         // Update with PDF path directly via supabase
@@ -155,12 +194,20 @@ const EgolessThemesTab = () => {
         toast({ title: "Tema aggiornato" });
       } else {
         // Create with PDF path
-        const { error } = await supabase
+        const { data, error } = await supabase
           .from('egoless_monthly_themes')
-          .insert({ ...payload, pdf_path: pdfPath });
+          .insert({ ...payload, pdf_path: pdfPath })
+          .select('id')
+          .single();
         if (error) throw error;
+        themeId = data.id;
         queryClient.invalidateQueries({ queryKey: ['egoless-monthly-themes'] });
         toast({ title: "Tema creato" });
+      }
+
+      // Index PDF for AI search if new PDF was uploaded
+      if (shouldIndex && pdfPath && themeId) {
+        await indexPdf(themeId, pdfPath);
       }
 
       setIsDialogOpen(false);
@@ -444,6 +491,24 @@ const EgolessThemesTab = () => {
                   <FileText className="w-3 h-3" />
                   Visualizza PDF attuale
                 </a>
+              )}
+              {isIndexing && (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                  Indicizzazione per ricerca AI in corso...
+                </div>
+              )}
+              {indexingResult && (
+                <Badge variant="outline" className="text-xs bg-primary/10 text-primary border-primary/20">
+                  <CheckCircle className="w-3 h-3 mr-1" />
+                  {indexingResult.pages} pagine indicizzate per ricerca AI
+                </Badge>
+              )}
+              {pdfFile && !isIndexing && !indexingResult && (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Sparkles className="w-3 h-3" />
+                  Il PDF verrà indicizzato per la ricerca AI
+                </div>
               )}
             </div>
 
