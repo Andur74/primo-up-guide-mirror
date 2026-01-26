@@ -28,7 +28,8 @@ import {
   Trophy,
   Wallet,
   Hash,
-  BarChart3
+  BarChart3,
+  Gift
 } from "lucide-react";
 import {
   useSimulatorContests,
@@ -66,6 +67,9 @@ const EgolessSimulatorTab = () => {
     max_attempts_per_user: 3,
     reward_amount: 100,
     enabled_phase_numbers: [1, 2, 3, 4, 5] as number[],
+    prize_1st: "",
+    prize_2nd: "",
+    prize_3rd: "",
   });
 
   // Track which phase is being edited
@@ -98,6 +102,9 @@ const EgolessSimulatorTab = () => {
         max_attempts_per_user: newContest.max_attempts_per_user,
         reward_amount: newContest.reward_amount,
         enabled_phase_numbers: newContest.enabled_phase_numbers,
+        prize_1st: newContest.prize_1st || undefined,
+        prize_2nd: newContest.prize_2nd || undefined,
+        prize_3rd: newContest.prize_3rd || undefined,
       });
       toast.success("Contest creato in bozza");
       setNewContest({ 
@@ -108,6 +115,9 @@ const EgolessSimulatorTab = () => {
         max_attempts_per_user: 3,
         reward_amount: 100,
         enabled_phase_numbers: [1, 2, 3, 4, 5],
+        prize_1st: "",
+        prize_2nd: "",
+        prize_3rd: "",
       });
     } catch (error) {
       toast.error("Errore nella creazione del contest");
@@ -397,6 +407,36 @@ const EgolessSimulatorTab = () => {
               </Badge>
             )}
 
+            {/* Prizes Section */}
+            {(activeContest.prize_1st || activeContest.prize_2nd || activeContest.prize_3rd) && (
+              <div className="bg-gradient-to-r from-amber-50 to-orange-50 rounded-lg p-4 border border-amber-200">
+                <h4 className="font-semibold flex items-center gap-2 mb-3 text-amber-800">
+                  <Gift className="w-5 h-5" />
+                  Premi in Palio
+                </h4>
+                <div className="space-y-1.5">
+                  {activeContest.prize_1st && (
+                    <div className="flex items-center gap-2 text-sm">
+                      <span className="text-lg">🥇</span>
+                      <span className="font-medium">{activeContest.prize_1st}</span>
+                    </div>
+                  )}
+                  {activeContest.prize_2nd && (
+                    <div className="flex items-center gap-2 text-sm">
+                      <span className="text-lg">🥈</span>
+                      <span className="font-medium">{activeContest.prize_2nd}</span>
+                    </div>
+                  )}
+                  {activeContest.prize_3rd && (
+                    <div className="flex items-center gap-2 text-sm">
+                      <span className="text-lg">🥉</span>
+                      <span className="font-medium">{activeContest.prize_3rd}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
             <Button 
               variant="destructive" 
               onClick={() => handleCloseContest(activeContest)}
@@ -633,6 +673,53 @@ const EgolessSimulatorTab = () => {
                     <p className="text-xs text-muted-foreground">
                       I CM potranno scegliere solo tra queste fasi durante il contest.
                     </p>
+                  </div>
+
+                  {/* Prizes Section */}
+                  <Separator />
+                  <div className="space-y-4">
+                    <h4 className="font-medium flex items-center gap-2">
+                      <Gift className="w-4 h-4 text-amber-500" />
+                      Premi per i Vincitori
+                    </h4>
+                    <p className="text-xs text-muted-foreground">
+                      Opzionale: configura i premi per le prime 3 posizioni in classifica
+                    </p>
+                    <div className="grid gap-3">
+                      <div className="grid gap-2">
+                        <Label htmlFor="prize_1st" className="flex items-center gap-2">
+                          <span className="text-lg">🥇</span> Premio 1° classificato
+                        </Label>
+                        <Input
+                          id="prize_1st"
+                          placeholder="Es. €100 Buono Amazon"
+                          value={newContest.prize_1st}
+                          onChange={(e) => setNewContest(prev => ({ ...prev, prize_1st: e.target.value }))}
+                        />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor="prize_2nd" className="flex items-center gap-2">
+                          <span className="text-lg">🥈</span> Premio 2° classificato
+                        </Label>
+                        <Input
+                          id="prize_2nd"
+                          placeholder="Es. €50 Buono Amazon"
+                          value={newContest.prize_2nd}
+                          onChange={(e) => setNewContest(prev => ({ ...prev, prize_2nd: e.target.value }))}
+                        />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor="prize_3rd" className="flex items-center gap-2">
+                          <span className="text-lg">🥉</span> Premio 3° classificato
+                        </Label>
+                        <Input
+                          id="prize_3rd"
+                          placeholder="Es. €25 Buono Amazon"
+                          value={newContest.prize_3rd}
+                          onChange={(e) => setNewContest(prev => ({ ...prev, prize_3rd: e.target.value }))}
+                        />
+                      </div>
+                    </div>
                   </div>
                 </div>
 

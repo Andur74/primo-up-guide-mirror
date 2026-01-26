@@ -20,6 +20,9 @@ export interface SimulatorContest {
   created_by: string | null;
   created_at: string;
   updated_at: string;
+  prize_1st: string | null;
+  prize_2nd: string | null;
+  prize_3rd: string | null;
 }
 
 // Global phase (shared across all contests)
@@ -216,6 +219,9 @@ export const useCreateContest = () => {
       max_attempts_per_user?: number;
       reward_amount?: number;
       enabled_phase_numbers?: number[];
+      prize_1st?: string;
+      prize_2nd?: string;
+      prize_3rd?: string;
     }) => {
       const { data: contest, error } = await supabase
         .from("egoless_simulator_contests")
@@ -227,6 +233,9 @@ export const useCreateContest = () => {
           max_attempts_per_user: data.max_attempts_per_user || 3,
           reward_amount: data.reward_amount || 100,
           enabled_phase_numbers: data.enabled_phase_numbers || [1, 2, 3, 4, 5],
+          prize_1st: data.prize_1st || null,
+          prize_2nd: data.prize_2nd || null,
+          prize_3rd: data.prize_3rd || null,
           status: "draft",
           created_by: user?.id,
         } as any)

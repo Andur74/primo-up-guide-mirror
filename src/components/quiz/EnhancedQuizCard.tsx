@@ -3,10 +3,11 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useActiveQuiz, useUserQuizAttempt } from "@/hooks/useQuiz";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { useActiveQuiz, useUserQuizAttempt, useCurrentMonthQuizPrizes } from "@/hooks/useQuiz";
 import CircularCountdown from "./CircularCountdown";
 import { triggerCelebration } from "@/components/ui/Celebration";
-import { Brain, CheckCircle, ArrowRight, Sparkles, Trophy } from "lucide-react";
+import { Brain, CheckCircle, ArrowRight, Sparkles, Trophy, Gift } from "lucide-react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { useEffect, useState } from "react";
@@ -14,7 +15,10 @@ import { useEffect, useState } from "react";
 const EnhancedQuizCard = () => {
   const { data: quiz, isLoading } = useActiveQuiz();
   const { data: attempt } = useUserQuizAttempt(quiz?.id);
+  const { data: monthlyPrizes } = useCurrentMonthQuizPrizes();
   const [showCelebration, setShowCelebration] = useState(false);
+
+  const hasPrizes = !!(monthlyPrizes?.prize_1st || monthlyPrizes?.prize_2nd || monthlyPrizes?.prize_3rd);
 
   const hasCompleted = !!attempt?.completed_at;
   const hasStarted = !!attempt && !attempt.completed_at;
@@ -78,6 +82,49 @@ const EnhancedQuizCard = () => {
               <p className="text-lg font-bold text-accent">{score}</p>
               <p className="text-[10px] text-muted-foreground">punti</p>
             </div>
+          ) : hasPrizes ? (
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <motion.div
+                    animate={{ scale: [1, 1.08, 1] }}
+                    transition={{ repeat: Infinity, duration: 1.5 }}
+                    className="flex-shrink-0 cursor-pointer"
+                  >
+                    <Badge className="bg-gradient-to-r from-amber-400 to-orange-500 text-white border-0 text-[10px] px-2">
+                      <Gift className="w-2.5 h-2.5 mr-0.5" />
+                      Premi!
+                    </Badge>
+                  </motion.div>
+                </TooltipTrigger>
+                <TooltipContent side="left" className="p-3 max-w-[200px]">
+                  <div className="space-y-1.5">
+                    <p className="font-semibold text-xs flex items-center gap-1">
+                      <Trophy className="w-3 h-3 text-amber-500" />
+                      Premi del mese
+                    </p>
+                    {monthlyPrizes.prize_1st && (
+                      <div className="flex items-center gap-1.5 text-xs">
+                        <span>🥇</span>
+                        <span>{monthlyPrizes.prize_1st}</span>
+                      </div>
+                    )}
+                    {monthlyPrizes.prize_2nd && (
+                      <div className="flex items-center gap-1.5 text-xs">
+                        <span>🥈</span>
+                        <span>{monthlyPrizes.prize_2nd}</span>
+                      </div>
+                    )}
+                    {monthlyPrizes.prize_3rd && (
+                      <div className="flex items-center gap-1.5 text-xs">
+                        <span>🥉</span>
+                        <span>{monthlyPrizes.prize_3rd}</span>
+                      </div>
+                    )}
+                  </div>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
           ) : (
             <motion.div
               animate={{ scale: [1, 1.05, 1] }}
