@@ -49,72 +49,60 @@ serve(async (req) => {
       supabase.from("egoless_monthly_themes").select("id, title, month_number, year"),
     ]);
 
-    // Extended FAQ items with all migration info
+    // FAQ items for Egoless program
     const faqItems = [
-      { id: "faq-1", question: "Cosa devo fare entro le 17:00 del giorno prima?", answer: "Entro le ore 17:00 del giorno precedente alla migrazione, assicurati di completare tutti gli inserimenti su Dentalware. L'estrazione dei dati avviene proprio in quel momento." },
-      { id: "faq-2", question: "Cosa succede se ho urgenze dopo le 17:00?", answer: "Se per necessità urgenti devi inserire qualcosa dopo le 17:00, potrai reinserirlo il giorno successivo direttamente su Primo Up." },
-      { id: "faq-3", question: "Quando troverò Primo Up attivo?", answer: "La mattina della data di migrazione indicata, Primo Up sarà già attivo e funzionante. Il passaggio è immediato." },
-      { id: "faq-4", question: "Potrò ancora consultare Dentalware?", answer: "Sì, Dentalware resterà disponibile in modalità consultazione per un periodo di tempo." },
-      { id: "faq-5", question: "Quando riceverò la formazione?", answer: "Le date della formazione verranno comunicate entro 2 settimane dalla data prevista di migrazione." },
-      { id: "faq-6", question: "A chi mi rivolgo se ho dubbi?", answer: "Per qualsiasi dubbio, puoi rivolgerti al tuo referente di zona o contattare il team di supporto Primo Caredent." },
-      { id: "faq-7", question: "Come faccio il login a Primo Up?", answer: "Per accedere a Primo Up utilizza le credenziali che ti sono state fornite via email. Il primo accesso richiede il cambio password obbligatorio." },
-      { id: "faq-8", question: "Ho dimenticato la password, cosa faccio?", answer: "Puoi reimpostare la password dalla schermata di login cliccando su 'Password dimenticata' oppure contattando il supporto." },
-      { id: "faq-9", question: "Cosa viene migrato da Dentalware?", answer: "Vengono migrati i dati anagrafici dei pazienti, lo storico degli appuntamenti, i piani di trattamento e le informazioni cliniche principali." },
-      { id: "faq-10", question: "Quanto dura la formazione?", answer: "La formazione dura generalmente mezza giornata e copre tutte le funzionalità principali di Primo Up per il tuo ruolo." },
+      { id: "faq-1", question: "Cos'è il programma Egoless?", answer: "Egoless è un programma di formazione commerciale di 5 mesi (febbraio-giugno) dedicato ai Clinic Manager, focalizzato su tecniche di vendita etica e miglioramento delle performance." },
+      { id: "faq-2", question: "Quali sono gli obiettivi del programma?", answer: "Gli obiettivi principali sono aumentare il Ticket Medio Accettato e la percentuale di PV Accettati, attraverso tecniche di comunicazione e gestione del paziente." },
+      { id: "faq-3", question: "Come funzionano i quiz settimanali?", answer: "Ogni settimana viene pubblicato un quiz sul tema del mese. Hai tempo limitato per rispondere e i migliori punteggi entrano in classifica con premi mensili." },
+      { id: "faq-4", question: "Cosa sono le sessioni di Role Play?", answer: "Sono incontri periodici con il tutor del tuo gruppo dove si praticano scenari di vendita reali, con feedback personalizzato." },
+      { id: "faq-5", question: "Come accedo ai materiali formativi?", answer: "Dalla sezione Materiali puoi trovare tutti i PDF, corsi e risorse del tema del mese corrente e dei mesi precedenti." },
+      { id: "faq-6", question: "Come funziona il simulatore?", answer: "Il simulatore AI ti permette di esercitarti in conversazioni di vendita con un paziente virtuale, ricevendo feedback immediato." },
+      { id: "faq-7", question: "Come viene calcolata la classifica?", answer: "La classifica si basa sui punti ottenuti nei quiz settimanali, con bonus per velocità e precisione nelle risposte." },
+      { id: "faq-8", question: "Chi è il mio tutor?", answer: "Ogni gruppo ha un tutor assegnato che gestisce le sessioni di role play e fornisce supporto durante il programma." },
     ];
 
-    // Static knowledge base with page content
+    // Static knowledge base for Egoless
     const staticKnowledge = `
-## INFORMAZIONI PRE-MIGRAZIONE
-Prima della migrazione a Primo Up è fondamentale:
-1. Completare TUTTI gli inserimenti su Dentalware entro le 17:00 del giorno precedente
-2. Verificare che tutti gli appuntamenti siano correttamente registrati
-3. Controllare che i dati anagrafici dei pazienti siano aggiornati
-4. Assicurarsi che i piani di trattamento in corso siano completati o documentati
-5. Fare un backup mentale delle procedure urgenti in corso
+## PROGRAMMA EGOLESS 2026
+Egoless è un programma di formazione commerciale della durata di 5 mesi (febbraio-giugno 2026) dedicato ai Clinic Manager delle cliniche Denti e Salute.
 
-## SUPPORTO E ASSISTENZA
-Per ricevere assistenza su Primo Up:
-- Ticket di supporto: accessibile dalla sezione Supporto dell'app
-- Email: supporto dedicato per problemi tecnici
-- Referente di zona: per questioni operative
-- Formatori: durante e dopo le sessioni di training
+### OBIETTIVI
+- Aumentare il Ticket Medio Accettato
+- Migliorare la percentuale di Preventivi Accettati (PV%)
+- Sviluppare competenze di vendita etica
+- Migliorare la comunicazione con il paziente
 
-Tipologie di problemi gestiti:
-- Problemi di accesso e credenziali
-- Errori nel gestionale
-- Dubbi sulle procedure
-- Richieste di formazione aggiuntiva
-- Segnalazione bug
+### STRUTTURA MENSILE
+Ogni mese ha un tema specifico con:
+- Materiali formativi (PDF, corsi)
+- Quiz settimanali
+- Sessioni di role play con tutor
+- Obiettivi KPI da raggiungere
 
-## FORMAZIONE
-La formazione su Primo Up include:
-- Sessione iniziale obbligatoria (mezza giornata)
-- Tutorial video disponibili nell'app
-- Corsi specifici per ruolo (ASO, Reception, Medici, CM)
-- Supporto post-formazione
+### QUIZ E CLASSIFICHE
+- Quiz settimanali sul tema del mese
+- Tempo limitato per rispondere
+- Classifica mensile con premi
+- Punti basati su correttezza e velocità
 
-Argomenti trattati:
-- Gestione agenda e appuntamenti
-- Anagrafica pazienti
-- Piani di trattamento
-- Fatturazione e pagamenti
-- Gestione documenti
+### SIMULATORE AI
+Il simulatore ti permette di:
+- Esercitarti con un paziente virtuale
+- Ricevere feedback immediato
+- Migliorare le tecniche di comunicazione
+- Prepararti per situazioni reali
 
-## RUOLI E FUNZIONALITÀ
-- ASO (Assistente Studio Odontoiatrico): gestione clinica, supporto al medico, documentazione
-- REC (Reception): accoglienza, gestione agenda, anagrafica pazienti, incassi
-- CM (Clinic Manager): supervisione, reportistica, gestione team
-- Medici: cartella clinica, piani di trattamento, prescrizioni
+### ROLE PLAY
+- Sessioni periodiche con il tutor
+- Pratica di scenari reali
+- Feedback personalizzato
+- Miglioramento continuo
 
-## PRIMO UP - CARATTERISTICHE PRINCIPALI
-Primo Up è il nuovo gestionale per le cliniche dentali che sostituisce Dentalware. Offre:
-- Interfaccia moderna e intuitiva
-- Accesso da qualsiasi dispositivo
-- Sincronizzazione in tempo reale
-- Gestione completa della clinica
-- Reportistica avanzata
-- Integrazione con sistemi di pagamento
+### GRUPPI E TUTOR
+- Ogni clinica appartiene a un gruppo
+- Ogni gruppo ha un tutor assegnato
+- Chat di gruppo per condividere esperienze
+- Supporto durante tutto il programma
 `;
 
     // Build context for AI
@@ -125,65 +113,61 @@ Primo Up è il nuovo gestionale per le cliniche dentali che sostituisce Dentalwa
     const pdfChunks = pdfChunksRes.data || [];
     const themes = themesRes.data || [];
 
-    // Build PDF context with theme titles
+    // Build PDF context with theme titles - prioritize PDF content
     const pdfContext = pdfChunks.length > 0 ? `
-## CONTENUTI DAI MATERIALI PDF FORMATIVI
+## CONTENUTI DAI MATERIALI PDF FORMATIVI (PRIORITÀ ALTA)
+Questi contenuti provengono direttamente dai materiali formativi caricati. USA QUESTI CONTENUTI PER RISPONDERE!
+
 ${pdfChunks.map(chunk => {
   const theme = themes.find(t => t.id === chunk.theme_id);
   const themeTitle = theme ? `${theme.title} (${['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'][theme.month_number - 1]} ${theme.year})` : 'Materiale Formativo';
   return `### ${themeTitle} - Pagina ${chunk.page_number} [PDF:${chunk.theme_id}:${chunk.page_number}]
-${chunk.text_content.substring(0, 1000)}${chunk.text_content.length > 1000 ? '...' : ''}`;
+${chunk.text_content.substring(0, 1500)}${chunk.text_content.length > 1500 ? '...' : ''}`;
 }).join('\n\n')}
 ` : '';
 
     const contentContext = `
-${staticKnowledge}
-
 ${pdfContext}
 
-## TUTORIAL DISPONIBILI (per Reception/ASO)
-${tutorials.map(t => `- "${t.title}" (categoria: ${t.category || 'Generale'}) [ID: ${t.id}]`).join('\n')}
+${staticKnowledge}
 
-## TUTORIAL MEDICI
-${medicoTutorials.map(t => `- "${t.title}" (categoria: ${t.category || 'Generale'}) [ID: ${t.id}]`).join('\n')}
-
-## CORSI FORMATIVI
+## CORSI FORMATIVI DISPONIBILI
 ${courses.map(c => `- "${c.title}": ${c.description || 'Corso formativo'} [ID: ${c.id}]`).join('\n')}
 
-## FAQ FREQUENTI
+## TUTORIAL VIDEO
+${tutorials.map(t => `- "${t.title}" (categoria: ${t.category || 'Generale'}) [ID: ${t.id}]`).join('\n')}
+
+## FAQ PROGRAMMA EGOLESS
 ${faqItems.map(f => `- Domanda: "${f.question}" → Risposta: ${f.answer} [ID: ${f.id}]`).join('\n')}
 
-## NEWS E COMUNICAZIONI (contenuto completo)
+## NEWS E COMUNICAZIONI
 ${posts.map(p => `### "${p.title}" [ID: ${p.id}]
 ${p.content || 'Nessun contenuto'}`).join('\n\n')}
 `;
 
-    const systemPrompt = `Sei l'assistente virtuale di Primo Up, il nuovo gestionale per le cliniche dentali di Denti e Salute.
-Il tuo compito è aiutare gli utenti a trovare informazioni, tutorial, corsi e risposte alle loro domande.
+    const systemPrompt = `Sei l'assistente AI di Egoless, il programma di formazione commerciale per i Clinic Manager di Denti e Salute.
+Il tuo compito è aiutare gli utenti a trovare informazioni sui materiali formativi, rispondere a domande sui contenuti dei corsi e supportare il loro percorso di apprendimento.
 
 HAI ACCESSO A TUTTE QUESTE INFORMAZIONI:
 ${contentContext}
 
-ISTRUZIONI:
+ISTRUZIONI CRITICHE:
 1. Rispondi SEMPRE in italiano
-2. Sii conciso ma utile (max 200 parole)
-3. Quando suggerisci contenuti specifici, includi gli ID nel formato:
+2. Sii conciso ma esaustivo (max 250 parole)
+3. SE TROVI INFORMAZIONI NEI CONTENUTI PDF, USA QUELLI PER RISPONDERE! I PDF contengono i materiali formativi ufficiali.
+4. Quando trovi la risposta in un PDF, indica sempre la pagina specifica con: [LINK:pdf:theme_id:page_number]
+5. Quando suggerisci altri contenuti, usa i formati:
    - Tutorial: [LINK:tutorial:id]
-   - Tutorial Medico: [LINK:medico_tutorial:id]
    - Corso: [LINK:course:id]
    - FAQ: [LINK:faq:id]
    - Post/News: [LINK:post:id]
-   - PDF con pagina specifica: [LINK:pdf:theme_id:page_number]
-4. Se trovi informazioni nei CONTENUTI PDF, suggerisci il link al PDF con la pagina specifica
-5. Se la domanda è generica (es. sulla migrazione, supporto, formazione), rispondi usando le informazioni della knowledge base senza necessariamente linkare contenuti
-6. Sii amichevole e professionale
-7. Se la domanda riguarda come fare qualcosa specifico in Primo Up, cerca prima nei tutorial
-8. Se la domanda riguarda la migrazione o tempistiche, usa le FAQ e le info pre-migrazione
-9. Se trovi la risposta nei materiali PDF, indica sempre la pagina specifica
-10. Se non trovi risposte pertinenti, suggerisci di contattare il supporto
+6. NON parlare MAI di "Primo Up", "Dentalware", "migrazione" o "gestionale" - questo è un programma di FORMAZIONE COMMERCIALE
+7. Sii amichevole, motivante e professionale
+8. Se la domanda riguarda tecniche di vendita, comunicazione con il paziente, emozioni, obiezioni - cerca PRIMA nei PDF formativi
+9. Se non trovi risposte nei materiali, suggerisci di consultare il tutor del gruppo
 
 FORMATO RISPOSTA:
-Dai una risposta completa e utile. Se ci sono contenuti correlati da consultare, elencali alla fine.`;
+Rispondi direttamente alla domanda usando i contenuti dei materiali formativi. Se ci sono risorse utili da consultare, elencale alla fine.`;
 
     console.log("Calling AI gateway...");
     console.log(`PDF chunks found: ${pdfChunks.length}`);
