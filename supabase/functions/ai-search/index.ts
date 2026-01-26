@@ -33,12 +33,76 @@ serve(async (req) => {
 
     console.log("Searching for:", query);
 
-    // Fetch all content from database including PDF chunks (themes and courses)
-    const [tutorialsRes, medicoTutorialsRes, coursesRes, postsRes, pdfChunksRes, coursePdfChunksRes, themesRes] = await Promise.all([
-      supabase.from("videos").select("id, title, category").eq("type", "tutorial").limit(50),
-      supabase.from("videos").select("id, title, category").eq("type", "medico_tutorial").limit(50),
-      supabase.from("courses").select("id, title, description, url").eq("is_published", true).limit(30),
-      supabase.from("posts").select("id, title, content").eq("is_published", true).limit(20),
+    // Tokenize query for simple relevance filtering (avoid passing the whole catalog to the model)
+    const tokens = query
+      .toLowerCase()
+      .split(/\s+/)
+      .map((t: string) => t.replace(/[^0-9a-zàèéìòù]/gi, ""))
+      .filter((t: string) => t.length >= 3)
+      .slice(0, 4);
+
+    const buildOrFilter = (fields: string[]) => {
+      if (tokens.length === 0) return null;
+      return tokens
+        .flatMap((t: string) => fields.map((f) => `${f}.ilike.%${t}%`))
+        .join(",");
+    };
+
+    // Fetch relevant content from database including PDF chunks (themes and courses)
+    const tutorialsQuery = (() => {
+      let q = supabase
+        .from("videos")
+        .select("id, title, category, video_url")
+        .eq("type", "tutorial");
+      const orFilter = buildOrFilter(["title", "category"]);
+      if (orFilter) q = q.or(orFilter);
+      return q.limit(30);
+    })();
+
+    const medicoTutorialsQuery = (() => {
+      let q = supabase
+        .from("videos")
+        .select("id, title, category, video_url")
+        .eq("type", "medico_tutorial");
+      const orFilter = buildOrFilter(["title", "category"]);
+      if (orFilter) q = q.or(orFilter);
+      return q.limit(30);
+    })();
+
+    const coursesQuery = (() => {
+      let q = supabase
+        .from("courses")
+        .select("id, title, description, url")
+        .eq("is_published", true);
+      const orFilter = buildOrFilter(["title", "description"]);
+      if (orFilter) q = q.or(orFilter);
+      return q.limit(20);
+    })();
+
+    const postsQuery = (() => {
+      let q = supabase
+        .from("posts")
+        .select("id, title, content")
+        .eq("is_published", true);
+      const orFilter = buildOrFilter(["title", "content"]);
+      if (orFilter) q = q.or(orFilter);
+      return q.limit(15);
+    })();
+
+    const manualCourseQuery = supabase
+      .from("courses")
+      .select("id, title, description, url")
+      .eq("is_published", true)
+      .ilike("title", "%Manuale Egoless%")
+      .limit(1)
+      .maybeSingle();
+
+    const [tutorialsRes, medicoTutorialsRes, coursesRes, postsRes, manualCourseRes, pdfChunksRes, coursePdfChunksRes, themesRes] = await Promise.all([
+      tutorialsQuery,
+      medicoTutorialsQuery,
+      coursesQuery,
+      postsQuery,
+      manualCourseQuery,
       // Search theme PDF chunks using full-text search with Italian configuration
       supabase
         .from("pdf_chunks")
@@ -131,7 +195,12 @@ Il simulatore ti permette di:
     // Build context for AI
     const tutorials = tutorialsRes.data || [];
     const medicoTutorials = medicoTutorialsRes.data || [];
-    const courses = coursesRes.data || [];
+
+    // Merge in Manuale Egoless as a "pinned" resource when available
+    const courses = (coursesRes.data || []) as any[];
+    if (manualCourseRes.data && !courses.some((c) => c.id === manualCourseRes.data!.id)) {
+      courses.unshift(manualCourseRes.data);
+    }
     const posts = postsRes.data || [];
     const pdfChunks = pdfChunksRes.data || [];
     const coursePdfChunks = coursePdfChunksRes.data || [];
@@ -209,6 +278,8 @@ ISTRUZIONI CRITICHE:
 11. Sii amichevole, motivante e professionale
 12. Se la domanda riguarda tecniche di vendita, comunicazione con il paziente, emozioni, obiezioni - cerca PRIMA nei PDF formativi
 13. Se non trovi risposte nei materiali, suggerisci di consultare il tutor del gruppo
+14. Suggerisci AL MASSIMO 2 contenuti correlati e SOLO se chiaramente pertinenti alla domanda. Se non sei sicuro, NON suggerire link.
+15. Evita contenuti generici: non proporre corsi che non contengono parole della domanda nel titolo, a meno che non sia il "Manuale Egoless".
 
 STATO PDF:
 - PDF temi indicizzati: ${hasIndexedThemePdf ? 'SÌ' : 'NO'}
@@ -263,7 +334,7 @@ Rispondi direttamente alla domanda usando i contenuti dei materiali formativi. S
     // Parse links from AI response - including PDF links (theme and course)
     // Only accept valid link types (no faq)
     const linkPattern = /\[LINK:(tutorial|medico_tutorial|course|post|pdf|coursepdf):([^\]]+)\]/g;
-    const links: Array<{ type: string; id: string; title: string; page?: number }> = [];
+    const links: Array<{ type: string; id: string; title: string; page?: number; url?: string; video_url?: string; category?: string | null }> = [];
     let match;
     
     while ((match = linkPattern.exec(aiResponse)) !== null) {
@@ -315,6 +386,8 @@ Rispondi direttamente alla domanda usando i contenuti dei materiali formativi. S
             if (tutorial) {
               title = tutorial.title;
               valid = true;
+              // Pass video_url + category to the client so click can open immediately
+              links.push({ type, id, title, video_url: (tutorial as any).video_url, category: (tutorial as any).category ?? null });
             }
             break;
           case "medico_tutorial":
@@ -322,6 +395,7 @@ Rispondi direttamente alla domanda usando i contenuti dei materiali formativi. S
             if (medicoTut) {
               title = medicoTut.title;
               valid = true;
+              links.push({ type, id, title, video_url: (medicoTut as any).video_url, category: (medicoTut as any).category ?? null });
             }
             break;
           case "course":
@@ -329,6 +403,7 @@ Rispondi direttamente alla domanda usando i contenuti dei materiali formativi. S
             if (course) {
               title = course.title;
               valid = true;
+              links.push({ type, id, title, url: (course as any).url });
             }
             break;
           case "post":
@@ -339,9 +414,10 @@ Rispondi direttamente alla domanda usando i contenuti dei materiali formativi. S
             }
             break;
         }
-        
-        // Only add link if we found a valid matching resource
-        if (valid && title) {
+
+        // For tutorial/course we already pushed the enriched link above.
+        // For post, add a simple link.
+        if (type === "post" && valid && title) {
           links.push({ type, id, title });
         }
       }
