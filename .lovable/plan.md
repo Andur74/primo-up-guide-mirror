@@ -1,181 +1,212 @@
 
-
-# Piano: Configurazione e Comunicazione Premi Contest (Top 3)
+# Piano: Ricerca Semantica nei PDF con Navigazione alla Pagina
 
 ## Obiettivo
-Permettere agli admin di definire e comunicare i premi per le prime 3 posizioni (1°, 2°, 3° classificato) sia per i **Contest Simulator** che per i **Contest Quiz mensili**. I banner già presenti mostreranno automaticamente le informazioni sui premi quando un contest è attivo.
+Permettere agli utenti di cercare contenuti all'interno dei PDF caricati nella sezione Materiali, con l'AI che capisce il contesto della domanda e porta direttamente alla pagina esatta del PDF che contiene l'informazione.
 
 ---
 
-## Panoramica della Soluzione
+## Come Funzionerà
 
 ```text
-┌─────────────────────────────────────────────────────────────────┐
-│                      ADMIN PANEL                                │
-│  ┌───────────────────┐    ┌───────────────────────────────────┐ │
-│  │ Contest Simulator │    │ Quiz (mensile/settimanale)        │ │
-│  │ • Premio 1° posto │    │ • Premio 1° classifica mensile    │ │
-│  │ • Premio 2° posto │    │ • Premio 2° posto                 │ │
-│  │ • Premio 3° posto │    │ • Premio 3° posto                 │ │
-│  └─────────┬─────────┘    └─────────────────┬─────────────────┘ │
-└────────────┼────────────────────────────────┼───────────────────┘
-             │                                │
-             ▼                                ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                     BANNER DINAMICI                             │
-│  ┌───────────────────┐    ┌───────────────────────────────────┐ │
-│  │ SimulatorBanner   │    │ EnhancedQuizCard                  │ │
-│  │ "🥇 €100 Amazon"  │    │ "🥇 Premio del mese!"             │ │
-│  │ "🥈 €50 Amazon"   │    │                                   │ │
-│  │ "🥉 €25 Amazon"   │    │                                   │ │
-│  └───────────────────┘    └───────────────────────────────────┘ │
-└─────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────┐
+│                       FLUSSO UTENTE                              │
+│                                                                  │
+│  1. Utente apre la Ricerca AI (Cmd+K o icona lente)             │
+│                                                                  │
+│  2. Scrive: "Come gestisco un appuntamento urgente?"            │
+│                                                                  │
+│  3. L'AI risponde con:                                          │
+│     - Spiegazione testuale                                      │
+│     - Link "Manuale Operativo, pagina 23"                       │
+│                                                                  │
+│  4. Click sul link → Si apre il PDF viewer                      │
+│     direttamente a pagina 23                                    │
+└──────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## Fase 1: Schema Database
-
-### 1.1 Aggiungere colonne premi a `egoless_simulator_contests`
-
-Nuove colonne per memorizzare i premi per le prime 3 posizioni:
-
-| Colonna | Tipo | Default | Descrizione |
-|---------|------|---------|-------------|
-| `prize_1st` | TEXT | NULL | Descrizione premio 1° classificato (es. "€100 Buono Amazon") |
-| `prize_2nd` | TEXT | NULL | Descrizione premio 2° classificato |
-| `prize_3rd` | TEXT | NULL | Descrizione premio 3° classificato |
-
-### 1.2 Creare tabella `egoless_quiz_monthly_prizes`
-
-Per i quiz mensili, i premi sono associati a mese/anno piuttosto che a un singolo quiz:
-
-| Colonna | Tipo | Default | Descrizione |
-|---------|------|---------|-------------|
-| `id` | UUID | gen_random_uuid() | Primary key |
-| `month_number` | INTEGER | NOT NULL | Mese (1-12) |
-| `year` | INTEGER | 2026 | Anno |
-| `prize_1st` | TEXT | NULL | Premio 1° classificato mensile |
-| `prize_2nd` | TEXT | NULL | Premio 2° classificato |
-| `prize_3rd` | TEXT | NULL | Premio 3° classificato |
-| `is_active` | BOOLEAN | true | Se mostrare i premi |
-| `created_at` | TIMESTAMPTZ | now() | |
-| `updated_at` | TIMESTAMPTZ | now() | |
-
-Vincolo UNIQUE su `(month_number, year)`.
-
----
-
-## Fase 2: Admin UI - Contest Simulator
-
-### 2.1 Form di creazione/modifica contest
-
-Nel file `src/components/admin/egoless/EgolessSimulatorTab.tsx`:
-
-- Aggiungere 3 campi di input nella sezione "Nuovo Contest":
-  - **Premio 1° classificato** (input text, placeholder: "Es. €100 Buono Amazon")
-  - **Premio 2° classificato** (input text)
-  - **Premio 3° classificato** (input text)
-
-- Posizionamento: sotto i campi esistenti (reward_amount, max_attempts)
-
-### 2.2 Visualizzazione nel Contest Attivo
-
-Nella card "Contest Attivo" già presente, aggiungere una sezione "Premi" che mostra:
-- 🥇 Premio 1° posto
-- 🥈 Premio 2° posto  
-- 🥉 Premio 3° posto
-
----
-
-## Fase 3: Admin UI - Quiz Mensili
-
-### 3.1 Nuova sezione "Premi Mensili" in EgolessQuizTab
-
-Aggiungere una card o una tab secondaria per configurare i premi per ogni mese:
-
-- Selettore mese/anno
-- 3 campi input per i premi (1°, 2°, 3°)
-- Pulsante "Salva Premi Mese"
-
-### 3.2 Hook per gestione premi quiz
-
-Creare funzioni in `useQuiz.ts`:
-- `useMonthlyQuizPrizes(month, year)` - legge i premi del mese
-- `useUpsertMonthlyQuizPrizes()` - salva/aggiorna i premi
-
----
-
-## Fase 4: Banner Dinamici - Comunicazione ai CM
-
-### 4.1 SimulatorBanner
-
-Modificare `src/components/home/SimulatorBanner.tsx`:
-
-- Recuperare i premi dal contest attivo (`activeContest.prize_1st`, etc.)
-- Se i premi sono configurati, mostrare una sezione compatta:
+## Architettura Tecnica
 
 ```text
-┌─────────────────────────────┐
-│ 🏆 PREMI IN PALIO           │
-│ 🥇 €100 Amazon              │
-│ 🥈 €50 Amazon               │
-│ 🥉 €25 Amazon               │
-└─────────────────────────────┘
+                   UPLOAD PDF                    RICERCA
+                       │                            │
+                       ▼                            ▼
+┌─────────────────────────────────┐    ┌─────────────────────────┐
+│     Admin carica PDF tema       │    │   Utente fa domanda     │
+│   (EgolessThemesTab.tsx)        │    │   (GlobalSearch)        │
+└────────────────┬────────────────┘    └────────────┬────────────┘
+                 │                                  │
+                 ▼                                  ▼
+┌─────────────────────────────────┐    ┌─────────────────────────┐
+│   Edge Function: process-pdf   │    │  Edge Function:         │
+│   - Estrae testo pagina per    │    │  ai-search (aggiornata) │
+│     pagina con pdf.js          │    │  - Include chunks PDF   │
+│   - Salva in pdf_chunks        │    │    nel contesto AI      │
+└────────────────┬────────────────┘    └────────────┬────────────┘
+                 │                                  │
+                 ▼                                  ▼
+┌─────────────────────────────────┐    ┌─────────────────────────┐
+│   Tabella: pdf_chunks          │    │   Risposta con link:    │
+│   - theme_id (FK)              │    │   [LINK:pdf:id:pagina]  │
+│   - page_number                │    │                         │
+│   - text_content               │    └────────────┬────────────┘
+└─────────────────────────────────┘                 │
+                                                    ▼
+                                    ┌─────────────────────────────┐
+                                    │   PDF Viewer Component      │
+                                    │   - react-pdf o iframe      │
+                                    │   - Naviga a pagina X       │
+                                    └─────────────────────────────┘
 ```
-
-- Se nessun premio configurato, non mostrare la sezione premi
-
-### 4.2 EnhancedQuizCard / QuizCard
-
-Modificare `src/components/quiz/EnhancedQuizCard.tsx`:
-
-- Recuperare i premi del mese corrente
-- Se configurati, mostrare un badge o tooltip: "🏆 In palio questo mese!"
-- Click sul badge mostra i dettagli dei premi
-
-### 4.3 ContestBanner (opzionale)
-
-Se usato per video contest, aggiungere supporto simile.
 
 ---
 
-## Fase 5: Aggiornamento Types e Hook
+## Fase 1: Database - Tabella per Contenuto PDF Indicizzato
 
-### 5.1 Aggiornare `SimulatorContest` interface
+### 1.1 Nuova tabella `pdf_chunks`
+
+| Colonna | Tipo | Descrizione |
+|---------|------|-------------|
+| `id` | UUID | Primary key |
+| `theme_id` | UUID | FK a egoless_monthly_themes |
+| `pdf_path` | TEXT | Path del PDF nello storage |
+| `page_number` | INTEGER | Numero pagina (1-indexed) |
+| `text_content` | TEXT | Testo estratto dalla pagina |
+| `created_at` | TIMESTAMPTZ | Timestamp creazione |
+
+**RLS**: Lettura per utenti autenticati, scrittura solo per service role (edge function).
+
+---
+
+## Fase 2: Edge Function - Processamento PDF
+
+### 2.1 Nuova funzione `process-pdf`
+
+Questa edge function:
+1. Riceve il path del PDF caricato
+2. Scarica il PDF dallo storage
+3. Usa pdf-parse (compatibile Deno) per estrarre il testo pagina per pagina
+4. Salva ogni pagina come record in `pdf_chunks`
+5. Ritorna il conteggio delle pagine processate
+
+```text
+Input:  { theme_id: "uuid", pdf_path: "themes/xxx.pdf" }
+Output: { success: true, pages_processed: 45 }
+```
+
+### 2.2 Trigger automatico all'upload
+
+Quando l'admin salva un tema con PDF, il frontend chiama `process-pdf` per indicizzare il contenuto.
+
+---
+
+## Fase 3: Aggiornamento AI Search
+
+### 3.1 Modifica `ai-search/index.ts`
+
+Aggiungere query ai `pdf_chunks`:
+- Cercare nei chunks il testo rilevante
+- Includere nel contesto AI i contenuti trovati con riferimento a pagina
+- Aggiungere nuovo tipo di link: `[LINK:pdf:theme_id:page_number]`
+
+### 3.2 Nuovo formato risposta
 
 ```typescript
-export interface SimulatorContest {
-  // ... campi esistenti
-  prize_1st: string | null;
-  prize_2nd: string | null;
-  prize_3rd: string | null;
+interface PdfLink {
+  type: "pdf";
+  theme_id: string;
+  page: number;
+  title: string; // "Manuale Febbraio, pagina 23"
 }
 ```
 
-### 5.2 Aggiornare form state e mutazioni
+---
 
-Aggiornare `newContest` state per includere i nuovi campi premi.
+## Fase 4: PDF Viewer Component
+
+### 4.1 Nuovo componente `PdfViewer.tsx`
+
+Componente modale che:
+- Accetta URL del PDF e numero di pagina
+- Usa `react-pdf` per rendering
+- Naviga automaticamente alla pagina specificata
+- Include controlli: pagina precedente/successiva, zoom, download
+
+```text
+┌────────────────────────────────────────────┐
+│  ◄  ►   Pagina 23 di 45     [-] [+]   ⬇️  │
+├────────────────────────────────────────────┤
+│                                            │
+│         [Contenuto PDF pagina 23]          │
+│                                            │
+│                                            │
+└────────────────────────────────────────────┘
+```
+
+### 4.2 Integrazione con GlobalSearch
+
+Aggiungere caso `pdf` nel `handleLinkClick`:
+- Apre il PdfViewer in modale
+- Passa URL e pagina target
 
 ---
 
-## Riepilogo File da Modificare
+## Fase 5: Integrazione Admin
 
-| File | Modifiche |
-|------|-----------|
-| **Database Migration** | Aggiunta colonne premi a `egoless_simulator_contests` + nuova tabella `egoless_quiz_monthly_prizes` |
-| `src/hooks/useSimulator.ts` | Aggiornare interface e includere nuovi campi |
-| `src/hooks/useQuiz.ts` | Aggiungere hook per premi mensili |
-| `src/components/admin/egoless/EgolessSimulatorTab.tsx` | Form premi + visualizzazione |
-| `src/components/admin/egoless/EgolessQuizTab.tsx` | Sezione premi mensili |
-| `src/components/home/SimulatorBanner.tsx` | Mostrare premi contest attivo |
-| `src/components/quiz/EnhancedQuizCard.tsx` | Badge/info premi mensili |
+### 5.1 Modifica `EgolessThemesTab.tsx`
+
+Dopo upload PDF:
+1. Chiamare `process-pdf` edge function
+2. Mostrare stato indicizzazione (loading, success, error)
+3. Mostrare badge "Ricerca AI attiva" se indicizzato
+
+### 5.2 UI Feedback
+
+```text
+┌─────────────────────────────────────────┐
+│ Allegato PDF                            │
+│ [manuale-febbraio.pdf]           [✓]   │
+│ ✅ 45 pagine indicizzate per AI search │
+└─────────────────────────────────────────┘
+```
 
 ---
 
-## Note Tecniche
+## Dipendenze da Installare
 
-- **RLS**: Le tabelle premi saranno leggibili da tutti gli utenti autenticati (per visualizzare i banner), ma modificabili solo dagli admin
-- **Campi opzionali**: Tutti i campi premio sono nullable - se non configurati, i banner non mostrano la sezione premi
-- **UX**: I premi vengono mostrati solo quando il contest è attivo, creando urgenza e incentivo alla partecipazione
+| Pacchetto | Versione | Scopo |
+|-----------|----------|-------|
+| `react-pdf` | ^7.x | Rendering PDF nel browser |
+| `pdfjs-dist` | ^4.x | Worker per react-pdf |
 
+---
+
+## File da Creare/Modificare
+
+| File | Azione | Descrizione |
+|------|--------|-------------|
+| **Migrazione SQL** | Creare | Tabella `pdf_chunks` con RLS |
+| `supabase/functions/process-pdf/index.ts` | Creare | Estrazione testo PDF |
+| `supabase/functions/ai-search/index.ts` | Modificare | Includere chunks nel contesto AI |
+| `src/components/pdf/PdfViewer.tsx` | Creare | Viewer PDF con navigazione pagina |
+| `src/components/search/GlobalSearch.tsx` | Modificare | Gestire link tipo "pdf" |
+| `src/components/admin/egoless/EgolessThemesTab.tsx` | Modificare | Trigger indicizzazione + feedback |
+
+---
+
+## Considerazioni e Limiti
+
+1. **Tempo di processamento**: PDF grandi (100+ pagine) potrebbero richiedere 30-60 secondi
+2. **Qualità OCR**: PDF scansionati (immagini) potrebbero non essere estratti correttamente - per ora supportiamo solo PDF con testo nativo
+3. **Storage**: I chunks occupano spazio nel database - circa 1-5KB per pagina
+4. **Costo AI**: Ogni ricerca include i chunks rilevanti nel contesto, aumentando leggermente i token utilizzati
+
+---
+
+## Estensioni Future
+
+- **OCR per PDF scansionati**: Integrazione con servizi OCR per estrarre testo da immagini
+- **Evidenziazione testo**: Nella pagina PDF, evidenziare il passaggio trovato
+- **Preview inline**: Mostrare snippet del testo nella risposta AI prima di aprire il PDF
