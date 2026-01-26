@@ -477,6 +477,42 @@ export type Database = {
           },
         ]
       }
+      egoless_quiz_monthly_prizes: {
+        Row: {
+          created_at: string | null
+          id: string
+          is_active: boolean | null
+          month_number: number
+          prize_1st: string | null
+          prize_2nd: string | null
+          prize_3rd: string | null
+          updated_at: string | null
+          year: number
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          is_active?: boolean | null
+          month_number: number
+          prize_1st?: string | null
+          prize_2nd?: string | null
+          prize_3rd?: string | null
+          updated_at?: string | null
+          year?: number
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          is_active?: boolean | null
+          month_number?: number
+          prize_1st?: string | null
+          prize_2nd?: string | null
+          prize_3rd?: string | null
+          updated_at?: string | null
+          year?: number
+        }
+        Relationships: []
+      }
       egoless_quiz_questions: {
         Row: {
           created_at: string | null
@@ -795,6 +831,9 @@ export type Database = {
           end_date: string
           id: string
           max_attempts_per_user: number | null
+          prize_1st: string | null
+          prize_2nd: string | null
+          prize_3rd: string | null
           reward_amount: number | null
           start_date: string
           status: string
@@ -810,6 +849,9 @@ export type Database = {
           end_date: string
           id?: string
           max_attempts_per_user?: number | null
+          prize_1st?: string | null
+          prize_2nd?: string | null
+          prize_3rd?: string | null
           reward_amount?: number | null
           start_date: string
           status?: string
@@ -825,6 +867,9 @@ export type Database = {
           end_date?: string
           id?: string
           max_attempts_per_user?: number | null
+          prize_1st?: string | null
+          prize_2nd?: string | null
+          prize_3rd?: string | null
           reward_amount?: number | null
           start_date?: string
           status?: string

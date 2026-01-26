@@ -155,6 +155,36 @@ const SimulatorBanner = () => {
             Max {activeContest.max_attempts_per_user} tentativi • Vincerai in base al risultato
           </p>
         )}
+
+        {/* Prizes Section */}
+        {hasContest && (activeContest.prize_1st || activeContest.prize_2nd || activeContest.prize_3rd) && (
+          <div className="mt-3 bg-white/10 backdrop-blur-sm rounded-lg p-3 border border-white/20">
+            <div className="flex items-center gap-2 mb-2">
+              <Trophy className="w-4 h-4 text-amber-300" />
+              <span className="text-xs font-semibold text-white">Premi in Palio</span>
+            </div>
+            <div className="space-y-1">
+              {activeContest.prize_1st && (
+                <div className="flex items-center gap-2 text-xs text-white/90">
+                  <span>🥇</span>
+                  <span>{activeContest.prize_1st}</span>
+                </div>
+              )}
+              {activeContest.prize_2nd && (
+                <div className="flex items-center gap-2 text-xs text-white/80">
+                  <span>🥈</span>
+                  <span>{activeContest.prize_2nd}</span>
+                </div>
+              )}
+              {activeContest.prize_3rd && (
+                <div className="flex items-center gap-2 text-xs text-white/70">
+                  <span>🥉</span>
+                  <span>{activeContest.prize_3rd}</span>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </motion.div>
   );

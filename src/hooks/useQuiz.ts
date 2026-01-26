@@ -519,3 +519,99 @@ export const useDeleteQuizQuestion = () => {
     },
   });
 };
+
+// =====================================================
+// MONTHLY QUIZ PRIZES
+// =====================================================
+
+export interface MonthlyQuizPrizes {
+  id: string;
+  month_number: number;
+  year: number;
+  prize_1st: string | null;
+  prize_2nd: string | null;
+  prize_3rd: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+// Hook: Get current month prizes
+export const useCurrentMonthQuizPrizes = () => {
+  const currentMonth = new Date().getMonth() + 1;
+  const currentYear = 2026; // Egoless program year
+
+  return useQuery({
+    queryKey: ['quiz-monthly-prizes', currentMonth, currentYear],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('egoless_quiz_monthly_prizes' as any)
+        .select('*')
+        .eq('month_number', currentMonth)
+        .eq('year', currentYear)
+        .eq('is_active', true)
+        .maybeSingle();
+
+      if (error) throw error;
+      return data as unknown as MonthlyQuizPrizes | null;
+    },
+  });
+};
+
+// Hook: Get prizes for a specific month
+export const useMonthlyQuizPrizes = (month: number, year: number) => {
+  return useQuery({
+    queryKey: ['quiz-monthly-prizes', month, year],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('egoless_quiz_monthly_prizes' as any)
+        .select('*')
+        .eq('month_number', month)
+        .eq('year', year)
+        .maybeSingle();
+
+      if (error) throw error;
+      return data as unknown as MonthlyQuizPrizes | null;
+    },
+    enabled: !!month && !!year,
+  });
+};
+
+// Mutation: Upsert monthly quiz prizes
+export const useUpsertMonthlyQuizPrizes = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (data: {
+      month_number: number;
+      year: number;
+      prize_1st?: string | null;
+      prize_2nd?: string | null;
+      prize_3rd?: string | null;
+      is_active?: boolean;
+    }) => {
+      const { data: result, error } = await supabase
+        .from('egoless_quiz_monthly_prizes' as any)
+        .upsert({
+          month_number: data.month_number,
+          year: data.year,
+          prize_1st: data.prize_1st || null,
+          prize_2nd: data.prize_2nd || null,
+          prize_3rd: data.prize_3rd || null,
+          is_active: data.is_active ?? true,
+          updated_at: new Date().toISOString(),
+        }, {
+          onConflict: 'month_number,year'
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+      return result;
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['quiz-monthly-prizes', variables.month_number, variables.year] });
+      queryClient.invalidateQueries({ queryKey: ['quiz-monthly-prizes'] });
+    },
+  });
+};

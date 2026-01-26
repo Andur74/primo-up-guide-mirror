@@ -54,6 +54,8 @@ import {
   useAddQuizQuestion,
   useDeleteQuizQuestion,
   useQuizAttempts,
+  useMonthlyQuizPrizes,
+  useUpsertMonthlyQuizPrizes,
   Quiz
 } from "@/hooks/useQuiz";
 import { useMonthlyThemes, useEgolessProgram } from "@/hooks/useEgolessProgram";
@@ -79,7 +81,8 @@ import {
   Rocket,
   Settings,
   Info,
-  BarChart3
+  BarChart3,
+  Gift
 } from "lucide-react";
 import QuizStatsTab from "./QuizStatsTab";
 import { format } from "date-fns";
@@ -153,6 +156,178 @@ const useAllQuizSchedules = () => {
       return data as QuizSchedule[];
     },
   });
+};
+
+// Monthly Prizes Editor Component
+const MonthlyPrizesEditor = () => {
+  const { toast } = useToast();
+  const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
+  const [selectedYear, setSelectedYear] = useState(2026);
+  const [prizes, setPrizes] = useState({
+    prize_1st: "",
+    prize_2nd: "",
+    prize_3rd: "",
+  });
+
+  const { data: existingPrizes, isLoading } = useMonthlyQuizPrizes(selectedMonth, selectedYear);
+  const upsertPrizes = useUpsertMonthlyQuizPrizes();
+
+  // Update form when existing prizes load
+  useEffect(() => {
+    if (existingPrizes) {
+      setPrizes({
+        prize_1st: existingPrizes.prize_1st || "",
+        prize_2nd: existingPrizes.prize_2nd || "",
+        prize_3rd: existingPrizes.prize_3rd || "",
+      });
+    } else {
+      setPrizes({ prize_1st: "", prize_2nd: "", prize_3rd: "" });
+    }
+  }, [existingPrizes]);
+
+  const handleSave = async () => {
+    try {
+      await upsertPrizes.mutateAsync({
+        month_number: selectedMonth,
+        year: selectedYear,
+        prize_1st: prizes.prize_1st || null,
+        prize_2nd: prizes.prize_2nd || null,
+        prize_3rd: prizes.prize_3rd || null,
+      });
+      toast({ title: "Premi salvati!" });
+    } catch (error: any) {
+      toast({ title: "Errore", description: error.message, variant: "destructive" });
+    }
+  };
+
+  const MONTHS = [
+    "Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno",
+    "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"
+  ];
+
+  return (
+    <Card className="border-amber-200">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Gift className="w-5 h-5 text-amber-500" />
+          Premi Mensili Quiz
+        </CardTitle>
+        <p className="text-sm text-muted-foreground">
+          Configura i premi per i primi 3 classificati nella classifica mensile dei quiz.
+          I premi verranno mostrati nel banner quiz sulla home.
+        </p>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        {/* Month/Year Selector */}
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <Label>Mese</Label>
+            <Select
+              value={selectedMonth.toString()}
+              onValueChange={(v) => setSelectedMonth(parseInt(v))}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {MONTHS.map((m, i) => (
+                  <SelectItem key={i} value={(i + 1).toString()}>
+                    {m}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>Anno</Label>
+            <Select
+              value={selectedYear.toString()}
+              onValueChange={(v) => setSelectedYear(parseInt(v))}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="2025">2025</SelectItem>
+                <SelectItem value="2026">2026</SelectItem>
+                <SelectItem value="2027">2027</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        {isLoading ? (
+          <Skeleton className="h-40 w-full" />
+        ) : (
+          <div className="space-y-4 bg-gradient-to-r from-amber-50 to-orange-50 p-4 rounded-lg border border-amber-200">
+            <h4 className="font-semibold text-amber-800">
+              Premi per {MONTHS[selectedMonth - 1]} {selectedYear}
+            </h4>
+            <div className="grid gap-4">
+              <div className="grid gap-2">
+                <Label className="flex items-center gap-2">
+                  <span className="text-xl">🥇</span> Premio 1° classificato
+                </Label>
+                <Input
+                  placeholder="Es. €100 Buono Amazon"
+                  value={prizes.prize_1st}
+                  onChange={(e) => setPrizes(prev => ({ ...prev, prize_1st: e.target.value }))}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label className="flex items-center gap-2">
+                  <span className="text-xl">🥈</span> Premio 2° classificato
+                </Label>
+                <Input
+                  placeholder="Es. €50 Buono Amazon"
+                  value={prizes.prize_2nd}
+                  onChange={(e) => setPrizes(prev => ({ ...prev, prize_2nd: e.target.value }))}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label className="flex items-center gap-2">
+                  <span className="text-xl">🥉</span> Premio 3° classificato
+                </Label>
+                <Input
+                  placeholder="Es. €25 Buono Amazon"
+                  value={prizes.prize_3rd}
+                  onChange={(e) => setPrizes(prev => ({ ...prev, prize_3rd: e.target.value }))}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="flex justify-end">
+          <Button
+            onClick={handleSave}
+            disabled={upsertPrizes.isPending}
+            className="bg-amber-500 hover:bg-amber-600"
+          >
+            {upsertPrizes.isPending ? (
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+            ) : (
+              <Gift className="w-4 h-4 mr-2" />
+            )}
+            Salva Premi
+          </Button>
+        </div>
+
+        {/* Info Box */}
+        <div className="bg-muted/50 p-4 rounded-lg border">
+          <h4 className="text-sm font-medium mb-2 flex items-center gap-2">
+            <Info className="w-4 h-4 text-primary" />
+            Come vengono mostrati i premi
+          </h4>
+          <ul className="text-sm text-muted-foreground space-y-1 list-disc list-inside">
+            <li>I premi appaiono nel banner Quiz sulla home dei CM</li>
+            <li>Vengono mostrati solo se almeno un premio è configurato</li>
+            <li>La classifica mensile si basa sui punti totali dei quiz settimanali</li>
+          </ul>
+        </div>
+      </CardContent>
+    </Card>
+  );
 };
 
 const EgolessQuizTab = () => {
@@ -781,25 +956,30 @@ const EgolessQuizTab = () => {
   return (
     <div className="space-y-4">
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid w-full grid-cols-5">
           <TabsTrigger value="manual" className="flex items-center gap-2">
             <Brain className="w-4 h-4" />
-            <span className="hidden sm:inline">Quiz Manuali</span>
-            <span className="sm:hidden">Manuali</span>
+            <span className="hidden sm:inline">Quiz</span>
+            <span className="sm:hidden">Quiz</span>
           </TabsTrigger>
           <TabsTrigger value="automation" className="flex items-center gap-2">
             <Bot className="w-4 h-4" />
             <span className="hidden sm:inline">Automazione</span>
             <span className="sm:hidden">Auto</span>
           </TabsTrigger>
+          <TabsTrigger value="prizes" className="flex items-center gap-2">
+            <Gift className="w-4 h-4" />
+            <span className="hidden sm:inline">Premi</span>
+            <span className="sm:hidden">Premi</span>
+          </TabsTrigger>
           <TabsTrigger value="ai-settings" className="flex items-center gap-2">
             <Sparkles className="w-4 h-4" />
-            <span className="hidden sm:inline">Impostazioni AI</span>
+            <span className="hidden sm:inline">AI</span>
             <span className="sm:hidden">AI</span>
           </TabsTrigger>
           <TabsTrigger value="stats" className="flex items-center gap-2">
             <BarChart3 className="w-4 h-4" />
-            <span className="hidden sm:inline">Statistiche</span>
+            <span className="hidden sm:inline">Stats</span>
             <span className="sm:hidden">Stats</span>
           </TabsTrigger>
         </TabsList>
@@ -1500,6 +1680,11 @@ const EgolessQuizTab = () => {
               </CardContent>
             </Card>
           )}
+        </TabsContent>
+
+        {/* Prizes Tab */}
+        <TabsContent value="prizes" className="space-y-4">
+          <MonthlyPrizesEditor />
         </TabsContent>
 
         {/* AI Settings Tab */}
