@@ -573,7 +573,7 @@ export const useMonthlyQuizPrizes = (month: number, year: number) => {
       if (error) throw error;
       return data as unknown as MonthlyQuizPrizes | null;
     },
-    enabled: !!month && !!year,
+    enabled: month >= 1 && month <= 12 && !!year,
   });
 };
 
