@@ -13,7 +13,46 @@ import TutorialList from "@/components/tutorials/TutorialList";
 import MedicoTutorialList from "@/components/tutorials/MedicoTutorialList";
 import CourseList from "@/components/courses/CourseList";
 import logoPCA from "@/assets/logo-pca.png";
-import { faqItems } from "@/hooks/useGlobalSearch";
+
+// FAQ items for Egoless 2026 program
+const faqItems = [
+  {
+    id: "faq-1",
+    question: "Cos'è Egoless 2026?",
+    answer:
+      "Egoless 2026 è un programma di formazione commerciale di 5 mesi (Feb-Giu) per Clinic Manager, focalizzato su tecniche di vendita efficaci.",
+  },
+  {
+    id: "faq-2",
+    question: "Come funzionano i KPI?",
+    answer:
+      "I KPI misurano Ticket Fatturato e Accept PV. Il punteggio è calcolato con media mobile a 5 mesi: 70% Ticket + 30% Accept.",
+  },
+  {
+    id: "faq-3",
+    question: "Cosa sono i Role Play?",
+    answer:
+      "Sessioni pratiche di simulazione vendita con tutor, per applicare le tecniche apprese nei materiali formativi.",
+  },
+  {
+    id: "faq-4",
+    question: "Come accedo ai materiali?",
+    answer:
+      "I materiali formativi sono disponibili nella sezione 'Materiali' dell'app, organizzati per tema mensile.",
+  },
+  {
+    id: "faq-5",
+    question: "Chi è il mio tutor?",
+    answer:
+      "Ogni gruppo Egoless ha un tutor assegnato che coordina i role play e fornisce supporto durante il programma.",
+  },
+  {
+    id: "faq-6",
+    question: "A chi mi rivolgo per supporto?",
+    answer:
+      "Per qualsiasi dubbio puoi contattare il tuo tutor o l'Area Manager. Usa la sezione Messaggi per comunicazioni dirette.",
+  },
+];
 
 const infoSections = [
   {
