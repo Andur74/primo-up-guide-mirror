@@ -24,7 +24,7 @@ import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import { PdfViewer } from "@/components/pdf/PdfViewer";
 
 interface SearchLink {
-  type: "tutorial" | "medico_tutorial" | "course" | "faq" | "post" | "pdf";
+  type: "tutorial" | "medico_tutorial" | "course" | "faq" | "post" | "pdf" | "coursepdf";
   id: string;
   title: string;
   page?: number;
@@ -42,6 +42,7 @@ const typeIcons = {
   faq: HelpCircle,
   post: Newspaper,
   pdf: FileText,
+  coursepdf: FileText,
 };
 
 const typeLabels = {
@@ -51,6 +52,7 @@ const typeLabels = {
   faq: "FAQ",
   post: "News",
   pdf: "Materiale PDF",
+  coursepdf: "PDF Corso",
 };
 
 const typeColors = {
@@ -60,6 +62,7 @@ const typeColors = {
   faq: "text-amber-500",
   post: "text-pink-500",
   pdf: "text-red-500",
+  coursepdf: "text-red-500",
 };
 
 export const GlobalSearch = ({ open, onOpenChange }: GlobalSearchProps) => {
@@ -159,6 +162,31 @@ export const GlobalSearch = ({ open, onOpenChange }: GlobalSearchProps) => {
       } catch (err) {
         console.error("Error fetching PDF:", err);
         toast.error("Errore nel caricamento del PDF");
+      }
+      return;
+    }
+    
+    if (link.type === "coursepdf") {
+      // Fetch course to get PDF URL
+      try {
+        const { data: course } = await supabase
+          .from("courses")
+          .select("url, title")
+          .eq("id", link.id)
+          .single();
+        
+        if (course?.url && course.url.toLowerCase().includes('.pdf')) {
+          setPdfViewerUrl(course.url);
+          setPdfViewerPage(link.page || 1);
+          setPdfViewerTitle(link.title);
+          setPdfViewerOpen(true);
+          setIsOpen(false);
+        } else {
+          toast.error("PDF del corso non trovato.");
+        }
+      } catch (err) {
+        console.error("Error fetching course PDF:", err);
+        toast.error("Errore nel caricamento del PDF del corso");
       }
       return;
     }

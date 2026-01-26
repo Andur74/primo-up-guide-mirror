@@ -8,6 +8,7 @@ import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Progress } from "@/components/ui/progress";
 import { uploadCourseFile } from "@/lib/courseStorage";
+import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -74,7 +75,7 @@ const CoursesManager = () => {
   const handleAdd = async () => {
     if (!formData.title || !formData.url) return;
 
-    await addCourse.mutateAsync({
+    const result = await addCourse.mutateAsync({
       title: formData.title,
       url: formData.url,
       description: formData.description || null,
@@ -84,6 +85,27 @@ const CoursesManager = () => {
       thumbnail_url: formData.thumbnail_url || null,
       sendNotification: formData.sendNotification,
     });
+
+    // If it's a PDF uploaded to our storage, index it for AI search
+    if (result?.id && formData.url.includes('/storage/v1/object/public/courses/')) {
+      const pdfPath = formData.url.split('/courses/')[1];
+      if (pdfPath && formData.url.toLowerCase().endsWith('.pdf')) {
+        toast.info("Indicizzazione PDF in corso...");
+        try {
+          const { error } = await supabase.functions.invoke('process-pdf', {
+            body: { course_id: result.id, pdf_path: pdfPath }
+          });
+          if (error) {
+            console.error("PDF indexing error:", error);
+            toast.error("Errore indicizzazione PDF");
+          } else {
+            toast.success("PDF indicizzato per ricerca AI!");
+          }
+        } catch (err) {
+          console.error("PDF indexing failed:", err);
+        }
+      }
+    }
 
     resetForm();
     setIsAddOpen(false);
