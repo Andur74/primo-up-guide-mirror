@@ -293,10 +293,10 @@ export const GlobalSearchTrigger = () => {
       <Button
         variant="ghost"
         size="icon"
-        className="w-8 h-8 rounded-full hover:bg-muted"
+        className="w-10 h-10 rounded-full hover:bg-muted"
         onClick={() => setOpen(true)}
       >
-        <Search className="h-5 w-5 text-muted-foreground" />
+        <Search className="h-6 w-6 text-primary" />
       </Button>
       <GlobalSearch open={open} onOpenChange={setOpen} />
     </>
