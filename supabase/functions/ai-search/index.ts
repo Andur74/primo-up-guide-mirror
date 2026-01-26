@@ -49,17 +49,34 @@ serve(async (req) => {
       supabase.from("egoless_monthly_themes").select("id, title, month_number, year"),
     ]);
 
-    // FAQ items for Egoless program
-    const faqItems = [
-      { id: "faq-1", question: "Cos'è il programma Egoless?", answer: "Egoless è un programma di formazione commerciale di 5 mesi (febbraio-giugno) dedicato ai Clinic Manager, focalizzato su tecniche di vendita etica e miglioramento delle performance." },
-      { id: "faq-2", question: "Quali sono gli obiettivi del programma?", answer: "Gli obiettivi principali sono aumentare il Ticket Medio Accettato e la percentuale di PV Accettati, attraverso tecniche di comunicazione e gestione del paziente." },
-      { id: "faq-3", question: "Come funzionano i quiz settimanali?", answer: "Ogni settimana viene pubblicato un quiz sul tema del mese. Hai tempo limitato per rispondere e i migliori punteggi entrano in classifica con premi mensili." },
-      { id: "faq-4", question: "Cosa sono le sessioni di Role Play?", answer: "Sono incontri periodici con il tutor del tuo gruppo dove si praticano scenari di vendita reali, con feedback personalizzato." },
-      { id: "faq-5", question: "Come accedo ai materiali formativi?", answer: "Dalla sezione Materiali puoi trovare tutti i PDF, corsi e risorse del tema del mese corrente e dei mesi precedenti." },
-      { id: "faq-6", question: "Come funziona il simulatore?", answer: "Il simulatore AI ti permette di esercitarti in conversazioni di vendita con un paziente virtuale, ricevendo feedback immediato." },
-      { id: "faq-7", question: "Come viene calcolata la classifica?", answer: "La classifica si basa sui punti ottenuti nei quiz settimanali, con bonus per velocità e precisione nelle risposte." },
-      { id: "faq-8", question: "Chi è il mio tutor?", answer: "Ogni gruppo ha un tutor assegnato che gestisce le sessioni di role play e fornisce supporto durante il programma." },
-    ];
+    // FAQ items for Egoless program - these are static knowledge, no links needed
+    const faqKnowledge = `
+## DOMANDE FREQUENTI SUL PROGRAMMA EGOLESS
+
+**Cos'è il programma Egoless?**
+Egoless è un programma di formazione commerciale di 5 mesi (febbraio-giugno) dedicato ai Clinic Manager, focalizzato su tecniche di vendita etica e miglioramento delle performance.
+
+**Quali sono gli obiettivi del programma?**
+Gli obiettivi principali sono aumentare il Ticket Medio Accettato e la percentuale di PV Accettati, attraverso tecniche di comunicazione e gestione del paziente.
+
+**Come funzionano i quiz settimanali?**
+Ogni settimana viene pubblicato un quiz sul tema del mese. Hai tempo limitato per rispondere e i migliori punteggi entrano in classifica con premi mensili.
+
+**Cosa sono le sessioni di Role Play?**
+Sono incontri periodici con il tutor del tuo gruppo dove si praticano scenari di vendita reali, con feedback personalizzato.
+
+**Come accedo ai materiali formativi?**
+Dalla sezione Materiali puoi trovare tutti i PDF, corsi e risorse del tema del mese corrente e dei mesi precedenti.
+
+**Come funziona il simulatore?**
+Il simulatore AI ti permette di esercitarti in conversazioni di vendita con un paziente virtuale, ricevendo feedback immediato.
+
+**Come viene calcolata la classifica?**
+La classifica si basa sui punti ottenuti nei quiz settimanali, con bonus per velocità e precisione nelle risposte.
+
+**Chi è il mio tutor?**
+Ogni gruppo ha un tutor assegnato che gestisce le sessioni di role play e fornisce supporto durante il programma.
+`;
 
     // Static knowledge base for Egoless
     const staticKnowledge = `
@@ -131,17 +148,16 @@ ${pdfContext}
 
 ${staticKnowledge}
 
+${faqKnowledge}
+
 ## CORSI FORMATIVI DISPONIBILI
-${courses.map(c => `- "${c.title}": ${c.description || 'Corso formativo'} [ID: ${c.id}]`).join('\n')}
+${courses.map(c => `- "${c.title}": ${c.description || 'Corso formativo'} [LINK:course:${c.id}]`).join('\n')}
 
 ## TUTORIAL VIDEO
-${tutorials.map(t => `- "${t.title}" (categoria: ${t.category || 'Generale'}) [ID: ${t.id}]`).join('\n')}
-
-## FAQ PROGRAMMA EGOLESS
-${faqItems.map(f => `- Domanda: "${f.question}" → Risposta: ${f.answer} [ID: ${f.id}]`).join('\n')}
+${tutorials.map(t => `- "${t.title}" (categoria: ${t.category || 'Generale'}) [LINK:tutorial:${t.id}]`).join('\n')}
 
 ## NEWS E COMUNICAZIONI
-${posts.map(p => `### "${p.title}" [ID: ${p.id}]
+${posts.map(p => `### "${p.title}" [LINK:post:${p.id}]
 ${p.content || 'Nessun contenuto'}`).join('\n\n')}
 `;
 
@@ -155,19 +171,20 @@ ISTRUZIONI CRITICHE:
 1. Rispondi SEMPRE in italiano
 2. Sii conciso ma esaustivo (max 250 parole)
 3. SE TROVI INFORMAZIONI NEI CONTENUTI PDF, USA QUELLI PER RISPONDERE! I PDF contengono i materiali formativi ufficiali.
-4. Quando trovi la risposta in un PDF, indica sempre la pagina specifica con: [LINK:pdf:theme_id:page_number]
-5. Quando suggerisci altri contenuti, usa i formati:
-   - Tutorial: [LINK:tutorial:id]
-   - Corso: [LINK:course:id]
-   - FAQ: [LINK:faq:id]
-   - Post/News: [LINK:post:id]
-6. NON parlare MAI di "Primo Up", "Dentalware", "migrazione" o "gestionale" - questo è un programma di FORMAZIONE COMMERCIALE
-7. Sii amichevole, motivante e professionale
-8. Se la domanda riguarda tecniche di vendita, comunicazione con il paziente, emozioni, obiezioni - cerca PRIMA nei PDF formativi
-9. Se non trovi risposte nei materiali, suggerisci di consultare il tutor del gruppo
+4. Quando trovi la risposta in un PDF, indica la pagina con: [LINK:pdf:theme_id:page_number] dove theme_id è l'UUID del tema
+5. Quando suggerisci altri contenuti, usa SOLO questi formati con ID validi già presenti nel contesto:
+   - Tutorial: [LINK:tutorial:uuid_reale]
+   - Corso: [LINK:course:uuid_reale]
+   - Post/News: [LINK:post:uuid_reale]
+6. NON creare link a FAQ - le FAQ sono solo per tua conoscenza, non sono navigabili
+7. NON inventare ID o link - usa SOLO gli ID che trovi nel contesto sopra
+8. NON parlare MAI di "Primo Up", "Dentalware", "migrazione" o "gestionale" - questo è un programma di FORMAZIONE COMMERCIALE
+9. Sii amichevole, motivante e professionale
+10. Se la domanda riguarda tecniche di vendita, comunicazione con il paziente, emozioni, obiezioni - cerca PRIMA nei PDF formativi
+11. Se non trovi risposte nei materiali, suggerisci di consultare il tutor del gruppo
 
 FORMATO RISPOSTA:
-Rispondi direttamente alla domanda usando i contenuti dei materiali formativi. Se ci sono risorse utili da consultare, elencale alla fine.`;
+Rispondi direttamente alla domanda usando i contenuti dei materiali formativi. Se ci sono risorse utili da consultare, elencale alla fine con i link corretti.`;
 
     console.log("Calling AI gateway...");
     console.log(`PDF chunks found: ${pdfChunks.length}`);
@@ -213,7 +230,8 @@ Rispondi direttamente alla domanda usando i contenuti dei materiali formativi. S
     console.log("AI response received:", aiResponse.substring(0, 100));
 
     // Parse links from AI response - including PDF links
-    const linkPattern = /\[LINK:(tutorial|medico_tutorial|course|faq|post|pdf):([^\]]+)\]/g;
+    // Only accept valid link types (no faq)
+    const linkPattern = /\[LINK:(tutorial|medico_tutorial|course|post|pdf):([^\]]+)\]/g;
     const links: Array<{ type: string; id: string; title: string; page?: number }> = [];
     let match;
     
@@ -222,40 +240,58 @@ Rispondi direttamente alla domanda usando i contenuti dei materiali formativi. S
       
       if (type === "pdf") {
         // Format: [LINK:pdf:theme_id:page_number]
-        const [themeId, pageStr] = idPart.split(":");
-        const page = parseInt(pageStr) || 1;
+        const parts = idPart.split(":");
+        const themeId = parts[0];
+        const page = parseInt(parts[1]) || 1;
         const theme = themes.find(t => t.id === themeId);
-        const themeTitle = theme ? theme.title : "Materiale Formativo";
         
-        links.push({
-          type: "pdf",
-          id: themeId,
-          title: `${themeTitle}, pagina ${page}`,
-          page,
-        });
+        // Only add PDF link if theme exists
+        if (theme) {
+          links.push({
+            type: "pdf",
+            id: themeId,
+            title: `${theme.title}, pagina ${page}`,
+            page,
+          });
+        }
       } else {
         let title = "";
+        let valid = false;
         const id = idPart;
         
         switch (type) {
           case "tutorial":
-            title = tutorials.find(t => t.id === id)?.title || "Tutorial";
+            const tutorial = tutorials.find(t => t.id === id);
+            if (tutorial) {
+              title = tutorial.title;
+              valid = true;
+            }
             break;
           case "medico_tutorial":
-            title = medicoTutorials.find(t => t.id === id)?.title || "Tutorial Medico";
+            const medicoTut = medicoTutorials.find(t => t.id === id);
+            if (medicoTut) {
+              title = medicoTut.title;
+              valid = true;
+            }
             break;
           case "course":
-            title = courses.find(c => c.id === id)?.title || "Corso";
-            break;
-          case "faq":
-            title = faqItems.find(f => f.id === id)?.question || "FAQ";
+            const course = courses.find(c => c.id === id);
+            if (course) {
+              title = course.title;
+              valid = true;
+            }
             break;
           case "post":
-            title = posts.find(p => p.id === id)?.title || "News";
+            const post = posts.find(p => p.id === id);
+            if (post) {
+              title = post.title;
+              valid = true;
+            }
             break;
         }
         
-        if (title) {
+        // Only add link if we found a valid matching resource
+        if (valid && title) {
           links.push({ type, id, title });
         }
       }
