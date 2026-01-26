@@ -56,57 +56,7 @@ const Materials = () => {
 
       <ScrollArea className="flex-1">
         <div className="p-4 space-y-6">
-          {/* Courses Section */}
-          <section>
-            <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-              Corsi Disponibili
-            </h2>
-            
-            {!courses || courses.length === 0 ? (
-              <Card>
-                <CardContent className="py-8 text-center">
-                  <Play className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-                  <p className="text-muted-foreground">
-                    Nessun corso disponibile al momento.
-                  </p>
-                </CardContent>
-              </Card>
-            ) : (
-              <div className="space-y-3">
-                {courses.filter(c => c.is_published).map(course => (
-                  <Card key={course.id}>
-                    <CardContent className="py-4">
-                      <div className="flex items-start gap-3">
-                        <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-                          <Play className="w-5 h-5 text-primary" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <Badge variant="outline" className="text-xs mb-1">
-                            {course.category}
-                          </Badge>
-                          <h3 className="font-medium text-foreground">{course.title}</h3>
-                          {course.description && (
-                            <p className="text-sm text-muted-foreground line-clamp-2 mt-1">
-                              {course.description}
-                            </p>
-                          )}
-                          <Button asChild className="mt-3" size="sm">
-                            <a href={course.url} target="_blank" rel="noopener noreferrer">
-                              <Play className="w-4 h-4 mr-2" />
-                              Avvia corso
-                              <ExternalLink className="w-3 h-3 ml-2" />
-                            </a>
-                          </Button>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            )}
-          </section>
-
-          {/* Current Theme Highlight */}
+          {/* Current Theme Highlight - Moved to top */}
           {currentTheme && (
             <section>
               <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">
@@ -133,10 +83,10 @@ const Materials = () => {
                     </p>
                   )}
                   
-                  <div className="space-y-3">
+                  <div className="space-y-2">
                     {/* Materials Link */}
                     {currentTheme.materials_url && (
-                      <Button asChild variant="outline" className="w-full justify-start">
+                      <Button asChild variant="outline" size="sm" className="w-full justify-start">
                         <a 
                           href={currentTheme.materials_url} 
                           target="_blank" 
@@ -156,7 +106,7 @@ const Materials = () => {
                           const course = getLinkedCourse(currentTheme.course_id);
                           if (!course) return null;
                           return (
-                            <Button asChild className="w-full justify-start">
+                            <Button asChild size="sm" className="w-full justify-start">
                               <a 
                                 href={course.url} 
                                 target="_blank" 
@@ -176,6 +126,57 @@ const Materials = () => {
               </Card>
             </section>
           )}
+
+          {/* Courses Section - Compact */}
+          <section>
+            <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+              Corsi Disponibili
+            </h2>
+            
+            {!courses || courses.length === 0 ? (
+              <Card>
+                <CardContent className="py-6 text-center">
+                  <Play className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
+                  <p className="text-sm text-muted-foreground">
+                    Nessun corso disponibile al momento.
+                  </p>
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="space-y-2">
+                {courses.filter(c => c.is_published).map(course => (
+                  <Card key={course.id} className="overflow-hidden">
+                    <CardContent className="py-3 px-4">
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                          <Play className="w-4 h-4 text-primary" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <h3 className="font-medium text-sm text-foreground truncate">{course.title}</h3>
+                            <Badge variant="outline" className="text-[10px] shrink-0">
+                              {course.category}
+                            </Badge>
+                          </div>
+                          {course.description && (
+                            <p className="text-xs text-muted-foreground line-clamp-1 mt-0.5">
+                              {course.description}
+                            </p>
+                          )}
+                        </div>
+                        <Button asChild size="sm" variant="ghost" className="shrink-0 h-8">
+                          <a href={course.url} target="_blank" rel="noopener noreferrer">
+                            <Play className="w-3 h-3 mr-1" />
+                            Avvia
+                          </a>
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </section>
 
           {/* All Themes */}
           <section>
