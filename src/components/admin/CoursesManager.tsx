@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { GraduationCap, Plus, Pencil, Trash2, ExternalLink, Upload, FileText, Loader2 } from "lucide-react";
+import { GraduationCap, Plus, Pencil, Trash2, ExternalLink, Upload, FileText, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -46,6 +46,45 @@ const CoursesManager = () => {
   const deleteCourse = useDeleteCourse();
 
   const [isAddOpen, setIsAddOpen] = useState(false);
+  const [indexingCourseId, setIndexingCourseId] = useState<string | null>(null);
+
+  const handleReindexPdf = async (course: Course) => {
+    if (!course.url.includes('/storage/v1/object/public/courses/') || !course.url.toLowerCase().endsWith('.pdf')) {
+      toast.error("Questo corso non ha un PDF indicizzabile");
+      return;
+    }
+
+    const pdfPath = course.url.split('/courses/')[1];
+    if (!pdfPath) {
+      toast.error("Percorso PDF non valido");
+      return;
+    }
+
+    setIndexingCourseId(course.id);
+    toast.info("Indicizzazione PDF in corso...");
+    
+    try {
+      const { data, error } = await supabase.functions.invoke('process-pdf', {
+        body: { course_id: course.id, pdf_path: pdfPath }
+      });
+      if (error) {
+        console.error("PDF indexing error:", error);
+        toast.error("Errore indicizzazione PDF: " + (error.message || "sconosciuto"));
+      } else if (data?.warning) {
+        // PDF is image-based or protected
+        toast.error(data.warning, { duration: 8000 });
+      } else if (data?.chunks_created === 0) {
+        toast.error("Nessun contenuto estratto dal PDF. Potrebbe essere un PDF scansionato senza testo selezionabile.", { duration: 8000 });
+      } else {
+        toast.success(`PDF indicizzato! ${data?.chunks_created || 0} pagine estratte per ricerca AI.`);
+      }
+    } catch (err) {
+      console.error("PDF indexing failed:", err);
+      toast.error("Errore durante l'indicizzazione");
+    } finally {
+      setIndexingCourseId(null);
+    }
+  };
   const [editingCourse, setEditingCourse] = useState<Course | null>(null);
 
   const [formData, setFormData] = useState({
@@ -242,6 +281,22 @@ const CoursesManager = () => {
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
+                    {/* Re-index PDF button - only show for PDF courses */}
+                    {course.url.toLowerCase().endsWith('.pdf') && course.url.includes('/storage/v1/object/public/courses/') && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => handleReindexPdf(course)}
+                        disabled={indexingCourseId === course.id}
+                        title="Reindicizza PDF per ricerca AI"
+                      >
+                        {indexingCourseId === course.id ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <RefreshCw className="h-4 w-4 text-primary" />
+                        )}
+                      </Button>
+                    )}
                     <Button
                       variant="ghost"
                       size="icon"
