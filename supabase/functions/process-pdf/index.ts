@@ -7,6 +7,15 @@ const corsHeaders = {
 };
 
 // Simple PDF text extraction using regex patterns for text streams
+function sanitizeExtractedText(input: string): string {
+  // Postgres TEXT cannot contain NUL (\u0000) and we should drop other control chars.
+  return input
+    // keep \t \n \r, remove other control chars (including NUL)
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function extractTextFromPdf(pdfBuffer: Uint8Array): string[] {
   const decoder = new TextDecoder("latin1");
   const pdfContent = decoder.decode(pdfBuffer);
@@ -52,15 +61,15 @@ function extractTextFromPdf(pdfBuffer: Uint8Array): string[] {
     }
     
     // Clean up the text
-    pageText = pageText
-      .replace(/\\n/g, "\n")
-      .replace(/\\r/g, "")
-      .replace(/\\t/g, " ")
-      .replace(/\\\(/g, "(")
-      .replace(/\\\)/g, ")")
-      .replace(/\\\\/g, "\\")
-      .replace(/\s+/g, " ")
-      .trim();
+    pageText = sanitizeExtractedText(
+      pageText
+        .replace(/\\n/g, "\n")
+        .replace(/\\r/g, "")
+        .replace(/\\t/g, " ")
+        .replace(/\\\(/g, "(")
+        .replace(/\\\)/g, ")")
+        .replace(/\\\\/g, "\\")
+    );
     
     if (pageText.length > 10) {
       pages.push(pageText);
@@ -78,9 +87,8 @@ function extractTextFromPdf(pdfBuffer: Uint8Array): string[] {
         combinedText += m[1] + " ";
       }
     }
-    if (combinedText.length > 20) {
-      pages.push(combinedText.replace(/\s+/g, " ").trim());
-    }
+    combinedText = sanitizeExtractedText(combinedText);
+    if (combinedText.length > 20) pages.push(combinedText);
   }
   
   return pages;
