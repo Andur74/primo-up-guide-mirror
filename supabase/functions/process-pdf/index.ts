@@ -1,12 +1,16 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+// @ts-ignore - pdfjs-dist works in Deno
+import * as pdfjsLib from "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.min.mjs";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-// Simple PDF text extraction using regex patterns for text streams
+// Disable worker for server-side usage
+pdfjsLib.GlobalWorkerOptions.workerSrc = "";
+
 function sanitizeExtractedText(input: string): string {
   // Postgres TEXT cannot contain NUL (\u0000) and we should drop other control chars.
   return input
@@ -16,7 +20,49 @@ function sanitizeExtractedText(input: string): string {
     .trim();
 }
 
-function extractTextFromPdf(pdfBuffer: Uint8Array): string[] {
+async function extractTextFromPdfWithPdfJs(pdfBuffer: Uint8Array): Promise<string[]> {
+  const pages: string[] = [];
+  
+  try {
+    const loadingTask = pdfjsLib.getDocument({ data: pdfBuffer, useSystemFonts: true });
+    const pdf = await loadingTask.promise;
+    
+    console.log(`PDF loaded with ${pdf.numPages} pages`);
+    
+    for (let i = 1; i <= pdf.numPages; i++) {
+      try {
+        const page = await pdf.getPage(i);
+        const textContent = await page.getTextContent();
+        
+        const pageText = textContent.items
+          .map((item: any) => item.str || "")
+          .join(" ");
+        
+        const cleanedText = sanitizeExtractedText(pageText);
+        
+        if (cleanedText.length > 10) {
+          pages.push(cleanedText);
+        } else {
+          // Push empty marker to maintain page numbering
+          pages.push("");
+        }
+      } catch (pageError) {
+        console.error(`Error extracting page ${i}:`, pageError);
+        pages.push("");
+      }
+    }
+    
+    // Filter out empty pages but keep track of original page numbers
+    // Actually, we need to keep page numbers aligned, so we'll filter later
+  } catch (error) {
+    console.error("PDF.js extraction failed:", error);
+  }
+  
+  return pages;
+}
+
+// Fallback: Simple PDF text extraction using regex patterns for text streams
+function extractTextFromPdfFallback(pdfBuffer: Uint8Array): string[] {
   const decoder = new TextDecoder("latin1");
   const pdfContent = decoder.decode(pdfBuffer);
   
@@ -137,12 +183,33 @@ serve(async (req) => {
     const arrayBuffer = await pdfData.arrayBuffer();
     const pdfBuffer = new Uint8Array(arrayBuffer);
     
-    // Extract text from PDF
-    const pages = extractTextFromPdf(pdfBuffer);
-    console.log(`Extracted ${pages.length} pages with text`);
+    // Try PDF.js first (handles compressed PDFs, modern format)
+    console.log("Attempting PDF.js extraction...");
+    let pages = await extractTextFromPdfWithPdfJs(pdfBuffer);
+    
+    // Filter out empty pages but track original page numbers
+    const pagesWithNumbers: { pageNumber: number; text: string }[] = [];
+    for (let i = 0; i < pages.length; i++) {
+      if (pages[i].length > 10) {
+        pagesWithNumbers.push({ pageNumber: i + 1, text: pages[i] });
+      }
+    }
+    
+    // If PDF.js didn't extract anything, try fallback
+    if (pagesWithNumbers.length === 0) {
+      console.log("PDF.js found no text, trying fallback parser...");
+      const fallbackPages = extractTextFromPdfFallback(pdfBuffer);
+      for (let i = 0; i < fallbackPages.length; i++) {
+        if (fallbackPages[i].length > 10) {
+          pagesWithNumbers.push({ pageNumber: i + 1, text: fallbackPages[i] });
+        }
+      }
+    }
+    
+    console.log(`Extracted ${pagesWithNumbers.length} pages with text`);
 
-    // If no pages extracted, create a single chunk with minimal info
-    if (pages.length === 0) {
+    // If no pages extracted, return warning
+    if (pagesWithNumbers.length === 0) {
       console.log("No text extracted - PDF may be image-based or encrypted");
       return new Response(
         JSON.stringify({
@@ -150,7 +217,7 @@ serve(async (req) => {
           entity_type: entityType,
           pages_processed: 0,
           chunks_created: 0,
-          warning: "Nessun testo estratto - il PDF potrebbe essere basato su immagini o protetto"
+          warning: "Nessun testo estratto - il PDF potrebbe essere basato su immagini (scansione) o protetto. Per i PDF scansionati è necessario un PDF con layer di testo."
         }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
@@ -163,11 +230,11 @@ serve(async (req) => {
       await supabase.from("pdf_chunks").delete().eq("theme_id", entityId);
     }
 
-    // Create chunks
-    const chunks: any[] = pages.map((text, index) => {
+    // Create chunks with correct page numbers
+    const chunks: any[] = pagesWithNumbers.map(({ pageNumber, text }) => {
       const chunk: any = {
         pdf_path,
-        page_number: index + 1,
+        page_number: pageNumber,
         text_content: text.substring(0, 10000), // Limit text size
       };
       if (entityType === "course") {
@@ -197,7 +264,7 @@ serve(async (req) => {
       JSON.stringify({
         success: true,
         entity_type: entityType,
-        pages_processed: pages.length,
+        pages_processed: pagesWithNumbers.length,
         chunks_created: chunks.length,
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
