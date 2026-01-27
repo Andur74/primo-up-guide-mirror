@@ -13,7 +13,6 @@ import {
   Trophy, 
   Sparkles, 
   Zap, 
-  ArrowRight,
   Gift,
   Info
 } from "lucide-react";
@@ -54,7 +53,7 @@ const SimulatorBanner = () => {
                 </Badge>
               )}
               <h3 className="text-sm font-bold text-white">
-                Simulatore AI
+                Egoless Training
               </h3>
               
               {/* Prizes Tooltip */}
@@ -101,12 +100,11 @@ const SimulatorBanner = () => {
           <Button 
             asChild 
             size="sm"
-            className="bg-white text-purple-700 hover:bg-white/90 font-semibold shadow-lg h-9 px-3"
+            className="bg-white text-purple-700 hover:bg-white/90 font-semibold shadow-lg h-8 px-2"
           >
-            <Link to="/simulator" className="flex items-center gap-1.5">
-              {hasContest ? <Gift className="w-3.5 h-3.5" /> : <Sparkles className="w-3.5 h-3.5" />}
-              Gioca
-              <ArrowRight className="w-3.5 h-3.5" />
+            <Link to="/simulator" className="flex items-center gap-1">
+              {hasContest ? <Gift className="w-3 h-3" /> : <Sparkles className="w-3 h-3" />}
+              <span className="text-xs">Gioca</span>
             </Link>
           </Button>
         </div>
