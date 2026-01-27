@@ -65,12 +65,12 @@ export interface QuestionWithAnswers extends QuizQuestion {
   answers: QuizAnswer[];
 }
 
-// Status badge config
+// Status badge config - Updated thresholds for balanced progression
 export const STATUS_CONFIG = {
   'Egoless Junior': { emoji: '🌱', color: 'bg-green-100 text-green-800', minPoints: 0 },
-  'Egoless Rising': { emoji: '🚀', color: 'bg-blue-100 text-blue-800', minPoints: 100 },
-  'Egoless Pro': { emoji: '⭐', color: 'bg-purple-100 text-purple-800', minPoints: 250 },
-  'Egoless Master': { emoji: '👑', color: 'bg-amber-100 text-amber-800', minPoints: 400 },
+  'Egoless Rising': { emoji: '🚀', color: 'bg-blue-100 text-blue-800', minPoints: 150 },
+  'Egoless Pro': { emoji: '⭐', color: 'bg-purple-100 text-purple-800', minPoints: 400 },
+  'Egoless Master': { emoji: '👑', color: 'bg-amber-100 text-amber-800', minPoints: 700 },
 };
 
 // Hook: Get active quiz

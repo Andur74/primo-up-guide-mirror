@@ -1142,6 +1142,7 @@ export type Database = {
           month_number: number
           prize_awarded: boolean | null
           quizzes_completed: number | null
+          simulator_points: number | null
           total_points: number | null
           updated_at: string | null
           user_id: string
@@ -1154,6 +1155,7 @@ export type Database = {
           month_number: number
           prize_awarded?: boolean | null
           quizzes_completed?: number | null
+          simulator_points?: number | null
           total_points?: number | null
           updated_at?: string | null
           user_id: string
@@ -1166,6 +1168,7 @@ export type Database = {
           month_number?: number
           prize_awarded?: boolean | null
           quizzes_completed?: number | null
+          simulator_points?: number | null
           total_points?: number | null
           updated_at?: string | null
           user_id?: string
@@ -2401,6 +2404,15 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      increment_simulator_points: {
+        Args: {
+          p_month?: number
+          p_points?: number
+          p_user_id: string
+          p_year?: number
+        }
+        Returns: undefined
       }
       increment_simulator_wallet: {
         Args: {
