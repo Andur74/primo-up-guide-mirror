@@ -1,8 +1,6 @@
 import { motion } from "framer-motion";
 import { GraduationCap, ExternalLink } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { toast } from "sonner";
 import type { Course } from "@/hooks/useCourses";
 
 interface CourseCardProps {
@@ -10,13 +8,6 @@ interface CourseCardProps {
 }
 
 const CourseCard = ({ course }: CourseCardProps) => {
-  const handleOpenCourse = () => {
-    window.open(course.url, "_blank", "noopener,noreferrer");
-    toast.info("Il corso si è aperto in una nuova scheda", {
-      description: "Torna qui quando hai finito",
-    });
-  };
-
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -60,14 +51,16 @@ const CourseCard = ({ course }: CourseCardProps) => {
           )}
         </div>
 
-        <Button 
-          onClick={handleOpenCourse}
-          className="w-full"
-          size="sm"
+        {/* Native anchor tag for reliable mobile behavior */}
+        <a
+          href={course.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center justify-center gap-2 w-full h-9 px-4 bg-primary text-primary-foreground rounded-md text-sm font-medium hover:bg-primary/90 transition-colors"
         >
-          <GraduationCap className="h-4 w-4 mr-2" />
+          <GraduationCap className="h-4 w-4" />
           Inizia il corso
-        </Button>
+        </a>
       </div>
     </motion.div>
   );
