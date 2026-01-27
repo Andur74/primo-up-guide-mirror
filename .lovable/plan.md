@@ -1,170 +1,140 @@
 
-# Piano: Riorganizzazione Feed EgolessHome
+
+# Piano: Cornici Blocchi Tematici e Rinominazione
 
 ## Obiettivo
-Ristrutturare la home page in blocchi tematici ben definiti per una lettura più pulita e ordinata, mantenendo in evidenza le informazioni chiave.
+Migliorare la leggibilità della home page aggiungendo cornici visive ai blocchi tematici, rinominando le sezioni e correggendo la sovrapposizione del pulsante "Gioca".
 
-## Struttura Proposta
+## Modifiche Richieste
+
+### 1. Cornici per i Blocchi Tematici
+
+Ogni blocco tematico sarà racchiuso in un contenitore con:
+- Bordo leggero ma evidente (`border border-border/60`)
+- Sfondo leggermente differenziato (`bg-card/30`)
+- Padding interno uniforme
+- Angoli arrotondati (`rounded-xl`)
 
 ```text
-┌─────────────────────────────────────────────────────┐
-│  📖 STORIES                                         │
-├─────────────────────────────────────────────────────┤
-│  🎯 HEADER + BANNER PROGRAMMA                       │
-│  (Saluto + EGOLESS 2026 + giorni rimanenti)         │
-├─────────────────────────────────────────────────────┤
-│  📚 BLOCCO TEMA DEL MESE (compatto)                 │
-│  (Altezza ridotta, solo titolo + CTA)               │
-├─────────────────────────────────────────────────────┤
-│  📊 BLOCCO PERFORMANCE                              │
-│  ┌─────────────────────────────────────────────────┐│
-│  │ Performance Aziendale (compact)                 ││
-│  ├─────────────────────────────────────────────────┤│
-│  │ Performance Gruppo (compact) [se CM]            ││
-│  ├─────────────────────────────────────────────────┤│
-│  │ Pos. Clinica | Pos. Gruppo  [grid 2 col]        ││
-│  └─────────────────────────────────────────────────┘│
-├─────────────────────────────────────────────────────┤
-│  🎮 BLOCCO GAMIFICATION                             │
-│  ┌─────────────────────────────────────────────────┐│
-│  │ Wallet Widget (ridisegnato):                    ││
-│  │ - Bilancio punti (quiz + simulator)             ││
-│  │ - Progress verso Egoless Master                 ││
-│  │ - CTA: "Accumula punti con Quiz e Simulator!"   ││
-│  ├─────────────────────────────────────────────────┤│
-│  │ Daily Streak Badge (inline con wallet)          ││
-│  ├─────────────────────────────────────────────────┤│
-│  │ Quiz Card (compact)                             ││
-│  ├─────────────────────────────────────────────────┤│
-│  │ Simulator Banner (compact)                      ││
-│  └─────────────────────────────────────────────────┘│
-├─────────────────────────────────────────────────────┤
-│  🔔 NOTIFICHE (collapsible)                         │
-│  (Push + Install banners - compatti)                │
-├─────────────────────────────────────────────────────┤
-│  ⚡ ATTIVITÀ LIVE (adattabile)                      │
-│  (Altezza dinamica basata su numero attività)       │
-├─────────────────────────────────────────────────────┤
-│  📢 ANNUNCI (feed posts)                            │
-└─────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────┐
+│  📊 PERFORMANCE                          │
+│  ┌────────────────────────────────────┐  │
+│  │ Company KPI                        │  │
+│  ├────────────────────────────────────┤  │
+│  │ Group KPI                          │  │
+│  ├────────────────────────────────────┤  │
+│  │ Clinica | Gruppo                   │  │
+│  └────────────────────────────────────┘  │
+└──────────────────────────────────────────┘
 ```
 
-## Modifiche Dettagliate
+### 2. Rinominazione Blocchi
 
-### 1. Nuovo Ordine dei Blocchi in `EgolessHome.tsx`
+| Blocco Attuale | Nuovo Nome |
+|----------------|------------|
+| Gamification | **Egoless Games** |
+| Simulatore AI | **Egoless Training** |
 
-**Prima:**
-1. Stories
-2. Header + Program Banner
-3. WalletWidget
-4. DailyStreakBadge
-5. SimulatorBanner
-6. EnhancedQuizCard
-7. CompanyKpiBanner
-8. GroupKpiBanner
-9. Push/Install Banners
-10. Quick Stats (Clinic/Group cards)
-11. Current Theme Card
-12. LiveActivityFeed
-13. EgolessAnnouncements
+Alternative considerate per il simulatore:
+- "Egoless Training" (allenamento guidato)
+- "AI Coach" (coaching intelligente)
+- "Egoless Gym" (palestra virtuale)
 
-**Dopo:**
-1. Stories
-2. Header + Program Banner
-3. **BLOCCO TEMA DEL MESE** (compatto)
-4. **BLOCCO PERFORMANCE** (Company KPI → Group KPI → Quick Stats grid)
-5. **BLOCCO GAMIFICATION** (Wallet + Streak + Quiz + Simulator)
-6. Push/Install Banners (compatti)
-7. LiveActivityFeed (altezza adattabile)
-8. EgolessAnnouncements
+**Scelta consigliata:** "Egoless Training" - comunica l'idea di allenamento/formazione pratica.
 
-### 2. Tema del Mese - Versione Compatta
+### 3. Correzione Pulsante "Gioca"
 
-Ridurre l'altezza del banner attuale:
-- Rimuovere descrizione (mostrare solo titolo)
-- Ridurre padding verticale
-- Mantiene gradiente ma più sottile
-- Altezza target: ~80px invece di ~130px
+Il pulsante si sovrappone all'icona Info (ⓘ) perché:
+- Il pulsante ha `h-9 px-3` (altezza e padding)
+- L'icona Info è posizionata con `ml-auto` nella stessa riga
 
-### 3. Blocco Performance
+**Soluzione:**
+- Ridurre dimensioni pulsante: `h-8 px-2.5` invece di `h-9 px-3`
+- Ridurre leggermente il font delle icone interne
+- Aggiungere gap tra Info icon e pulsante
 
-Raggruppare visivamente con una sezione titolata:
-- Etichetta "Performance" con icona
-- CompanyKpiBanner (già compact)
-- GroupKpiBanner (già compact) - solo per CM con gruppo
-- Grid 2 colonne: Clinica + Gruppo (già esistente, spostare qui)
+### 4. Blocco Live Activity
 
-### 4. Blocco Gamification - Punti da Quiz E Simulator
+**Verifica completata:** Il blocco non è visibile perché:
+- Attualmente c'è solo 1 attività con visibilità "company" negli ultimi 7 giorni
+- Il componente `LiveActivityFeed` nasconde il blocco quando ci sono meno di 3 attività (comportamento corretto)
 
-**Modifiche al sistema punti:**
+Quando ci saranno 3+ attività, il blocco apparirà automaticamente.
 
-Attualmente:
-- Quiz: 10 punti per risposta corretta (max 100 per quiz)
-- Simulator: Solo guadagni monetari (€), non contribuiscono allo status
+## Dettagli Implementazione
 
-**Proposta di modifica:**
-- Quiz: **5 punti** per risposta corretta (max 50 per quiz)
-- Simulator OK: **15 punti** per ogni simulazione superata
+### File: `src/pages/EgolessHome.tsx`
 
-**Nuove soglie (ribilanciate):**
-| Status | Punti Richiesti (prima) | Punti Richiesti (dopo) |
-|--------|-------------------------|------------------------|
-| Junior | 0 | 0 |
-| Rising | 100 | 150 |
-| Pro | 250 | 400 |
-| Master | 400 | 700 |
+**Modifiche al blocco Performance (linee 114-213):**
+- Avvolgere in contenitore con cornice
+- Classe: `border border-border/60 rounded-xl p-3 bg-card/30`
 
-**Motivazione:** Con 5 mesi di programma e quiz settimanali (20 quiz), più simulazioni contest, un utente attivo può raggiungere Master accumulando punti da entrambe le fonti senza arrivarci troppo rapidamente.
+**Modifiche al blocco Gamification (linee 218-232):**
+- Rinominare da "Gamification" a "Egoless Games"
+- Avvolgere in contenitore con cornice
+- Stessa classe del blocco Performance
 
-**Modifiche al codice:**
-- `useUserWalletSummary.ts`: Includere punti simulator nel calcolo status
-- `useQuiz.ts`: Ridurre `points` per domanda da 10 a 5
-- `simulator-chat/index.ts`: Aggiungere logica per assegnare punti (non solo €)
-- Nuova tabella/colonna: `egoless_user_simulator_points` o aggiunta a `egoless_user_quiz_stats`
+### File: `src/components/home/SimulatorBanner.tsx`
 
-### 5. WalletWidget Ridisegnato
+**Modifiche al titolo (linea 56-58):**
+```tsx
+// Da:
+<h3 className="text-sm font-bold text-white">
+  Simulatore AI
+</h3>
 
-- Messaggistica motivazionale: "Diventa Egoless Master! Accumula punti con Quiz e Simulator AI"
-- Mostrare punti da entrambe le fonti
-- Progress bar unificata
-- Daily Streak inline (non separato)
+// A:
+<h3 className="text-sm font-bold text-white">
+  Egoless Training
+</h3>
+```
 
-### 6. Simulator Banner - Versione Compatta
+**Modifiche al pulsante (linee 101-111):**
+```tsx
+// Da:
+<Button 
+  asChild 
+  size="sm"
+  className="bg-white text-purple-700 hover:bg-white/90 font-semibold shadow-lg h-9 px-3"
+>
+  <Link to="/simulator" className="flex items-center gap-1.5">
+    {hasContest ? <Gift className="w-3.5 h-3.5" /> : <Sparkles className="w-3.5 h-3.5" />}
+    Gioca
+    <ArrowRight className="w-3.5 h-3.5" />
+  </Link>
+</Button>
 
-- Ridurre altezza rimuovendo la sezione premi inline
-- Mantenere premi in un tooltip/popover
-- Altezza target: ~100px invece di ~200px
+// A:
+<Button 
+  asChild 
+  size="sm"
+  className="bg-white text-purple-700 hover:bg-white/90 font-semibold shadow-lg h-8 px-2"
+>
+  <Link to="/simulator" className="flex items-center gap-1">
+    {hasContest ? <Gift className="w-3 h-3" /> : <Sparkles className="w-3 h-3" />}
+    <span className="text-xs">Gioca</span>
+  </Link>
+</Button>
+```
 
-### 7. LiveActivityFeed - Altezza Adattabile
+**Nota:** Rimuovo anche la freccia ArrowRight per guadagnare spazio.
 
-- Se 0-2 attività: nascondere completamente
-- Se 3-5 attività: altezza minima (~120px)
-- Se 6+ attività: altezza standard (~180px)
-- Rimuovere ScrollArea fissa, usare altezza dinamica
+### File: `src/components/home/LiveActivityFeed.tsx`
 
-## File da Modificare
+Nessuna modifica necessaria - il comportamento è corretto. Il blocco apparirà quando ci saranno almeno 3 attività company.
+
+## Riepilogo File da Modificare
 
 | File | Modifiche |
 |------|-----------|
-| `src/pages/EgolessHome.tsx` | Riordinare blocchi, aggiungere sezioni tematiche |
-| `src/components/home/WalletWidget.tsx` | Ridisegnare con messaggistica gamification, integrare streak |
-| `src/components/home/SimulatorBanner.tsx` | Versione compatta con premi in tooltip |
-| `src/components/home/LiveActivityFeed.tsx` | Altezza adattabile dinamicamente |
-| `src/hooks/useUserWalletSummary.ts` | Aggiungere punti simulator al calcolo status |
-| `supabase/functions/simulator-chat/index.ts` | Assegnare punti oltre a € per simulazioni OK |
-
-## Migrazione Database (se punti simulator)
-
-Aggiungere colonna `simulator_points` alla tabella `egoless_user_quiz_stats` oppure creare nuova tabella per tracciare punti unificati. Questa modifica richiede:
-
-1. Migration SQL per aggiungere colonna
-2. RPC function per incrementare punti simulator
-3. Trigger o update nella edge function
+| `src/pages/EgolessHome.tsx` | Cornici blocchi + rinomina "Egoless Games" |
+| `src/components/home/SimulatorBanner.tsx` | Rinomina "Egoless Training" + riduce pulsante |
 
 ## Risultato Atteso
 
-- Home page organizzata in 4 blocchi tematici chiari: Tema, Performance, Gamification, Attività
-- Lettura più pulita e meno disordinata
-- Punti accumulabili da Quiz E Simulator
-- Progressione verso Egoless Master ribilanciata per durare l'intero programma
-- Blocchi compatti che riducono lo scroll verticale
+- Blocchi tematici chiaramente delimitati da cornici leggere
+- Sezione giochi rinominata "Egoless Games"
+- Simulatore rinominato "Egoless Training"
+- Pulsante "Gioca" più compatto, senza sovrapposizione
+- Blocco Live Activity correttamente nascosto (apparirà con 3+ attività)
+
