@@ -44,14 +44,22 @@ interface LiveActivityFeedProps {
 const LiveActivityFeed = ({ compact = false }: LiveActivityFeedProps) => {
   const { data: activities, isLoading } = useActivityFeed(compact ? 5 : 15);
 
+  // Dynamic visibility based on activity count
+  const activityCount = activities?.length || 0;
+  
+  // Hide completely if 0-2 activities
+  if (!isLoading && activityCount < 3) {
+    return null;
+  }
+
   if (isLoading) {
     return (
-      <Card>
-        <CardHeader className="pb-2">
-          <Skeleton className="h-5 w-32" />
+      <Card className="border-0 shadow-sm">
+        <CardHeader className="pb-2 pt-3 px-4">
+          <Skeleton className="h-4 w-28" />
         </CardHeader>
-        <CardContent>
-          <div className="space-y-3">
+        <CardContent className="px-4 pb-3">
+          <div className="space-y-2">
             {[1, 2, 3].map(i => (
               <Skeleton key={i} className="h-10 w-full" />
             ))}
@@ -59,10 +67,6 @@ const LiveActivityFeed = ({ compact = false }: LiveActivityFeedProps) => {
         </CardContent>
       </Card>
     );
-  }
-
-  if (!activities || activities.length === 0) {
-    return null;
   }
 
   const formatEventMessage = (event: typeof activities[0]) => {
@@ -83,8 +87,22 @@ const LiveActivityFeed = ({ compact = false }: LiveActivityFeedProps) => {
     }
   };
 
+  // Dynamic height based on activity count
+  const getHeight = () => {
+    if (compact) {
+      if (activityCount <= 5) return "h-auto"; // Show all, no scroll
+      return "h-[140px]"; // Compact scroll for 6+
+    }
+    return "h-[300px]";
+  };
+
+  // Show fewer items in compact mode
+  const displayedActivities = compact 
+    ? activities?.slice(0, Math.min(activityCount, 5)) 
+    : activities;
+
   return (
-    <Card className={cn("overflow-hidden", compact && "border-0 shadow-sm")}>
+    <Card className={cn("overflow-hidden border-0 shadow-sm")}>
       <CardHeader className="pb-2 pt-3 px-4">
         <CardTitle className="text-sm font-semibold flex items-center gap-2">
           <Activity className="w-4 h-4 text-primary" />
@@ -95,10 +113,10 @@ const LiveActivityFeed = ({ compact = false }: LiveActivityFeedProps) => {
         </CardTitle>
       </CardHeader>
       <CardContent className="px-4 pb-3">
-        <ScrollArea className={compact ? "h-[180px]" : "h-[300px]"}>
+        <div className={cn(activityCount > 5 && compact && "overflow-hidden", getHeight())}>
           <AnimatePresence mode="popLayout">
             <div className="space-y-2">
-              {activities.map((activity, index) => {
+              {displayedActivities?.map((activity, index) => {
                 const config = eventConfig[activity.event_type] || eventConfig.quiz_completed;
                 const Icon = config.icon;
 
@@ -112,10 +130,10 @@ const LiveActivityFeed = ({ compact = false }: LiveActivityFeedProps) => {
                     className="flex items-center gap-3 p-2 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
                   >
                     <div className={cn(
-                      "w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0",
+                      "w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0",
                       config.color
                     )}>
-                      <Icon className="w-4 h-4" />
+                      <Icon className="w-3.5 h-3.5" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-xs text-foreground truncate">
@@ -133,7 +151,7 @@ const LiveActivityFeed = ({ compact = false }: LiveActivityFeedProps) => {
               })}
             </div>
           </AnimatePresence>
-        </ScrollArea>
+        </div>
       </CardContent>
     </Card>
   );

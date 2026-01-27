@@ -327,6 +327,23 @@ oppure
 
     // If mode=contest AND outcome=ok: update wallet
     let walletUpdated = false;
+    let pointsAwarded = false;
+    
+    // Award points for any successful simulation (both contest and training)
+    if (outcome === "ok") {
+      const { error: pointsError } = await supabase.rpc("increment_simulator_points", {
+        p_user_id: session.user_id,
+        p_points: 15, // 15 points per successful simulation
+      });
+
+      if (pointsError) {
+        console.error("Points update error:", pointsError);
+      } else {
+        pointsAwarded = true;
+        console.log(`Points awarded: +15 pt`);
+      }
+    }
+    
     if (session.mode === "contest" && session.contest_id && outcome === "ok") {
       // Get contest reward amount
       const { data: contest } = await supabase
@@ -337,7 +354,7 @@ oppure
 
       const rewardAmount = contest?.reward_amount || 100;
 
-      // Call the increment function
+      // Call the increment function for wallet (€)
       const { error: walletError } = await supabase.rpc("increment_simulator_wallet", {
         p_user_id: session.user_id,
         p_contest_id: session.contest_id,

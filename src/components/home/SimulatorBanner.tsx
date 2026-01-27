@@ -3,12 +3,19 @@ import { useActiveContest } from "@/hooks/useSimulator";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { 
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { 
   Gamepad2, 
   Trophy, 
   Sparkles, 
   Zap, 
   ArrowRight,
-  Gift
+  Gift,
+  Info
 } from "lucide-react";
 
 const SimulatorBanner = () => {
@@ -17,113 +24,98 @@ const SimulatorBanner = () => {
   if (isLoading) return null;
 
   const hasContest = !!activeContest;
+  const hasPrizes = hasContest && (activeContest.prize_1st || activeContest.prize_2nd || activeContest.prize_3rd);
 
   return (
-    <div
-      className="relative overflow-hidden rounded-2xl"
-    >
+    <div className="relative overflow-hidden rounded-xl">
       {/* Static gradient background */}
       <div className="absolute inset-0 bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-600" />
+      
       {/* Content */}
-      <div className="relative p-4">
-        <div className="flex items-start gap-3">
+      <div className="relative p-3">
+        <div className="flex items-center gap-3">
           {/* Icon */}
-          <div
-            className="flex-shrink-0 w-14 h-14 bg-white/20 backdrop-blur-sm rounded-xl flex items-center justify-center border border-white/30 shadow-lg"
-          >
-            <Gamepad2 className="w-7 h-7 text-white" />
+          <div className="flex-shrink-0 w-10 h-10 bg-white/20 backdrop-blur-sm rounded-lg flex items-center justify-center border border-white/30">
+            <Gamepad2 className="w-5 h-5 text-white" />
           </div>
 
           <div className="flex-1 min-w-0">
-            {/* Badge */}
-            <div className="inline-flex mb-1">
+            {/* Badge + Title row */}
+            <div className="flex items-center gap-2 mb-0.5">
               {hasContest ? (
-                <Badge className="bg-amber-400 text-amber-900 border-0 shadow-md">
-                  <Trophy className="w-3 h-3 mr-1" />
-                  Contest Attivo!
+                <Badge className="bg-amber-400 text-amber-900 border-0 text-[10px] px-1.5 py-0">
+                  <Trophy className="w-2.5 h-2.5 mr-0.5" />
+                  Contest
                 </Badge>
               ) : (
-                <Badge className="bg-white/20 text-white border-white/30">
-                  <Zap className="w-3 h-3 mr-1" />
-                  Allenati Gratis
+                <Badge className="bg-white/20 text-white border-white/30 text-[10px] px-1.5 py-0">
+                  <Zap className="w-2.5 h-2.5 mr-0.5" />
+                  Free
                 </Badge>
               )}
+              <h3 className="text-sm font-bold text-white">
+                Simulatore AI
+              </h3>
+              
+              {/* Prizes Tooltip */}
+              {hasPrizes && (
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button className="ml-auto">
+                        <Info className="w-4 h-4 text-white/70 hover:text-white" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent side="left" className="max-w-[200px]">
+                      <div className="space-y-1">
+                        <p className="font-semibold text-xs flex items-center gap-1">
+                          <Trophy className="w-3 h-3 text-amber-500" />
+                          Premi in Palio
+                        </p>
+                        {activeContest.prize_1st && (
+                          <p className="text-xs">🥇 {activeContest.prize_1st}</p>
+                        )}
+                        {activeContest.prize_2nd && (
+                          <p className="text-xs">🥈 {activeContest.prize_2nd}</p>
+                        )}
+                        {activeContest.prize_3rd && (
+                          <p className="text-xs">🥉 {activeContest.prize_3rd}</p>
+                        )}
+                      </div>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              )}
             </div>
-
-            {/* Title */}
-            <h3 className="text-lg font-bold text-white leading-tight">
-              Simulatore AI
-            </h3>
             
             {/* Description */}
-            <p className="text-sm text-white/80 mt-0.5">
+            <p className="text-xs text-white/80">
               {hasContest 
-                ? "Sfida l'AI e fai Target!"
-                : "Pratica le tue skill di vendita con l'AI"
+                ? "Sfida l'AI e guadagna punti!" 
+                : "Allenati con l'AI (+15 pt per OK)"
               }
             </p>
           </div>
-        </div>
 
-        {/* CTA Button */}
-        <div className="mt-3">
+          {/* CTA Button */}
           <Button 
             asChild 
-            className="w-full bg-white text-purple-700 hover:bg-white/90 font-bold shadow-lg h-11"
+            size="sm"
+            className="bg-white text-purple-700 hover:bg-white/90 font-semibold shadow-lg h-9 px-3"
           >
-            <Link to="/simulator" className="flex items-center justify-center gap-2">
-              {hasContest ? (
-                <>
-                  <Gift className="w-4 h-4" />
-                  Partecipa al Contest
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              ) : (
-                <>
-                  <Sparkles className="w-4 h-4" />
-                  Inizia Allenamento
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
+            <Link to="/simulator" className="flex items-center gap-1.5">
+              {hasContest ? <Gift className="w-3.5 h-3.5" /> : <Sparkles className="w-3.5 h-3.5" />}
+              Gioca
+              <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </Button>
         </div>
 
         {/* Contest info footer */}
         {hasContest && activeContest.max_attempts_per_user && (
-          <p className="text-center text-[10px] text-white/60 mt-2">
-            Max {activeContest.max_attempts_per_user} tentativi • Vincerai in base al risultato
+          <p className="text-center text-[9px] text-white/50 mt-2">
+            Max {activeContest.max_attempts_per_user} tentativi • +15 pt per ogni simulazione OK
           </p>
-        )}
-
-        {/* Prizes Section */}
-        {hasContest && (activeContest.prize_1st || activeContest.prize_2nd || activeContest.prize_3rd) && (
-          <div className="mt-3 bg-white/10 backdrop-blur-sm rounded-lg p-3 border border-white/20">
-            <div className="flex items-center gap-2 mb-2">
-              <Trophy className="w-4 h-4 text-amber-300" />
-              <span className="text-xs font-semibold text-white">Premi in Palio</span>
-            </div>
-            <div className="space-y-1">
-              {activeContest.prize_1st && (
-                <div className="flex items-center gap-2 text-xs text-white/90">
-                  <span>🥇</span>
-                  <span>{activeContest.prize_1st}</span>
-                </div>
-              )}
-              {activeContest.prize_2nd && (
-                <div className="flex items-center gap-2 text-xs text-white/80">
-                  <span>🥈</span>
-                  <span>{activeContest.prize_2nd}</span>
-                </div>
-              )}
-              {activeContest.prize_3rd && (
-                <div className="flex items-center gap-2 text-xs text-white/70">
-                  <span>🥉</span>
-                  <span>{activeContest.prize_3rd}</span>
-                </div>
-              )}
-            </div>
-          </div>
         )}
       </div>
     </div>

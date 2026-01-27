@@ -5,6 +5,7 @@ import { STATUS_CONFIG } from "@/hooks/useQuiz";
 
 interface WalletSummary {
   quizPoints: number;
+  simulatorPoints: number;
   simulatorEarnings: number;
   totalBalance: number;
   currentStatus: keyof typeof STATUS_CONFIG;
@@ -14,11 +15,12 @@ interface WalletSummary {
   pointsToNextLevel: number;
 }
 
+// New balanced thresholds
 const STATUS_THRESHOLDS: { status: keyof typeof STATUS_CONFIG; minPoints: number }[] = [
   { status: 'Egoless Junior', minPoints: 0 },
-  { status: 'Egoless Rising', minPoints: 100 },
-  { status: 'Egoless Pro', minPoints: 250 },
-  { status: 'Egoless Master', minPoints: 400 },
+  { status: 'Egoless Rising', minPoints: 150 },
+  { status: 'Egoless Pro', minPoints: 400 },
+  { status: 'Egoless Master', minPoints: 700 },
 ];
 
 export const useUserWalletSummary = () => {
@@ -33,16 +35,16 @@ export const useUserWalletSummary = () => {
         throw new Error('User not authenticated');
       }
 
-      // Fetch quiz stats
+      // Fetch quiz stats (now includes simulator_points)
       const { data: quizStats } = await supabase
         .from('egoless_user_quiz_stats')
-        .select('total_points, quizzes_completed, current_status')
+        .select('total_points, quizzes_completed, current_status, simulator_points')
         .eq('user_id', user.id)
         .eq('month_number', currentMonth)
         .eq('year', currentYear)
         .maybeSingle();
 
-      // Fetch active simulator contest and wallet
+      // Fetch active simulator contest and wallet for earnings (€)
       const { data: activeContest } = await supabase
         .from('egoless_simulator_contests')
         .select('id')
@@ -61,10 +63,18 @@ export const useUserWalletSummary = () => {
         simulatorEarnings = wallet?.total_amount || 0;
       }
 
-      const quizPoints = quizStats?.total_points || 0;
-      const totalBalance = quizPoints + simulatorEarnings;
+      const simulatorPoints = (quizStats as any)?.simulator_points || 0;
+      const quizPoints = (quizStats?.total_points || 0) - simulatorPoints; // Quiz points only
+      const totalBalance = quizStats?.total_points || 0; // Total includes both
       const quizzesCompleted = quizStats?.quizzes_completed || 0;
-      const currentStatus = (quizStats?.current_status as keyof typeof STATUS_CONFIG) || 'Egoless Junior';
+      
+      // Calculate status based on total points with new thresholds
+      let currentStatus: keyof typeof STATUS_CONFIG = 'Egoless Junior';
+      for (const threshold of STATUS_THRESHOLDS) {
+        if (totalBalance >= threshold.minPoints) {
+          currentStatus = threshold.status;
+        }
+      }
 
       // Calculate progress to next level
       const currentThresholdIndex = STATUS_THRESHOLDS.findIndex(t => t.status === currentStatus);
@@ -77,15 +87,16 @@ export const useUserWalletSummary = () => {
       if (nextThreshold) {
         const currentMin = STATUS_THRESHOLDS[currentThresholdIndex].minPoints;
         const nextMin = nextThreshold.minPoints;
-        const pointsInCurrentLevel = quizPoints - currentMin;
+        const pointsInCurrentLevel = totalBalance - currentMin;
         const pointsNeededForLevel = nextMin - currentMin;
         progressToNextLevel = Math.min(100, (pointsInCurrentLevel / pointsNeededForLevel) * 100);
-        pointsToNextLevel = nextMin - quizPoints;
+        pointsToNextLevel = nextMin - totalBalance;
         nextStatus = nextThreshold.status;
       }
 
       return {
         quizPoints,
+        simulatorPoints,
         simulatorEarnings,
         totalBalance,
         currentStatus,
