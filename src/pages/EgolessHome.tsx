@@ -111,8 +111,8 @@ const EgolessHome = () => {
         {/* ============================================ */}
         {/* BLOCCO 2: PERFORMANCE */}
         {/* ============================================ */}
-        <div className="space-y-3">
-          <div className="flex items-center gap-2 px-1">
+        <div className="border border-border/60 rounded-xl p-3 bg-card/30 space-y-3">
+          <div className="flex items-center gap-2">
             <BarChart3 className="w-4 h-4 text-muted-foreground" />
             <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Performance</h2>
           </div>
@@ -213,12 +213,12 @@ const EgolessHome = () => {
         </div>
 
         {/* ============================================ */}
-        {/* BLOCCO 3: GAMIFICATION */}
+        {/* BLOCCO 3: EGOLESS GAMES */}
         {/* ============================================ */}
-        <div className="space-y-3">
-          <div className="flex items-center gap-2 px-1">
+        <div className="border border-border/60 rounded-xl p-3 bg-card/30 space-y-3">
+          <div className="flex items-center gap-2">
             <Gamepad2 className="w-4 h-4 text-muted-foreground" />
-            <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Gamification</h2>
+            <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Egoless Games</h2>
           </div>
           
           {/* Wallet Widget - Shows user's balance, level, and streak */}
