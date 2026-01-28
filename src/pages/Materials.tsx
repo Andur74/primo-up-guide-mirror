@@ -152,8 +152,8 @@ const Materials = () => {
                           <Play className="w-4 h-4 text-primary" />
                         </div>
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <h3 className="font-medium text-sm text-foreground truncate">{course.title}</h3>
+                          <h3 className="font-medium text-sm text-foreground">{course.title}</h3>
+                          <div className="flex items-center gap-2 mt-0.5">
                             <Badge variant="outline" className="text-[10px] shrink-0">
                               {course.category}
                             </Badge>
