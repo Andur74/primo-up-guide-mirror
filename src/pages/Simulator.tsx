@@ -272,35 +272,35 @@ const Simulator = () => {
                     
                     {/* Attempts and Wallet */}
                     <div className="grid grid-cols-2 gap-3">
-                      <div className="bg-muted/50 rounded-lg p-3">
-                        <div className="flex items-center gap-2 mb-1">
-                          <Target className="w-4 h-4 text-muted-foreground" />
+                      <div className="bg-muted/50 rounded-lg p-3 overflow-hidden">
+                        <div className="flex items-center gap-2 mb-2">
+                          <Target className="w-4 h-4 text-muted-foreground shrink-0" />
                           <span className="text-xs text-muted-foreground">Tentativi</span>
                         </div>
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
                           {Array.from({ length: maxAttempts }).map((_, i) => (
                             <div 
                               key={i}
-                              className={`w-3 h-3 rounded-full ${
+                              className={`w-4 h-4 rounded-full shrink-0 ${
                                 i < attemptsUsed 
-                                  ? "bg-muted-foreground" 
+                                  ? "bg-muted-foreground/50" 
                                   : "bg-primary"
                               }`}
                             />
                           ))}
-                          <span className="text-sm ml-2 font-medium">
-                            {remainingAttempts} rimasti
-                          </span>
                         </div>
+                        <p className="text-sm font-medium mt-2">
+                          {remainingAttempts}/{maxAttempts} rimasti
+                        </p>
                       </div>
-                      <div className="bg-muted/50 rounded-lg p-3">
-                        <div className="flex items-center gap-2 mb-1">
-                          <Wallet className="w-4 h-4 text-muted-foreground" />
+                      <div className="bg-muted/50 rounded-lg p-3 overflow-hidden">
+                        <div className="flex items-center gap-2 mb-2">
+                          <Wallet className="w-4 h-4 text-muted-foreground shrink-0" />
                           <span className="text-xs text-muted-foreground">Portafoglio</span>
                         </div>
-                        <span className="text-lg font-semibold text-chart-2">
+                        <p className="text-2xl font-bold text-chart-2">
                           €{userWallet?.total_amount?.toFixed(0) || 0}
-                        </span>
+                        </p>
                       </div>
                     </div>
 
