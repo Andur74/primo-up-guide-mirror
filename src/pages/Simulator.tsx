@@ -214,7 +214,7 @@ const Simulator = () => {
               <Gamepad2 className="w-5 h-5 text-primary" />
             </div>
             <div>
-              <h1 className="text-lg font-semibold">Simulator</h1>
+              <h1 className="text-lg font-semibold">Egoless Training</h1>
               <p className="text-xs text-muted-foreground">Allenati con il role play AI</p>
             </div>
           </div>
