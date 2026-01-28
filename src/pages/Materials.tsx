@@ -42,7 +42,7 @@ const Materials = () => {
   };
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col min-h-full">
       {/* Header */}
       <div className="bg-gradient-to-r from-primary to-secondary px-4 py-6 text-primary-foreground">
         <h1 className="text-2xl font-bold flex items-center gap-2">
@@ -54,7 +54,7 @@ const Materials = () => {
         </p>
       </div>
 
-      <ScrollArea className="flex-1">
+      <div className="flex-1 overflow-auto pb-4">
         <div className="p-4 space-y-6">
           {/* Current Theme Highlight - Moved to top */}
           {currentTheme && (
@@ -275,7 +275,7 @@ const Materials = () => {
             )}
           </section>
         </div>
-      </ScrollArea>
+      </div>
     </div>
   );
 };
