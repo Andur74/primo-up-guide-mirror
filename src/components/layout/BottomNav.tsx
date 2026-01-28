@@ -29,7 +29,7 @@ const BottomNav = () => {
     {
       to: "/simulator",
       icon: Gamepad2,
-      label: "Simulator"
+      label: "Training"
     },
     {
       to: "/materials",
