@@ -153,14 +153,14 @@ export const parseKpiExcel = async (file: File): Promise<KpiImportResult> => {
       h === 'nome clinica'
     );
     
-    // Ftt column (fatturato) for calculating Ticket Fatturato
+    // Ftt column (fatturato) for calculating Ticket Fatturato (solitamente colonna R)
     const fttColIndex = headers.findIndex(h => 
       h === 'ftt'
     );
     
-    // # Teste PV column for calculating Ticket Fatturato (solitamente colonna H)
-    const testePvColIndex = headers.findIndex(h => 
-      h === '# teste pv'
+    // #PV column for calculating Ticket Fatturato (solitamente colonna G)
+    const pvColIndex = headers.findIndex(h => 
+      h === '#pv'
     );
     
     // Accept PV column: exact match "acc medio pv fatt"
@@ -181,8 +181,8 @@ export const parseKpiExcel = async (file: File): Promise<KpiImportResult> => {
       warnings.push('Colonna "Ftt" non trovata (nome esatto richiesto). I valori Ticket Fatturato saranno vuoti.');
     }
 
-    if (testePvColIndex === -1) {
-      warnings.push('Colonna "# Teste PV" non trovata (nome esatto richiesto). I valori Ticket Fatturato saranno vuoti.');
+    if (pvColIndex === -1) {
+      warnings.push('Colonna "#PV" non trovata (solitamente colonna G). I valori Ticket Fatturato saranno vuoti.');
     }
 
     if (acceptColIndex === -1) {
@@ -216,16 +216,16 @@ export const parseKpiExcel = async (file: File): Promise<KpiImportResult> => {
         acceptPv: null
       };
 
-      // Calculate Ticket Fatturato = Ftt / # Teste PV
-      if (fttColIndex !== -1 && testePvColIndex !== -1) {
+      // Calculate Ticket Fatturato = Ftt / #PV
+      if (fttColIndex !== -1 && pvColIndex !== -1) {
         const fttValue = parseCurrencyValue(row[fttColIndex]);
-        const testePvValue = parseIntegerValue(row[testePvColIndex]);
+        const pvValue = parseIntegerValue(row[pvColIndex]);
         
-        if (fttValue !== null && testePvValue !== null && testePvValue > 0) {
-          kpi.ticketFatturato = fttValue / testePvValue;
-        } else if (fttValue !== null && (testePvValue === null || testePvValue === 0)) {
-          warnings.push(`Riga ${i + 1}: Impossibile calcolare Ticket Ftt - # Teste PV mancante o zero`);
-        } else if (fttValue === null && testePvValue !== null) {
+        if (fttValue !== null && pvValue !== null && pvValue > 0) {
+          kpi.ticketFatturato = fttValue / pvValue;
+        } else if (fttValue !== null && (pvValue === null || pvValue === 0)) {
+          warnings.push(`Riga ${i + 1}: Impossibile calcolare Ticket Ftt - #PV mancante o zero`);
+        } else if (fttValue === null && pvValue !== null) {
           warnings.push(`Riga ${i + 1}: Impossibile calcolare Ticket Ftt - Ftt mancante`);
         }
       }
@@ -269,10 +269,10 @@ export const parseKpiExcel = async (file: File): Promise<KpiImportResult> => {
  */
 export const generateKpiTemplate = (): Blob => {
   const data = [
-    ['Nome Clinica', 'Ftt', '# Teste PV', 'Acc Medio PV Fatt'],
-    ['ALBA', '€ 23.754', '29', '44.83%'],
-    ['ROMA', '€ 15.000', '25', '52.00%'],
-    ['MILANO', '€ 32.500', '40', '68.00%'],
+    ['Nome Clinica', '#PV', 'Ftt', 'Acc Medio PV Fatt'],
+    ['ALBA', '29', '€ 23.754', '44.83%'],
+    ['ROMA', '25', '€ 15.000', '52.00%'],
+    ['MILANO', '40', '€ 32.500', '68.00%'],
   ];
 
   const worksheet = XLSX.utils.aoa_to_sheet(data);
@@ -280,8 +280,8 @@ export const generateKpiTemplate = (): Blob => {
   // Set column widths
   worksheet['!cols'] = [
     { wch: 25 }, // Nome Clinica
-    { wch: 15 }, // Ftt
-    { wch: 12 }, // # Teste PV
+    { wch: 10 }, // #PV (colonna G)
+    { wch: 15 }, // Ftt (colonna R)
     { wch: 20 }, // Acc Medio PV Fatt
   ];
   
