@@ -146,8 +146,8 @@ const MobileHeader = () => {
         </Sheet>
 
         {/* Logo */}
-        <Link to="/" className="flex items-center flex-shrink min-w-0 flex-1">
-          <img src={logoEgolessSales} alt="Egoless for Sales" className="h-14 w-auto flex-shrink-0" />
+        <Link to="/" className="flex items-center justify-center flex-1 px-2">
+          <img src={logoEgolessSales} alt="Egoless for Sales" className="h-12 max-h-12 w-auto object-contain" />
         </Link>
 
         <div className="flex items-center gap-0.5 flex-shrink-0">
