@@ -158,9 +158,9 @@ export const parseKpiExcel = async (file: File): Promise<KpiImportResult> => {
       h === 'ftt'
     );
     
-    // #PV column for calculating Ticket Fatturato (solitamente colonna G)
+    // # PV column for calculating Ticket Fatturato (solitamente colonna G)
     const pvColIndex = headers.findIndex(h => 
-      h === '#pv'
+      h === '# pv'
     );
     
     // Accept PV column: exact match "acc medio pv fatt"
@@ -182,7 +182,7 @@ export const parseKpiExcel = async (file: File): Promise<KpiImportResult> => {
     }
 
     if (pvColIndex === -1) {
-      warnings.push('Colonna "#PV" non trovata (solitamente colonna G). I valori Ticket Fatturato saranno vuoti.');
+      warnings.push('Colonna "# PV" non trovata (solitamente colonna G). I valori Ticket Fatturato saranno vuoti.');
     }
 
     if (acceptColIndex === -1) {
@@ -224,7 +224,7 @@ export const parseKpiExcel = async (file: File): Promise<KpiImportResult> => {
         if (fttValue !== null && pvValue !== null && pvValue > 0) {
           kpi.ticketFatturato = fttValue / pvValue;
         } else if (fttValue !== null && (pvValue === null || pvValue === 0)) {
-          warnings.push(`Riga ${i + 1}: Impossibile calcolare Ticket Ftt - #PV mancante o zero`);
+          warnings.push(`Riga ${i + 1}: Impossibile calcolare Ticket Ftt - # PV mancante o zero`);
         } else if (fttValue === null && pvValue !== null) {
           warnings.push(`Riga ${i + 1}: Impossibile calcolare Ticket Ftt - Ftt mancante`);
         }
@@ -269,7 +269,7 @@ export const parseKpiExcel = async (file: File): Promise<KpiImportResult> => {
  */
 export const generateKpiTemplate = (): Blob => {
   const data = [
-    ['Nome Clinica', '#PV', 'Ftt', 'Acc Medio PV Fatt'],
+    ['Nome Clinica', '# PV', 'Ftt', 'Acc Medio PV Fatt'],
     ['ALBA', '29', '€ 23.754', '44.83%'],
     ['ROMA', '25', '€ 15.000', '52.00%'],
     ['MILANO', '40', '€ 32.500', '68.00%'],
@@ -280,7 +280,7 @@ export const generateKpiTemplate = (): Blob => {
   // Set column widths
   worksheet['!cols'] = [
     { wch: 25 }, // Nome Clinica
-    { wch: 10 }, // #PV (colonna G)
+    { wch: 10 }, // # PV (colonna G)
     { wch: 15 }, // Ftt (colonna R)
     { wch: 20 }, // Acc Medio PV Fatt
   ];
