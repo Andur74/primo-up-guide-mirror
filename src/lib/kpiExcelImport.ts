@@ -158,7 +158,7 @@ export const parseKpiExcel = async (file: File): Promise<KpiImportResult> => {
       h === 'ftt'
     );
     
-    // # Teste PV column for calculating Ticket Fatturato
+    // # Teste PV column for calculating Ticket Fatturato (solitamente colonna H)
     const testePvColIndex = headers.findIndex(h => 
       h === '# teste pv'
     );
