@@ -79,7 +79,7 @@ const SimulatorLeaderboard = ({ showTitle = true }: SimulatorLeaderboardProps) =
                     <div className="text-right flex items-center gap-2">
                       <Wallet className="w-4 h-4 text-success" />
                       <p className="text-lg font-bold text-success">
-                        €{entry.total_amount?.toFixed(0) || 0}
+                        {entry.total_amount?.toFixed(0) || 0} pt
                       </p>
                     </div>
                   </div>

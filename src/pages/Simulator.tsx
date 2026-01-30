@@ -299,7 +299,7 @@ const Simulator = () => {
                           <span className="text-xs text-muted-foreground">Portafoglio</span>
                         </div>
                         <p className="text-2xl font-bold text-chart-2">
-                          €{userWallet?.total_amount?.toFixed(0) || 0}
+                          {userWallet?.total_amount?.toFixed(0) || 0} pt
                         </p>
                       </div>
                     </div>
@@ -454,7 +454,7 @@ const Simulator = () => {
                         </span>
                       </div>
                       <div className="flex items-center gap-3 text-sm">
-                        <span className="font-semibold text-chart-2">€{entry.total_amount}</span>
+                        <span className="font-semibold text-chart-2">{entry.total_amount} pt</span>
                         <span className="text-muted-foreground text-xs">
                           {entry.ok_count}✓ {entry.ko_count}✗
                         </span>
