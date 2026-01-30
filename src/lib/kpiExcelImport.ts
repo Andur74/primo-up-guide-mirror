@@ -158,9 +158,9 @@ export const parseKpiExcel = async (file: File): Promise<KpiImportResult> => {
       h === 'ftt'
     );
     
-    // # OV column (opportunità di vendita) for calculating Ticket Fatturato
-    const ovColIndex = headers.findIndex(h => 
-      h === '# ov'
+    // # Teste PV column for calculating Ticket Fatturato
+    const testePvColIndex = headers.findIndex(h => 
+      h === '# teste pv'
     );
     
     // Accept PV column: exact match "acc medio pv fatt"
@@ -181,8 +181,8 @@ export const parseKpiExcel = async (file: File): Promise<KpiImportResult> => {
       warnings.push('Colonna "Ftt" non trovata (nome esatto richiesto). I valori Ticket Fatturato saranno vuoti.');
     }
 
-    if (ovColIndex === -1) {
-      warnings.push('Colonna "# OV" non trovata (nome esatto richiesto). I valori Ticket Fatturato saranno vuoti.');
+    if (testePvColIndex === -1) {
+      warnings.push('Colonna "# Teste PV" non trovata (nome esatto richiesto). I valori Ticket Fatturato saranno vuoti.');
     }
 
     if (acceptColIndex === -1) {
@@ -216,16 +216,16 @@ export const parseKpiExcel = async (file: File): Promise<KpiImportResult> => {
         acceptPv: null
       };
 
-      // Calculate Ticket Fatturato = Ftt / #OV
-      if (fttColIndex !== -1 && ovColIndex !== -1) {
+      // Calculate Ticket Fatturato = Ftt / # Teste PV
+      if (fttColIndex !== -1 && testePvColIndex !== -1) {
         const fttValue = parseCurrencyValue(row[fttColIndex]);
-        const ovValue = parseIntegerValue(row[ovColIndex]);
+        const testePvValue = parseIntegerValue(row[testePvColIndex]);
         
-        if (fttValue !== null && ovValue !== null && ovValue > 0) {
-          kpi.ticketFatturato = fttValue / ovValue;
-        } else if (fttValue !== null && (ovValue === null || ovValue === 0)) {
-          warnings.push(`Riga ${i + 1}: Impossibile calcolare Ticket Ftt - # OV mancante o zero`);
-        } else if (fttValue === null && ovValue !== null) {
+        if (fttValue !== null && testePvValue !== null && testePvValue > 0) {
+          kpi.ticketFatturato = fttValue / testePvValue;
+        } else if (fttValue !== null && (testePvValue === null || testePvValue === 0)) {
+          warnings.push(`Riga ${i + 1}: Impossibile calcolare Ticket Ftt - # Teste PV mancante o zero`);
+        } else if (fttValue === null && testePvValue !== null) {
           warnings.push(`Riga ${i + 1}: Impossibile calcolare Ticket Ftt - Ftt mancante`);
         }
       }
@@ -269,7 +269,7 @@ export const parseKpiExcel = async (file: File): Promise<KpiImportResult> => {
  */
 export const generateKpiTemplate = (): Blob => {
   const data = [
-    ['Nome Clinica', 'Ftt', '# OV', 'Acc Medio PV Fatt'],
+    ['Nome Clinica', 'Ftt', '# Teste PV', 'Acc Medio PV Fatt'],
     ['ALBA', '€ 23.754', '29', '44.83%'],
     ['ROMA', '€ 15.000', '25', '52.00%'],
     ['MILANO', '€ 32.500', '40', '68.00%'],
@@ -281,7 +281,7 @@ export const generateKpiTemplate = (): Blob => {
   worksheet['!cols'] = [
     { wch: 25 }, // Nome Clinica
     { wch: 15 }, // Ftt
-    { wch: 10 }, // # OV
+    { wch: 12 }, // # Teste PV
     { wch: 20 }, // Acc Medio PV Fatt
   ];
   
