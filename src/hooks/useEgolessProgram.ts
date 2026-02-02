@@ -47,6 +47,7 @@ export interface EgolessMonthlyTheme {
   title: string;
   description: string | null;
   materials_url: string | null;
+  pdf_path: string | null;
   course_id: string | null;
   is_active: boolean;
   created_at: string;
