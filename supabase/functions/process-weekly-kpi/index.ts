@@ -11,6 +11,9 @@ interface WeeklyKpiData {
   clinic_name: string;
   week_number: number;
   year: number;
+  month_number?: number;
+  week_in_month?: number;
+  is_month_end?: boolean;
   ticket_medio: number;
   accept_pv: number;
 }
@@ -119,6 +122,9 @@ serve(async (req) => {
           clinic_id: data.clinic_id,
           week_number: data.week_number,
           year: data.year,
+          month_number: data.month_number || null,
+          week_in_month: data.week_in_month || null,
+          is_month_end: data.is_month_end || false,
           ticket_medio: data.ticket_medio,
           accept_pv: data.accept_pv,
           delta_ticket_pct: deltaTicket,
@@ -130,6 +136,37 @@ serve(async (req) => {
         })
         .select()
         .single();
+
+      if (insertError) {
+        console.error(`Error inserting data for clinic ${data.clinic_id}:`, insertError);
+        continue;
+      }
+
+      processedRecords.push(insertedData);
+
+      // If month_end flag is set, copy data to egoless_clinic_kpi for official ranking
+      if (data.is_month_end && data.month_number) {
+        console.log(`Month-end data for clinic ${data.clinic_id}, copying to monthly KPI...`);
+        
+        const { error: monthlyError } = await supabase
+          .from("egoless_clinic_kpi")
+          .upsert({
+            clinic_id: data.clinic_id,
+            month_number: data.month_number,
+            year: data.year,
+            ticket_medio_accettato: data.ticket_medio,
+            accept_pv_percentage: data.accept_pv,
+            is_baseline: false,
+          }, {
+            onConflict: 'clinic_id,month_number,year,is_baseline'
+          });
+
+        if (monthlyError) {
+          console.error(`Error copying to monthly KPI for clinic ${data.clinic_id}:`, monthlyError);
+        } else {
+          console.log(`Successfully copied month-end data to egoless_clinic_kpi for ${data.clinic_id}`);
+        }
+      }
 
       if (insertError) {
         console.error(`Error inserting data for clinic ${data.clinic_id}:`, insertError);
