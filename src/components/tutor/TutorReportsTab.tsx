@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Separator } from "@/components/ui/separator";
 import { useTutorGroup, useTutorRoleplaySessions, useTutorReports, useTutorGroupUsers } from "@/hooks/useTutorData";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,9 +16,10 @@ import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
-import { FileText, Plus, Eye, Loader2 } from "lucide-react";
+import { FileText, Plus, Eye, Loader2, Star } from "lucide-react";
 import AttendanceChecklist from "./AttendanceChecklist";
 import { AttendanceInput } from "@/hooks/useRoleplayAttendance";
+import RatingSlider from "./RatingSlider";
 
 const MONTHS = [
   "Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno",
@@ -48,6 +50,10 @@ const TutorReportsTab = () => {
   const [attendances, setAttendances] = useState<AttendanceInput[]>([]);
   const [formData, setFormData] = useState({
     quality: "" as QualityType | "",
+    theme_coverage: 0,
+    participant_engagement: 0,
+    method_adherence: 0,
+    improvement_vs_previous: 0,
     common_errors: "",
     issues_found: "",
     general_notes: "",
@@ -83,13 +89,17 @@ const TutorReportsTab = () => {
 
     setIsSubmitting(true);
     try {
-      // 1. Save the tutor report
+      // 1. Save the tutor report with new structured fields
       const { error: reportError } = await supabase
         .from('egoless_tutor_reports')
         .insert({
           session_id: selectedSessionId,
           tutor_id: user.id,
           quality: formData.quality,
+          theme_coverage: formData.theme_coverage > 0 ? formData.theme_coverage : null,
+          participant_engagement: formData.participant_engagement > 0 ? formData.participant_engagement : null,
+          method_adherence: formData.method_adherence > 0 ? formData.method_adherence : null,
+          improvement_vs_previous: formData.improvement_vs_previous > 0 ? formData.improvement_vs_previous : null,
           common_errors: formData.common_errors || null,
           issues_found: formData.issues_found || null,
           general_notes: formData.general_notes || null,
@@ -131,6 +141,10 @@ const TutorReportsTab = () => {
       setIsDialogOpen(false);
       setFormData({
         quality: "",
+        theme_coverage: 0,
+        participant_engagement: 0,
+        method_adherence: 0,
+        improvement_vs_previous: 0,
         common_errors: "",
         issues_found: "",
         general_notes: "",
@@ -304,6 +318,45 @@ const TutorReportsTab = () => {
               </Select>
             </div>
 
+            <Separator className="my-2" />
+            
+            {/* Structured Rating Fields */}
+            <div className="space-y-3">
+              <Label className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
+                Valutazione Dettagliata (per analytics OKR)
+              </Label>
+              
+              <RatingSlider
+                label="Copertura Tema del Mese"
+                description="Quanto il tema mensile è stato trattato durante la sessione"
+                value={formData.theme_coverage}
+                onChange={(v) => setFormData({ ...formData, theme_coverage: v })}
+              />
+              
+              <RatingSlider
+                label="Engagement Partecipanti"
+                description="Livello di coinvolgimento attivo dei partecipanti"
+                value={formData.participant_engagement}
+                onChange={(v) => setFormData({ ...formData, participant_engagement: v })}
+              />
+              
+              <RatingSlider
+                label="Aderenza al Metodo Egoless"
+                description="Quanto la sessione ha seguito il metodo Egoless Sales"
+                value={formData.method_adherence}
+                onChange={(v) => setFormData({ ...formData, method_adherence: v })}
+              />
+              
+              <RatingSlider
+                label="Miglioramento vs Mese Precedente"
+                description="Evoluzione rispetto alla sessione del mese scorso"
+                value={formData.improvement_vs_previous}
+                onChange={(v) => setFormData({ ...formData, improvement_vs_previous: v })}
+              />
+            </div>
+
+            <Separator className="my-2" />
+
             <div className="space-y-2">
               <Label>Errori Comuni Riscontrati</Label>
               <Textarea
@@ -367,6 +420,84 @@ const TutorReportsTab = () => {
                       {QUALITY_LABELS[viewingReport.quality as QualityType]}
                     </Badge>
                   </p>
+                </div>
+              )}
+
+              {/* Show structured ratings if available */}
+              {((viewingReport as any).theme_coverage || (viewingReport as any).participant_engagement || 
+                (viewingReport as any).method_adherence || (viewingReport as any).improvement_vs_previous) && (
+                <div className="p-3 bg-muted/30 rounded-lg">
+                  <Label className="text-muted-foreground text-sm">Valutazione Dettagliata</Label>
+                  <div className="grid grid-cols-2 gap-3 mt-2">
+                    {(viewingReport as any).theme_coverage && (
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm">Copertura Tema:</span>
+                        <div className="flex">
+                          {Array.from({ length: 5 }, (_, i) => (
+                            <Star
+                              key={i}
+                              className={`w-3 h-3 ${
+                                i < (viewingReport as any).theme_coverage
+                                  ? 'text-primary fill-primary'
+                                  : 'text-muted-foreground/30'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {(viewingReport as any).participant_engagement && (
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm">Engagement:</span>
+                        <div className="flex">
+                          {Array.from({ length: 5 }, (_, i) => (
+                            <Star
+                              key={i}
+                              className={`w-3 h-3 ${
+                                i < (viewingReport as any).participant_engagement
+                                  ? 'text-primary fill-primary'
+                                  : 'text-muted-foreground/30'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {(viewingReport as any).method_adherence && (
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm">Aderenza Metodo:</span>
+                        <div className="flex">
+                          {Array.from({ length: 5 }, (_, i) => (
+                            <Star
+                              key={i}
+                              className={`w-3 h-3 ${
+                                i < (viewingReport as any).method_adherence
+                                  ? 'text-primary fill-primary'
+                                  : 'text-muted-foreground/30'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {(viewingReport as any).improvement_vs_previous && (
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm">Miglioramento:</span>
+                        <div className="flex">
+                          {Array.from({ length: 5 }, (_, i) => (
+                            <Star
+                              key={i}
+                              className={`w-3 h-3 ${
+                                i < (viewingReport as any).improvement_vs_previous
+                                  ? 'text-primary fill-primary'
+                                  : 'text-muted-foreground/30'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
               
