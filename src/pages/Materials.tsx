@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { useMonthlyThemes, useCurrentTheme } from "@/hooks/useEgolessProgram";
 import { useCourses } from "@/hooks/useCourses";
+import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -13,8 +14,16 @@ import {
   Play,
   FileText,
   CheckCircle2,
-  Clock
+  Clock,
+  Download
 } from "lucide-react";
+
+// Helper to get public URL for theme PDF
+const getThemePdfUrl = (pdfPath: string | null): string | null => {
+  if (!pdfPath) return null;
+  const { data } = supabase.storage.from('theme-materials').getPublicUrl(pdfPath);
+  return data?.publicUrl || null;
+};
 
 const MONTH_NAMES: Record<number, string> = {
   1: "Gennaio",
@@ -84,6 +93,22 @@ const Materials = () => {
                   )}
                   
                   <div className="space-y-2">
+                    {/* PDF Download */}
+                    {currentTheme.pdf_path && (
+                      <Button asChild size="sm" className="w-full justify-start">
+                        <a 
+                          href={getThemePdfUrl(currentTheme.pdf_path) || '#'} 
+                          target="_blank" 
+                          rel="noopener noreferrer"
+                          download
+                        >
+                          <Download className="w-4 h-4 mr-2" />
+                          Scarica PDF del tema
+                          <FileText className="w-3 h-3 ml-auto" />
+                        </a>
+                      </Button>
+                    )}
+
                     {/* Materials Link */}
                     {currentTheme.materials_url && (
                       <Button asChild variant="outline" size="sm" className="w-full justify-start">
@@ -98,8 +123,6 @@ const Materials = () => {
                         </a>
                       </Button>
                     )}
-
-                    {/* Linked Course */}
                     {currentTheme.course_id && (
                       <div>
                         {(() => {
@@ -238,7 +261,15 @@ const Materials = () => {
                               </p>
                             )}
                             
-                            <div className="flex items-center gap-2 mt-2">
+                            <div className="flex items-center gap-2 mt-2 flex-wrap">
+                              {theme.pdf_path && (
+                                <Button asChild variant="ghost" size="sm" className="h-7 text-xs">
+                                  <a href={getThemePdfUrl(theme.pdf_path) || '#'} target="_blank" rel="noopener noreferrer" download>
+                                    <Download className="w-3 h-3 mr-1" />
+                                    PDF
+                                  </a>
+                                </Button>
+                              )}
                               {theme.materials_url && (
                                 <Button asChild variant="ghost" size="sm" className="h-7 text-xs">
                                   <a href={theme.materials_url} target="_blank" rel="noopener noreferrer">
