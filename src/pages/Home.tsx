@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import StoriesPreview from "@/components/stories/StoriesPreview";
 import HomeVideoPreview from "@/components/feed/HomeVideoPreview";
@@ -9,6 +9,7 @@ import EmptyFeedContent from "@/components/home/EmptyFeedContent";
 import UserDashboard from "@/components/home/UserDashboard";
 import InstallAppBanner from "@/components/home/InstallAppBanner";
 import PushNotificationBanner from "@/components/home/PushNotificationBanner";
+import PerformanceAlertBanner from "@/components/kpi/PerformanceAlertBanner";
 import { useVideos } from "@/hooks/useVideos";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -55,7 +56,13 @@ const Home = () => {
               Ciao, <span className="font-medium text-foreground">{profile.first_name}</span>! 👋
             </p>
           )}
-          <UserDashboard />
+          
+          {/* Alert Performance KPI - priorità alta */}
+          <PerformanceAlertBanner />
+          
+          <div className="mt-4">
+            <UserDashboard />
+          </div>
           
           {/* Banner notifiche push - permanente finché non attivate */}
           <div className="mt-4">
