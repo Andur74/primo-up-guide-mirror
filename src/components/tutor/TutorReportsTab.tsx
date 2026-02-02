@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -6,8 +6,9 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useTutorGroup, useTutorRoleplaySessions, useTutorReports } from "@/hooks/useTutorData";
+import { useTutorGroup, useTutorRoleplaySessions, useTutorReports, useTutorGroupUsers } from "@/hooks/useTutorData";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -15,17 +16,28 @@ import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
 import { FileText, Plus, Eye, Loader2 } from "lucide-react";
+import AttendanceChecklist from "./AttendanceChecklist";
+import { AttendanceInput } from "@/hooks/useRoleplayAttendance";
 
 const MONTHS = [
   "Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno",
   "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"
 ];
 
+type QualityType = 'effective' | 'ok' | 'not_effective';
+
+const QUALITY_LABELS: Record<QualityType, string> = {
+  effective: 'Efficace',
+  ok: 'Nella norma',
+  not_effective: 'Non efficace',
+};
+
 const TutorReportsTab = () => {
   const { user } = useAuth();
   const { data: tutorGroup, isLoading: groupLoading } = useTutorGroup();
   const { data: sessions } = useTutorRoleplaySessions(tutorGroup?.id);
   const { data: reports, isLoading: reportsLoading } = useTutorReports(user?.id);
+  const { data: groupUsers, isLoading: usersLoading } = useTutorGroupUsers(tutorGroup?.id);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -33,8 +45,9 @@ const TutorReportsTab = () => {
   const [selectedSessionId, setSelectedSessionId] = useState<string>("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [viewingReport, setViewingReport] = useState<typeof reports[number] | null>(null);
+  const [attendances, setAttendances] = useState<AttendanceInput[]>([]);
   const [formData, setFormData] = useState({
-    attendance_notes: "",
+    quality: "" as QualityType | "",
     common_errors: "",
     issues_found: "",
     general_notes: "",
@@ -44,6 +57,10 @@ const TutorReportsTab = () => {
   const sessionsWithoutReports = sessions?.filter(
     session => !reports?.some(r => r.session_id === session.id)
   ) || [];
+
+  const handleAttendanceChange = useCallback((newAttendances: AttendanceInput[]) => {
+    setAttendances(newAttendances);
+  }, []);
 
   const handleCreateReport = async () => {
     if (!selectedSessionId || !user?.id) {
@@ -55,22 +72,51 @@ const TutorReportsTab = () => {
       return;
     }
 
+    if (!formData.quality) {
+      toast({
+        title: "Errore",
+        description: "Seleziona la qualità della sessione",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setIsSubmitting(true);
     try {
-      const { error } = await supabase
+      // 1. Save the tutor report
+      const { error: reportError } = await supabase
         .from('egoless_tutor_reports')
         .insert({
           session_id: selectedSessionId,
           tutor_id: user.id,
-          attendance_notes: formData.attendance_notes || null,
+          quality: formData.quality,
           common_errors: formData.common_errors || null,
           issues_found: formData.issues_found || null,
           general_notes: formData.general_notes || null,
         });
 
-      if (error) throw error;
+      if (reportError) throw reportError;
 
-      // Mark session as completed
+      // 2. Save attendance records
+      if (attendances.length > 0) {
+        const attendanceRecords = attendances.map(a => ({
+          session_id: a.session_id,
+          user_id: a.user_id,
+          status: a.status,
+          recorded_by: user.id,
+        }));
+
+        const { error: attendanceError } = await supabase
+          .from('egoless_roleplay_attendance')
+          .upsert(attendanceRecords, { 
+            onConflict: 'session_id,user_id',
+            ignoreDuplicates: false 
+          });
+
+        if (attendanceError) throw attendanceError;
+      }
+
+      // 3. Mark session as completed
       await supabase
         .from('egoless_roleplay_sessions')
         .update({ status: 'completed' })
@@ -79,13 +125,17 @@ const TutorReportsTab = () => {
       toast({ title: "Report salvato con successo" });
       queryClient.invalidateQueries({ queryKey: ['tutor-reports'] });
       queryClient.invalidateQueries({ queryKey: ['tutor-roleplay-sessions'] });
+      queryClient.invalidateQueries({ queryKey: ['roleplay-attendance'] });
+      
+      // Reset form
       setIsDialogOpen(false);
       setFormData({
-        attendance_notes: "",
+        quality: "",
         common_errors: "",
         issues_found: "",
         general_notes: "",
       });
+      setAttendances([]);
       setSelectedSessionId("");
     } catch (error) {
       console.error("Error creating report:", error);
@@ -155,7 +205,7 @@ const TutorReportsTab = () => {
                 <TableRow>
                   <TableHead>Sessione</TableHead>
                   <TableHead>Data Invio</TableHead>
-                  <TableHead>Stato Sessione</TableHead>
+                  <TableHead>Qualità</TableHead>
                   <TableHead className="text-right">Azioni</TableHead>
                 </TableRow>
               </TableHeader>
@@ -172,7 +222,13 @@ const TutorReportsTab = () => {
                       }
                     </TableCell>
                     <TableCell>
-                      <Badge variant="default">Completata</Badge>
+                      <Badge variant={
+                        report.quality === 'effective' ? 'default' : 
+                        report.quality === 'ok' ? 'secondary' : 
+                        report.quality === 'not_effective' ? 'outline' : 'secondary'
+                      }>
+                        {report.quality ? QUALITY_LABELS[report.quality as QualityType] : 'N/A'}
+                      </Badge>
                     </TableCell>
                     <TableCell className="text-right">
                       <Button 
@@ -194,7 +250,7 @@ const TutorReportsTab = () => {
 
       {/* Create Report Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Nuovo Report Sessione</DialogTitle>
           </DialogHeader>
@@ -220,14 +276,32 @@ const TutorReportsTab = () => {
               </select>
             </div>
 
-            <div className="space-y-2">
-              <Label>Note Presenze</Label>
-              <Textarea
-                placeholder="Chi era presente, chi assente, note particolari..."
-                value={formData.attendance_notes}
-                onChange={(e) => setFormData({ ...formData, attendance_notes: e.target.value })}
-                rows={3}
+            {/* Attendance Checklist */}
+            {selectedSessionId && (
+              <AttendanceChecklist
+                sessionId={selectedSessionId}
+                groupUsers={groupUsers || []}
+                isLoading={usersLoading}
+                onChange={handleAttendanceChange}
               />
+            )}
+
+            {/* Quality Dropdown */}
+            <div className="space-y-2">
+              <Label>Qualità Sessione *</Label>
+              <Select
+                value={formData.quality}
+                onValueChange={(v) => setFormData({ ...formData, quality: v as QualityType })}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Seleziona qualità..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="effective">Efficace</SelectItem>
+                  <SelectItem value="ok">Nella norma</SelectItem>
+                  <SelectItem value="not_effective">Non efficace</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="space-y-2">
@@ -282,10 +356,17 @@ const TutorReportsTab = () => {
 
           {viewingReport && (
             <div className="space-y-4">
-              {viewingReport.attendance_notes && (
+              {viewingReport.quality && (
                 <div>
-                  <Label className="text-muted-foreground">Note Presenze</Label>
-                  <p className="mt-1">{viewingReport.attendance_notes}</p>
+                  <Label className="text-muted-foreground">Qualità Sessione</Label>
+                  <p className="mt-1">
+                    <Badge variant={
+                      viewingReport.quality === 'effective' ? 'default' : 
+                      viewingReport.quality === 'ok' ? 'secondary' : 'outline'
+                    }>
+                      {QUALITY_LABELS[viewingReport.quality as QualityType]}
+                    </Badge>
+                  </p>
                 </div>
               )}
               
