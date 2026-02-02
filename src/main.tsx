@@ -18,9 +18,9 @@ if ("serviceWorker" in navigator) {
       console.log("[PWA] App ready to work offline");
     },
     onNeedRefresh() {
-      // Auto-update SW without prompting user (for push to work reliably)
-      console.log("[PWA] New content available, updating...");
-      updateSW(true);
+      // Don't auto-reload the page - just log that an update is available
+      // The update will be applied on next natural navigation/reload
+      console.log("[PWA] New content available, will update on next reload");
     },
     onRegisterError(error) {
       console.error("[PWA] SW registration error:", error);

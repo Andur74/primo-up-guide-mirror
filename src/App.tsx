@@ -28,7 +28,16 @@ import QuizPage from "./pages/QuizPage";
 import RoleplaySurvey from "./pages/RoleplaySurvey";
 import Simulator from "./pages/Simulator";
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      // Prevent automatic refetch when window regains focus
+      refetchOnWindowFocus: false,
+      // Keep data fresh for 5 minutes
+      staleTime: 5 * 60 * 1000,
+    },
+  },
+});
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
