@@ -1,231 +1,242 @@
 
-# Piano: Sistema di Monitoraggio KPI con Alert Settimanali e Feedback Loop
+# Piano: Tab Admin Coaching + Sistema Classifiche Separate
 
-## Obiettivo Strategico
+## Obiettivo
+Aggiungere una tab Admin per gestire il sistema di coaching settimanale e separare chiaramente le classifiche settimanali (engagement) da quelle mensili (ufficiali).
 
-Trasformare l'app da strumento passivo a **sistema proattivo di coaching** che:
-1. Rileva automaticamente cali significativi nelle performance settimanali
-2. Attiva un processo di auto-riflessione guidata per il CM
-3. Fornisce al Tutor insight actionable per interventi mirati
-4. Mantiene una pressione positiva costante sull'attenzione alle performance
-
-## Architettura del Sistema
+## Architettura Classifiche
 
 ```text
 ┌─────────────────────────────────────────────────────────────────────────┐
-│                         IMPORT KPI (Lunedì)                             │
-│                    Admin carica dati settimanali                        │
-└──────────────────────────────┬──────────────────────────────────────────┘
-                               │
-                               ▼
-┌─────────────────────────────────────────────────────────────────────────┐
-│                    ANALISI SCOSTAMENTO                                  │
-│   Confronto settimana corrente vs precedente                            │
-│   Soglie: Ticket -5%, Accept -3% → Alert                                │
-└──────────────────────────────┬──────────────────────────────────────────┘
-                               │
-           ┌───────────────────┼───────────────────┐
-           ▼                   ▼                   ▼
-┌──────────────────┐  ┌──────────────────┐  ┌──────────────────┐
-│   ALERT CM       │  │   ALERT TUTOR    │  │   ALERT AM       │
-│   + Questionario │  │   + Dashboard    │  │   + Report        │
-│   Riflessione    │  │   Cliniche       │  │   Cliniche        │
-└────────┬─────────┘  └─────────┬────────┘  └──────────────────┘
-         │                      │
-         ▼                      │
-┌──────────────────┐            │
-│  CM compila      │            │
-│  Questionario    │            │
-│  (24-48h)        │            │
-└────────┬─────────┘            │
-         │                      │
-         ▼                      ▼
-┌─────────────────────────────────────────────────────────────────────────┐
-│                    REPORT AL TUTOR                                      │
-│   Risposte CM + Suggerimenti AI + Call to Action                        │
-└─────────────────────────────────────────────────────────────────────────┘
+│                        SISTEMA CLASSIFICHE                              │
+├─────────────────────────────────┬───────────────────────────────────────┤
+│   CLASSIFICA SETTIMANALE        │   CLASSIFICA MENSILE (UFFICIALE)      │
+│   ────────────────────────      │   ─────────────────────────────       │
+│   • Fonte: kpi_weekly_data      │   • Fonte: egoless_clinic_kpi         │
+│   • Delta week-over-week        │   • Delta vs Baseline                 │
+│   • Scopo: Engagement           │   • Scopo: Competizione               │
+│   • Label: "Trend Settimanale"  │   • Label: "Classifica Ufficiale"     │
+│   • Aggiornata ogni lunedì      │   • Aggiornata a fine mese            │
+└─────────────────────────────────┴───────────────────────────────────────┘
+```
+
+## Logica Caricamento Settimanale
+
+```text
+MESE: Febbraio 2026
+─────────────────────────────────────────────────────────────────────
+Settimana 1 (Lun 3 Feb):  Dati 1-2 Feb     → Media cumulativa W1
+Settimana 2 (Lun 10 Feb): Dati 1-9 Feb     → Media cumulativa W1-2
+Settimana 3 (Lun 17 Feb): Dati 1-16 Feb    → Media cumulativa W1-3
+Settimana 4 (Lun 24 Feb): Dati 1-23 Feb    → Media cumulativa W1-4
+Fine mese (2-3 Mar):      Dati 1-28 Feb    → Dato MENSILE finale
+                                              ↓
+                                   Copia in egoless_clinic_kpi
+                                   Aggiorna classifica ufficiale
+─────────────────────────────────────────────────────────────────────
 ```
 
 ## Modifiche Database
 
-### 1. Nuova Tabella: `kpi_weekly_data`
-Memorizza i dati settimanali per il confronto week-over-week.
+### Alterazione tabella `kpi_weekly_data`
 
-| Campo | Tipo | Descrizione |
-|-------|------|-------------|
-| `id` | UUID | Primary key |
-| `clinic_id` | UUID | FK → clinics |
-| `week_number` | INTEGER | Settimana ISO (1-52) |
-| `year` | INTEGER | Anno |
-| `ticket_medio` | NUMERIC | Ticket medio settimanale |
-| `accept_pv` | NUMERIC | Accept PV % |
-| `delta_ticket_pct` | NUMERIC | % variazione vs settimana precedente |
-| `delta_accept_pct` | NUMERIC | % variazione vs settimana precedente |
-| `alert_triggered` | BOOLEAN | Se ha generato alert |
-| `created_at` | TIMESTAMPTZ | Timestamp creazione |
+```sql
+ALTER TABLE kpi_weekly_data 
+ADD COLUMN month_number INTEGER,
+ADD COLUMN week_in_month INTEGER CHECK (week_in_month BETWEEN 1 AND 5),
+ADD COLUMN is_month_end BOOLEAN DEFAULT false;
+```
 
-### 2. Nuova Tabella: `kpi_performance_reports`
-Memorizza i questionari compilati dai CM sui cali di performance.
+| Campo | Descrizione |
+|-------|-------------|
+| `month_number` | Mese di riferimento (1-12) |
+| `week_in_month` | Numero progressivo settimana nel mese (1-5) |
+| `is_month_end` | Flag per indicare il dato finale del mese |
 
-| Campo | Tipo | Descrizione |
-|-------|------|-------------|
-| `id` | UUID | Primary key |
-| `clinic_id` | UUID | FK → clinics |
-| `cm_id` | UUID | FK → profiles (CM) |
-| `week_number` | INTEGER | Settimana del calo |
-| `year` | INTEGER | Anno |
-| `delta_ticket_pct` | NUMERIC | % calo ticket |
-| `delta_accept_pct` | NUMERIC | % calo accept |
-| `q1_main_cause` | TEXT | Causa principale selezionata |
-| `q2_specific_moment` | TEXT | Momento specifico problematico |
-| `q3_patient_objections` | TEXT | Obiezioni pazienti riscontrate |
-| `q4_self_evaluation` | INTEGER | Autovalutazione 1-5 |
-| `q5_support_needed` | TEXT | Tipo di supporto richiesto |
-| `additional_notes` | TEXT | Note libere |
-| `ai_summary` | TEXT | Sintesi AI per il tutor |
-| `ai_suggestions` | TEXT[] | Suggerimenti AI actionable |
-| `tutor_notified_at` | TIMESTAMPTZ | Quando il tutor è stato notificato |
-| `tutor_action_taken` | TEXT | Azione presa dal tutor |
-| `created_at` | TIMESTAMPTZ | Timestamp creazione |
-| `submitted_at` | TIMESTAMPTZ | Quando il CM ha completato |
+## Componenti Admin
 
-## Edge Functions
+### 1. Nuova Tab "Coaching" in EgolessManager
 
-### 1. `process-weekly-kpi-import` (nuova)
-Elabora l'import settimanale e genera gli alert.
+Aggiungere un nuovo tab con icona `AlertTriangle` o `HeartPulse` per il monitoraggio del sistema di coaching:
 
-**Logica:**
-1. Calcola delta vs settimana precedente per ogni clinica
-2. Identifica cliniche sotto soglia (Ticket < -5% OR Accept < -3%)
-3. Crea record in `kpi_weekly_data`
-4. Genera alert per CM, Tutor, AM delle cliniche interessate
+```text
+[Programma] [Gruppi] [Temi] [KPI] [Coaching] [Report] [Quiz] [Simulator] [OKR]
+                              ↑
+                        NUOVA TAB
+```
 
-### 2. `analyze-performance-report` (nuova)
-Elabora il questionario del CM con AI.
+### 2. Contenuto Tab Coaching
 
-**Logica:**
-1. Riceve le risposte del CM
-2. Usa AI per generare summary e suggerimenti
-3. Notifica il tutor con report completo
-4. Crea notifica in-app per il tutor
+```text
+┌─────────────────────────────────────────────────────────────────────────┐
+│  🏥 COACHING SETTIMANALE                                               │
+├─────────────────────────────────────────────────────────────────────────┤
+│  ┌──────────────┐ ┌──────────────┐ ┌──────────────┐ ┌──────────────┐    │
+│  │ Alert Attivi │ │ In Attesa CM │ │ Da Gestire   │ │ Completati   │    │
+│  │     12       │ │      5       │ │      4       │ │     23       │    │
+│  └──────────────┘ └──────────────┘ └──────────────┘ └──────────────┘    │
+├─────────────────────────────────────────────────────────────────────────┤
+│  [Import Settimanale] [Esporta Report] [Configura Soglie]               │
+├─────────────────────────────────────────────────────────────────────────┤
+│  TABS:                                                                  │
+│  [Dashboard Alert] [Import KPI] [Classifica Settimanale] [Soglie]       │
+└─────────────────────────────────────────────────────────────────────────┘
+```
 
-## Componenti Frontend
+### Sub-Tab: Dashboard Alert
 
-### 1. Pagina CM: Performance Alert
-Quando il CM apre l'app e ha un alert attivo:
-- **Banner rosso** in home con call to action
-- **Modal questionario** con domande guidate:
-  - Q1: "Quale ritieni sia stata la causa principale del calo?" (multiple choice)
-    - Meno pazienti in prima visita
-    - Difficoltà nella fase di proposta
-    - Obiezioni sul prezzo
-    - Problemi organizzativi interni
-    - Altro (testo libero)
-  - Q2: "In quale momento della visita hai riscontrato più difficoltà?" (multiple choice)
-    - Accoglienza
-    - Proposta del piano
-    - Gestione obiezioni
-    - Chiusura
-  - Q3: "Quali obiezioni dei pazienti hai incontrato più spesso?" (testo)
-  - Q4: "Come valuti la tua settimana su scala 1-5?" (slider)
-  - Q5: "Di che tipo di supporto avresti bisogno?" (multiple choice)
-    - Affiancamento durante le visite
-    - Role play su casi specifici
-    - Materiale formativo aggiuntivo
-    - Confronto con colleghi
-    - Altro
+Lista di tutte le cliniche con alert attivi:
+- Status questionario (Pending/Submitted/Reviewed)
+- Delta Ticket e Accept
+- Severity (Warning/Critical)
+- Link al dettaglio CM
 
-### 2. Dashboard Tutor: Alert Cliniche
-Nuovo tab nella dashboard tutor:
-- Lista cliniche con alert attivi
-- Status questionario CM (pending/submitted)
-- Report completo con AI summary
-- Call to action: "Programma intervento"
+### Sub-Tab: Import KPI Settimanale
 
-### 3. Email Templates
-- **Email CM**: Alert + Link al questionario
-- **Email Tutor**: Notifica alert + Dashboard link
-- **Email AM**: Report settimanale cliniche
-- **Email Tutor (post-questionario)**: Report CM + Suggerimenti AI
+Form di import con:
+- Mese di riferimento
+- Numero settimana nel mese (1-5)
+- Checkbox "Fine Mese" (ultimo dato del periodo)
+- Upload Excel con stesso formato KPI esistente
 
-## Struttura Questionario CM (Dettaglio)
+### Sub-Tab: Classifica Settimanale
 
-Le domande sono progettate per:
-1. **Identificare la causa** (Q1) → Fornisce al tutor il focus dell'intervento
-2. **Localizzare il problema** (Q2) → Indica la fase del processo commerciale
-3. **Raccogliere obiezioni reali** (Q3) → Materiale per role play mirati
-4. **Auto-consapevolezza** (Q4) → Indicatore di mindset
-5. **Orientare l'aiuto** (Q5) → Il CM indica cosa ritiene utile
+Preview del ranking basato su delta settimanale:
+- Colonna "Var. Settimana" (delta week-over-week)
+- Colonna "Media Cumulativa Mese"
+- Banner che specifica "Questa è una classifica di trend, non ufficiale"
 
-## Integrazione AI
+### Sub-Tab: Configurazione Soglie
 
-Quando il CM completa il questionario:
+Tabella editabile con:
+- Soglia Warning Ticket (-5% default)
+- Soglia Critical Ticket (-10% default)
+- Soglia Warning Accept (-3% default)
+- Soglia Critical Accept (-7% default)
 
-1. **Analisi delle risposte** → L'AI genera un summary di 2-3 frasi
-2. **Pattern matching** → Confronta con risposte simili di altri CM
-3. **Suggerimenti mirati** → 3 azioni concrete per il tutor:
-   - Es: "Consigliato role play su gestione obiezioni prezzo"
-   - Es: "Proporre affiancamento in clinica prossima settimana"
-   - Es: "Condividere caso studio X dal materiale formativo"
+## Aggiornamento Edge Function
 
-## Flusso Temporale
+Modificare `process-weekly-kpi` per:
+1. Accettare `month_number` e `week_in_month` nei parametri
+2. Se `is_month_end = true`:
+   - Copiare i dati in `egoless_clinic_kpi` come dato mensile
+   - Inviare notifica push "Classifica ufficiale aggiornata"
 
-| Giorno | Azione |
-|--------|--------|
-| **Lunedì** | Admin importa KPI settimanali |
-| **Lunedì** | Sistema calcola delta e invia alert |
-| **Lunedì-Mercoledì** | CM riceve alert e compila questionario |
-| **Entro 48h** | Tutor riceve report con suggerimenti AI |
-| **Settimana** | Tutor pianifica intervento (roleplay, call, affiancamento) |
+```typescript
+// Logica fine mese
+if (data.is_month_end) {
+  await supabase.from("egoless_clinic_kpi").upsert({
+    clinic_id: data.clinic_id,
+    month_number: data.month_number,
+    year: data.year,
+    ticket_medio_accettato: data.ticket_medio,
+    accept_pv_percentage: data.accept_pv,
+    is_baseline: false,
+  }, {
+    onConflict: 'clinic_id,month_number,year,is_baseline'
+  });
+}
+```
 
-## Soglie Alert (Configurabili)
+## Componente Classifica Settimanale (Frontend)
 
-| Metrica | Soglia Default | Severity |
-|---------|----------------|----------|
-| Ticket Medio | < -5% | Warning |
-| Ticket Medio | < -10% | Critical |
-| Accept PV | < -3% | Warning |
-| Accept PV | < -7% | Critical |
+Nuovo componente `WeeklyLeaderboard.tsx`:
+- Fetch da `kpi_weekly_data` per settimana corrente
+- Ordina per delta week-over-week (migliori in cima)
+- Badge "In miglioramento" / "In calo"
+- Disclaimer visivo: "Trend settimanale - Non influenza la classifica ufficiale"
 
-## Privacy e Tono
+## Integrazione Pagine Esistenti
 
-- Il questionario è **privato** tra CM e Tutor
-- L'AM vede solo dati aggregati (non le risposte)
-- Il tono delle comunicazioni è **supportivo, non punitivo**
-- Focus su "aiuto" non su "controllo"
+### Home Page
+Aggiungere toggle o tabs:
+- "Classifica Ufficiale" (mensile)
+- "Trend Settimanale"
 
-## Impatto Atteso
+### Leaderboard Page
+Due sezioni distinte:
+1. **Classifica Ufficiale** (esistente, basata su baseline)
+2. **Trend Settimanale** (nuovo, basata su week-over-week)
 
-1. **CM**: Maggiore consapevolezza delle proprie performance
-2. **Tutor**: Interventi più mirati e tempestivi
-3. **AM**: Visibilità real-time sulle criticità
-4. **Sistema OKR**: Dati qualitativi per KR2/KR3
+## Flusso Operativo Admin
 
-## Fasi di Implementazione
+```text
+OGNI LUNEDÌ:
+1. Admin estrae dati da Power BI (cumulativi dal 1° del mese)
+2. Apre Tab Coaching → Import KPI
+3. Seleziona mese e settimana (es: "Febbraio, Settimana 2")
+4. Upload Excel
+5. Sistema calcola delta vs settimana precedente
+6. Alert inviati automaticamente se delta sotto soglia
+
+FINE MESE (~2-3 giorni dopo):
+1. Admin estrae dato finale del mese
+2. Apre Tab Coaching → Import KPI
+3. Seleziona mese e settimana finale
+4. Spunta "Fine Mese"
+5. Upload Excel
+6. Sistema:
+   - Salva in kpi_weekly_data
+   - COPIA in egoless_clinic_kpi (classifica ufficiale)
+   - Invia notifica "Classifica ufficiale aggiornata"
+```
+
+## File da Creare/Modificare
+
+### Nuovi File
+- `src/components/admin/egoless/EgolessCoachingTab.tsx` - Tab principale
+- `src/components/admin/egoless/WeeklyKpiImport.tsx` - Form import settimanale
+- `src/components/admin/egoless/AlertsDashboard.tsx` - Dashboard alert
+- `src/components/admin/egoless/WeeklyLeaderboard.tsx` - Classifica settimanale
+- `src/components/admin/egoless/ThresholdSettings.tsx` - Configurazione soglie
+- `src/hooks/useWeeklyKpi.ts` - Hook per dati settimanali
+
+### File da Modificare
+- `src/components/admin/EgolessManager.tsx` - Aggiungere tab Coaching
+- `supabase/functions/process-weekly-kpi/index.ts` - Logica fine mese
+- `src/pages/Leaderboard.tsx` - Aggiungere sezione settimanale (opzionale)
+
+## Dettagli Tecnici
+
+### Schema Import Excel Settimanale
+Stesso formato del KPI mensile esistente:
+- Nome Clinica
+- ftt (Fatturato totale)
+- # pv (Numero PV)
+- Acc Medio PV Fatt (Accept %)
+
+Il sistema calcola `ticket_medio = ftt / # pv` come già implementato.
+
+### Calcolo Delta Settimanale
+```typescript
+// Settimana 1: nessun delta (prima del mese)
+// Settimana 2+: delta vs settimana precedente dello stesso mese
+const deltaTicket = ((currentTicket - prevTicket) / prevTicket) * 100;
+```
+
+### RLS Policies
+Stesse policy della tabella `kpi_weekly_data` già implementate (admin/hq full access).
+
+## Fasi Implementazione
 
 ### Fase 1: Database + Backend
-- Creare tabelle `kpi_weekly_data` e `kpi_performance_reports`
-- Sviluppare Edge Function `process-weekly-kpi-import`
-- Integrare con import esistente
+- Migrazione DB per nuovi campi
+- Update Edge Function con logica fine mese
 
-### Fase 2: Frontend CM
-- Componente Alert Banner
-- Modal Questionario Performance
-- Notifiche in-app
+### Fase 2: Tab Admin Coaching
+- EgolessCoachingTab con sub-tabs
+- Import settimanale con nuovo form
+- Dashboard alert (può riutilizzare logica TutorAlertsTab)
 
-### Fase 3: Frontend Tutor
-- Dashboard Alert Cliniche
-- Visualizzazione Report CM
-- Azioni di intervento
+### Fase 3: Classifiche Separate
+- WeeklyLeaderboard component
+- Toggle/tabs nella Leaderboard page
+- Disclaimer chiari su quale classifica è ufficiale
 
-### Fase 4: AI + Email
-- Edge Function `analyze-performance-report`
-- Template email per tutti gli attori
-- Push notifications
+## Note Importanti
 
-## Note Tecniche
-
-- I dati settimanali si affiancano a quelli mensili (non li sostituiscono)
-- L'import può rimanere lo stesso formato Excel, con una nuova opzione "Import Settimanale"
-- Il sistema funziona anche senza AI (summary manuale come fallback)
-- Le soglie sono modificabili da Admin senza deploy
+- I dati settimanali sono **cumulativi** (media dall'inizio del mese)
+- Il delta calcolato è comunque week-over-week per rilevare trend
+- La classifica ufficiale usa SOLO `egoless_clinic_kpi` (invariato)
+- Il flag `is_month_end` triggera la copia automatica nel dato mensile
+- La data di riferimento per l'estrazione rimane l'ultimo giorno del mese precedente
