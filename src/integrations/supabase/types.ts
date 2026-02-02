@@ -403,6 +403,72 @@ export type Database = {
           },
         ]
       }
+      egoless_okr_monthly_reports: {
+        Row: {
+          created_at: string | null
+          email_sent_at: string | null
+          generated_at: string | null
+          group_details: Json | null
+          id: string
+          kr1_company_ticket_delta: number | null
+          kr1_company_ticket_value: number | null
+          kr1_previous_month_ticket: number | null
+          kr2_participation_rate_company: number | null
+          kr2_quality_rate_company: number | null
+          kr2_report_rate_company: number | null
+          kr2_sessions_completed: number | null
+          kr2_sessions_total: number | null
+          kr3_company_distribution: Json | null
+          kr4_avg_group_score: number | null
+          month_number: number
+          report_status: string | null
+          updated_at: string | null
+          year: number
+        }
+        Insert: {
+          created_at?: string | null
+          email_sent_at?: string | null
+          generated_at?: string | null
+          group_details?: Json | null
+          id?: string
+          kr1_company_ticket_delta?: number | null
+          kr1_company_ticket_value?: number | null
+          kr1_previous_month_ticket?: number | null
+          kr2_participation_rate_company?: number | null
+          kr2_quality_rate_company?: number | null
+          kr2_report_rate_company?: number | null
+          kr2_sessions_completed?: number | null
+          kr2_sessions_total?: number | null
+          kr3_company_distribution?: Json | null
+          kr4_avg_group_score?: number | null
+          month_number: number
+          report_status?: string | null
+          updated_at?: string | null
+          year: number
+        }
+        Update: {
+          created_at?: string | null
+          email_sent_at?: string | null
+          generated_at?: string | null
+          group_details?: Json | null
+          id?: string
+          kr1_company_ticket_delta?: number | null
+          kr1_company_ticket_value?: number | null
+          kr1_previous_month_ticket?: number | null
+          kr2_participation_rate_company?: number | null
+          kr2_quality_rate_company?: number | null
+          kr2_report_rate_company?: number | null
+          kr2_sessions_completed?: number | null
+          kr2_sessions_total?: number | null
+          kr3_company_distribution?: Json | null
+          kr4_avg_group_score?: number | null
+          month_number?: number
+          report_status?: string | null
+          updated_at?: string | null
+          year?: number
+        }
+        Relationships: []
+      }
       egoless_program: {
         Row: {
           ai_context_prompt: string | null
@@ -766,6 +832,55 @@ export type Database = {
           },
         ]
       }
+      egoless_roleplay_attendance: {
+        Row: {
+          created_at: string | null
+          id: string
+          recorded_by: string | null
+          session_id: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          recorded_by?: string | null
+          session_id: string
+          status: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          recorded_by?: string | null
+          session_id?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "egoless_roleplay_attendance_recorded_by_fkey"
+            columns: ["recorded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "egoless_roleplay_attendance_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "egoless_roleplay_sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "egoless_roleplay_attendance_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       egoless_roleplay_sessions: {
         Row: {
           ai_suggestions: Json | null
@@ -1093,6 +1208,7 @@ export type Database = {
           general_notes: string | null
           id: string
           issues_found: string | null
+          quality: string | null
           session_id: string
           submitted_at: string | null
           tutor_id: string
@@ -1103,6 +1219,7 @@ export type Database = {
           general_notes?: string | null
           id?: string
           issues_found?: string | null
+          quality?: string | null
           session_id: string
           submitted_at?: string | null
           tutor_id: string
@@ -1113,6 +1230,7 @@ export type Database = {
           general_notes?: string | null
           id?: string
           issues_found?: string | null
+          quality?: string | null
           session_id?: string
           submitted_at?: string | null
           tutor_id?: string
