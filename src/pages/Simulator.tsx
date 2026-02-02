@@ -28,8 +28,20 @@ import {
   Trophy,
   Wallet,
   Dumbbell,
-  AlertCircle
+  AlertCircle,
+  Info
 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   useActiveContest,
   useSimulatorPhases,
@@ -71,6 +83,8 @@ const Simulator = () => {
     feedback: string;
     walletUpdated: boolean;
   } | null>(null);
+  const [showStartDialog, setShowStartDialog] = useState(false);
+  const [pendingStartMode, setPendingStartMode] = useState<"contest" | "training">("contest");
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // Determine view state
@@ -193,6 +207,66 @@ const Simulator = () => {
     return phases?.find(p => p.phase_number === num);
   };
 
+  // Handle confirmed start from dialog
+  const handleConfirmedStart = async () => {
+    setShowStartDialog(false);
+    
+    if (pendingStartMode === "contest" && activeContest) {
+      const firstEnabledPhase = activeContest.enabled_phase_numbers?.[0] || 1;
+      try {
+        const session = await startSimulation.mutateAsync({
+          mode: "contest",
+          phaseNumber: firstEnabledPhase,
+          contestId: activeContest.id,
+        });
+        navigate(`/simulator/${session.id}`);
+      } catch (error: any) {
+        toast.error(error.message || "Errore nell'avvio della simulazione");
+      }
+    } else if (pendingStartMode === "training") {
+      handleStartSimulation();
+    }
+  };
+
+  // Render the start dialog (always mounted, controlled by state)
+  const startDialogElement = (
+    <AlertDialog open={showStartDialog} onOpenChange={setShowStartDialog}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle className="flex items-center gap-2">
+            <Info className="w-5 h-5 text-primary" />
+            Prima di iniziare
+          </AlertDialogTitle>
+          <AlertDialogDescription asChild>
+            <div className="space-y-3">
+              <p>
+                La simulazione consiste in una conversazione di <strong>{MAX_TURNS} turni</strong> con un paziente virtuale.
+              </p>
+              <Alert className="border-primary/30 bg-primary/5">
+                <Info className="h-4 w-4 text-primary" />
+                <AlertDescription className="text-foreground">
+                  Dopo il 5° turno, l'AI valuterà la tua performance e fornirà un esito (OK/KO) con feedback.
+                </AlertDescription>
+              </Alert>
+              {pendingStartMode === "contest" && (
+                <p className="text-sm text-muted-foreground">
+                  ⚠️ In modalità Contest, ogni tentativo consuma uno dei tuoi tentativi disponibili.
+                </p>
+              )}
+            </div>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Annulla</AlertDialogCancel>
+          <AlertDialogAction onClick={handleConfirmedStart}>
+            <Play className="w-4 h-4 mr-2" />
+            Inizia Simulazione
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+
   // Loading state
   if (viewState === "loading") {
     return (
@@ -206,7 +280,9 @@ const Simulator = () => {
   // MODE SELECTION VIEW
   if (viewState === "mode_selection") {
     return (
-      <div className="flex flex-col h-full">
+      <>
+        {startDialogElement}
+        <div className="flex flex-col h-full">
         {/* Header */}
         <div className="border-b border-border bg-card px-4 py-3">
           <div className="flex items-center gap-3">
@@ -233,18 +309,8 @@ const Simulator = () => {
                   }`}
                   onClick={() => {
                     if (remainingAttempts > 0 && !startSimulation.isPending) {
-                      setSelectedMode("contest");
-                      // Start immediately with first enabled phase
-                      const firstEnabledPhase = activeContest.enabled_phase_numbers?.[0] || 1;
-                      startSimulation.mutateAsync({
-                        mode: "contest",
-                        phaseNumber: firstEnabledPhase,
-                        contestId: activeContest.id,
-                      }).then(session => {
-                        navigate(`/simulator/${session.id}`);
-                      }).catch(error => {
-                        toast.error(error.message || "Errore nell'avvio della simulazione");
-                      });
+                      setPendingStartMode("contest");
+                      setShowStartDialog(true);
                     }
                   }}
                 >
@@ -409,7 +475,10 @@ const Simulator = () => {
               <Button 
                 className="w-full" 
                 size="lg"
-                onClick={handleStartSimulation}
+                onClick={() => {
+                  setPendingStartMode("training");
+                  setShowStartDialog(true);
+                }}
                 disabled={startSimulation.isPending}
               >
                 {startSimulation.isPending ? (
@@ -466,7 +535,8 @@ const Simulator = () => {
             )}
           </div>
         </ScrollArea>
-      </div>
+        </div>
+      </>
     );
   }
 
