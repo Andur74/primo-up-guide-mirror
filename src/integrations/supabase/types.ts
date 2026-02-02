@@ -1668,7 +1668,10 @@ export type Database = {
           delta_accept_pct: number | null
           delta_ticket_pct: number | null
           id: string
+          is_month_end: boolean | null
+          month_number: number | null
           ticket_medio: number | null
+          week_in_month: number | null
           week_number: number
           year: number
         }
@@ -1682,7 +1685,10 @@ export type Database = {
           delta_accept_pct?: number | null
           delta_ticket_pct?: number | null
           id?: string
+          is_month_end?: boolean | null
+          month_number?: number | null
           ticket_medio?: number | null
+          week_in_month?: number | null
           week_number: number
           year?: number
         }
@@ -1696,7 +1702,10 @@ export type Database = {
           delta_accept_pct?: number | null
           delta_ticket_pct?: number | null
           id?: string
+          is_month_end?: boolean | null
+          month_number?: number | null
           ticket_medio?: number | null
+          week_in_month?: number | null
           week_number?: number
           year?: number
         }

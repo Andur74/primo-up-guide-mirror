@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Target, Users, BookOpen, BarChart3, FileText, Brain, Gamepad2, ClipboardCheck } from "lucide-react";
+import { Target, Users, BookOpen, BarChart3, FileText, Brain, Gamepad2, ClipboardCheck, HeartPulse } from "lucide-react";
 import EgolessProgramTab from "./egoless/EgolessProgramTab";
 import EgolessGroupsTab from "./egoless/EgolessGroupsTab";
 import EgolessThemesTab from "./egoless/EgolessThemesTab";
@@ -9,6 +9,7 @@ import EgolessReportsTab from "./egoless/EgolessReportsTab";
 import EgolessQuizTab from "./egoless/EgolessQuizTab";
 import EgolessSimulatorTab from "./egoless/EgolessSimulatorTab";
 import EgolessOkrTab from "./egoless/EgolessOkrTab";
+import EgolessCoachingTab from "./egoless/EgolessCoachingTab";
 const EgolessManager = () => {
   const [activeTab, setActiveTab] = useState("program");
 
@@ -42,6 +43,10 @@ const EgolessManager = () => {
             <BarChart3 className="w-4 h-4" />
             <span className="hidden sm:inline">KPI</span>
           </TabsTrigger>
+          <TabsTrigger value="coaching" className="flex items-center gap-2">
+            <HeartPulse className="w-4 h-4" />
+            <span className="hidden sm:inline">Coaching</span>
+          </TabsTrigger>
           <TabsTrigger value="reports" className="flex items-center gap-2">
             <FileText className="w-4 h-4" />
             <span className="hidden sm:inline">Report</span>
@@ -73,6 +78,10 @@ const EgolessManager = () => {
 
         <TabsContent value="kpi">
           <EgolessKpiTab />
+        </TabsContent>
+
+        <TabsContent value="coaching">
+          <EgolessCoachingTab />
         </TabsContent>
 
         <TabsContent value="reports">
