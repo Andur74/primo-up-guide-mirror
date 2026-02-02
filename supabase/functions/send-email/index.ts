@@ -1095,6 +1095,149 @@ serve(async (req: Request): Promise<Response> => {
       );
     }
 
+    // ============== KPI PERFORMANCE REPORT TO TUTOR ==============
+    if (action === "send-kpi-report-to-tutor") {
+      const { 
+        tutor_email, tutor_name, cm_name, clinic_name, week_number,
+        delta_ticket, delta_accept, cause, moment, objections,
+        self_evaluation, support_needed, additional_notes,
+        ai_summary, ai_suggestions 
+      } = body as any;
+
+      if (!tutor_email) {
+        throw new Error("tutor_email is required");
+      }
+
+      const formatDelta = (value: number | null) => {
+        if (value === null) return "N/A";
+        return `${value > 0 ? "+" : ""}${value.toFixed(1)}%`;
+      };
+
+      const suggestionsHtml = ai_suggestions && ai_suggestions.length > 0
+        ? ai_suggestions.map((s: string) => `<li style="margin-bottom: 8px;">${s}</li>`).join("")
+        : "<li>Nessun suggerimento disponibile</li>";
+
+      const htmlContent = `
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        </head>
+        <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; margin: 0; padding: 0; background: #f5f5f5;">
+          <div style="max-width: 600px; margin: 0 auto; background: white;">
+            <div style="background: linear-gradient(135deg, #ef4444, #dc2626); padding: 30px; text-align: center;">
+              <h1 style="color: white; margin: 0; font-size: 24px;">📊 Alert Performance</h1>
+              <p style="color: rgba(255,255,255,0.9); margin: 10px 0 0;">Report compilato dal CM</p>
+            </div>
+            
+            <div style="padding: 30px;">
+              <p style="font-size: 16px; color: #333;">Ciao <strong>${tutor_name}</strong>,</p>
+              
+              <p style="color: #555;">
+                <strong>${cm_name}</strong> della clinica <strong>${clinic_name}</strong> ha compilato il questionario 
+                per il calo performance della settimana <strong>${week_number}</strong>.
+              </p>
+              
+              <!-- Delta Summary -->
+              <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 12px; padding: 20px; margin: 20px 0;">
+                <h3 style="margin: 0 0 15px; color: #dc2626;">📉 Scostamento Rilevato</h3>
+                <table style="width: 100%; border-collapse: collapse;">
+                  <tr>
+                    <td style="padding: 8px 0; color: #666;">Ticket Medio</td>
+                    <td style="padding: 8px 0; color: #dc2626; font-weight: bold;">${formatDelta(delta_ticket)}</td>
+                  </tr>
+                  <tr>
+                    <td style="padding: 8px 0; color: #666;">Accept PV</td>
+                    <td style="padding: 8px 0; color: #dc2626; font-weight: bold;">${formatDelta(delta_accept)}</td>
+                  </tr>
+                </table>
+              </div>
+
+              <!-- AI Analysis -->
+              ${ai_summary ? `
+              <div style="background: #f0fdf4; border: 1px solid #86efac; border-radius: 12px; padding: 20px; margin: 20px 0;">
+                <h3 style="margin: 0 0 15px; color: #16a34a;">🤖 Analisi AI</h3>
+                <p style="color: #333; margin: 0 0 15px;">${ai_summary}</p>
+                <h4 style="margin: 15px 0 10px; color: #166534;">Suggerimenti:</h4>
+                <ul style="margin: 0; padding-left: 20px; color: #333;">
+                  ${suggestionsHtml}
+                </ul>
+              </div>
+              ` : ''}
+              
+              <!-- CM Responses -->
+              <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; margin: 20px 0;">
+                <h3 style="margin: 0 0 15px; color: #334155;">📝 Risposte del CM</h3>
+                <table style="width: 100%; border-collapse: collapse;">
+                  <tr>
+                    <td style="padding: 10px 0; color: #666; vertical-align: top;">Causa principale:</td>
+                    <td style="padding: 10px 0; color: #333;">${cause || "Non specificato"}</td>
+                  </tr>
+                  <tr>
+                    <td style="padding: 10px 0; color: #666; vertical-align: top;">Momento critico:</td>
+                    <td style="padding: 10px 0; color: #333;">${moment || "Non specificato"}</td>
+                  </tr>
+                  <tr>
+                    <td style="padding: 10px 0; color: #666; vertical-align: top;">Obiezioni frequenti:</td>
+                    <td style="padding: 10px 0; color: #333;">${objections || "Non specificato"}</td>
+                  </tr>
+                  <tr>
+                    <td style="padding: 10px 0; color: #666; vertical-align: top;">Autovalutazione:</td>
+                    <td style="padding: 10px 0; color: #333;">${self_evaluation || "N/A"} / 5</td>
+                  </tr>
+                  <tr>
+                    <td style="padding: 10px 0; color: #666; vertical-align: top;">Supporto richiesto:</td>
+                    <td style="padding: 10px 0; color: #333;">${support_needed || "Non specificato"}</td>
+                  </tr>
+                  ${additional_notes ? `
+                  <tr>
+                    <td style="padding: 10px 0; color: #666; vertical-align: top;">Note aggiuntive:</td>
+                    <td style="padding: 10px 0; color: #333;">${additional_notes}</td>
+                  </tr>
+                  ` : ''}
+                </table>
+              </div>
+              
+              <!-- CTA -->
+              <div style="text-align: center; margin: 30px 0;">
+                <a href="https://egoless2026.lovable.app/tutor-admin?tab=alerts" 
+                   style="display: inline-block; background: #8b5cf6; color: white; padding: 14px 28px; border-radius: 8px; text-decoration: none; font-weight: bold;">
+                  📋 Vai alla Dashboard Alert
+                </a>
+              </div>
+              
+              <p style="margin-top: 30px; color: #333;">
+                Buon lavoro,<br>
+                <strong>Il Team Egoless 2026</strong>
+              </p>
+            </div>
+            
+            <div style="background: #f8fafc; padding: 20px; text-align: center; border-top: 1px solid #e2e8f0;">
+              <p style="margin: 0; color: #999; font-size: 12px;">
+                Questa email è stata inviata automaticamente da Primo Up Academy.
+              </p>
+            </div>
+          </div>
+        </body>
+        </html>
+      `;
+
+      const emailResponse = await resend.emails.send({
+        from: FROM_EMAIL,
+        to: [tutor_email],
+        subject: `📊 Alert Performance: ${clinic_name} - Settimana ${week_number}`,
+        html: htmlContent,
+      });
+
+      console.log("KPI report email sent to tutor:", emailResponse);
+
+      return new Response(
+        JSON.stringify({ success: true, data: emailResponse }),
+        { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
+      );
+    }
+
     throw new Error(`Unknown action: ${action}`);
   } catch (error: any) {
     console.error("Error in send-email function:", error);

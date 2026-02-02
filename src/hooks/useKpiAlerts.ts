@@ -72,6 +72,7 @@ export const useKpiAlerts = () => {
       reportId: string;
       form: PerformanceReportForm;
     }) => {
+      // First update the report
       const { error } = await supabase
         .from("kpi_performance_reports")
         .update({
@@ -88,8 +89,16 @@ export const useKpiAlerts = () => {
 
       if (error) throw error;
 
-      // Trigger AI analysis (optional - will be implemented in Phase 4)
-      // For now, just notify the tutor
+      // Trigger AI analysis
+      try {
+        await supabase.functions.invoke("analyze-performance-report", {
+          body: { report_id: reportId },
+        });
+      } catch (aiError) {
+        console.error("AI analysis failed, but report was saved:", aiError);
+        // Don't throw - the report is saved, AI is optional
+      }
+
       return { success: true };
     },
     onSuccess: () => {
