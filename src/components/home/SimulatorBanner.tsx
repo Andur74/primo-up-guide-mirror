@@ -90,8 +90,8 @@ const SimulatorBanner = () => {
             {/* Description */}
             <p className="text-xs text-white/80">
               {hasContest 
-                ? "5 turni per sessione • Sfida l'AI!" 
-                : "5 turni per sessione (+15 pt per OK)"
+                ? "Sfida l'AI e guadagna punti!" 
+                : "Allenati con l'AI (+15 pt per OK)"
               }
             </p>
           </div>

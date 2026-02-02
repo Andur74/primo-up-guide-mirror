@@ -421,7 +421,8 @@ const Simulator = () => {
                   <p className="text-sm text-muted-foreground">
                     ✓ Nessun limite di tentativi<br />
                     ✓ Tutte le 5 fasi disponibili<br />
-                    ✓ Feedback formativo
+                    ✓ Feedback formativo<br />
+                    ✓ 5 turni di conversazione per sessione
                   </p>
                 </CardContent>
               </Card>
