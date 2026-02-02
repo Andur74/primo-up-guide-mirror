@@ -1525,6 +1525,198 @@ export type Database = {
         }
         Relationships: []
       }
+      kpi_alert_thresholds: {
+        Row: {
+          critical_threshold: number
+          id: string
+          is_active: boolean | null
+          metric_name: string
+          updated_at: string | null
+          updated_by: string | null
+          warning_threshold: number
+        }
+        Insert: {
+          critical_threshold: number
+          id?: string
+          is_active?: boolean | null
+          metric_name: string
+          updated_at?: string | null
+          updated_by?: string | null
+          warning_threshold: number
+        }
+        Update: {
+          critical_threshold?: number
+          id?: string
+          is_active?: boolean | null
+          metric_name?: string
+          updated_at?: string | null
+          updated_by?: string | null
+          warning_threshold?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kpi_alert_thresholds_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      kpi_performance_reports: {
+        Row: {
+          additional_notes: string | null
+          ai_suggestions: string[] | null
+          ai_summary: string | null
+          clinic_id: string
+          cm_id: string
+          created_at: string
+          delta_accept_pct: number | null
+          delta_ticket_pct: number | null
+          id: string
+          q1_main_cause: string | null
+          q2_specific_moment: string | null
+          q3_patient_objections: string | null
+          q4_self_evaluation: number | null
+          q5_support_needed: string | null
+          status: string | null
+          submitted_at: string | null
+          tutor_action_taken: string | null
+          tutor_notified_at: string | null
+          week_number: number
+          weekly_data_id: string | null
+          year: number
+        }
+        Insert: {
+          additional_notes?: string | null
+          ai_suggestions?: string[] | null
+          ai_summary?: string | null
+          clinic_id: string
+          cm_id: string
+          created_at?: string
+          delta_accept_pct?: number | null
+          delta_ticket_pct?: number | null
+          id?: string
+          q1_main_cause?: string | null
+          q2_specific_moment?: string | null
+          q3_patient_objections?: string | null
+          q4_self_evaluation?: number | null
+          q5_support_needed?: string | null
+          status?: string | null
+          submitted_at?: string | null
+          tutor_action_taken?: string | null
+          tutor_notified_at?: string | null
+          week_number: number
+          weekly_data_id?: string | null
+          year?: number
+        }
+        Update: {
+          additional_notes?: string | null
+          ai_suggestions?: string[] | null
+          ai_summary?: string | null
+          clinic_id?: string
+          cm_id?: string
+          created_at?: string
+          delta_accept_pct?: number | null
+          delta_ticket_pct?: number | null
+          id?: string
+          q1_main_cause?: string | null
+          q2_specific_moment?: string | null
+          q3_patient_objections?: string | null
+          q4_self_evaluation?: number | null
+          q5_support_needed?: string | null
+          status?: string | null
+          submitted_at?: string | null
+          tutor_action_taken?: string | null
+          tutor_notified_at?: string | null
+          week_number?: number
+          weekly_data_id?: string | null
+          year?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kpi_performance_reports_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "clinics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kpi_performance_reports_cm_id_fkey"
+            columns: ["cm_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kpi_performance_reports_weekly_data_id_fkey"
+            columns: ["weekly_data_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_weekly_data"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      kpi_weekly_data: {
+        Row: {
+          accept_pv: number | null
+          alert_severity: string | null
+          alert_triggered: boolean | null
+          clinic_id: string
+          created_at: string
+          created_by: string | null
+          delta_accept_pct: number | null
+          delta_ticket_pct: number | null
+          id: string
+          ticket_medio: number | null
+          week_number: number
+          year: number
+        }
+        Insert: {
+          accept_pv?: number | null
+          alert_severity?: string | null
+          alert_triggered?: boolean | null
+          clinic_id: string
+          created_at?: string
+          created_by?: string | null
+          delta_accept_pct?: number | null
+          delta_ticket_pct?: number | null
+          id?: string
+          ticket_medio?: number | null
+          week_number: number
+          year?: number
+        }
+        Update: {
+          accept_pv?: number | null
+          alert_severity?: string | null
+          alert_triggered?: boolean | null
+          clinic_id?: string
+          created_at?: string
+          created_by?: string | null
+          delta_accept_pct?: number | null
+          delta_ticket_pct?: number | null
+          id?: string
+          ticket_medio?: number | null
+          week_number?: number
+          year?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kpi_weekly_data_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "clinics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kpi_weekly_data_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       likes: {
         Row: {
           created_at: string
