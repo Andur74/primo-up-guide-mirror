@@ -1207,10 +1207,14 @@ export type Database = {
           common_errors: string | null
           general_notes: string | null
           id: string
+          improvement_vs_previous: number | null
           issues_found: string | null
+          method_adherence: number | null
+          participant_engagement: number | null
           quality: string | null
           session_id: string
           submitted_at: string | null
+          theme_coverage: number | null
           tutor_id: string
         }
         Insert: {
@@ -1218,10 +1222,14 @@ export type Database = {
           common_errors?: string | null
           general_notes?: string | null
           id?: string
+          improvement_vs_previous?: number | null
           issues_found?: string | null
+          method_adherence?: number | null
+          participant_engagement?: number | null
           quality?: string | null
           session_id: string
           submitted_at?: string | null
+          theme_coverage?: number | null
           tutor_id: string
         }
         Update: {
@@ -1229,10 +1237,14 @@ export type Database = {
           common_errors?: string | null
           general_notes?: string | null
           id?: string
+          improvement_vs_previous?: number | null
           issues_found?: string | null
+          method_adherence?: number | null
+          participant_engagement?: number | null
           quality?: string | null
           session_id?: string
           submitted_at?: string | null
+          theme_coverage?: number | null
           tutor_id?: string
         }
         Relationships: [

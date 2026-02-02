@@ -125,7 +125,7 @@ const OkrReportCard = ({ report, onClick, compact = false }: OkrReportCardProps)
               <p className="font-semibold">{formatPercent(report.kr2_participation_rate_company)}</p>
             </div>
             <div>
-              <p className="text-xs text-muted-foreground">Qualità</p>
+              <p className="text-xs text-muted-foreground">Quality Score</p>
               <p className="font-semibold">{formatPercent(report.kr2_quality_rate_company)}</p>
             </div>
             <div>
@@ -133,6 +133,9 @@ const OkrReportCard = ({ report, onClick, compact = false }: OkrReportCardProps)
               <p className="font-semibold">{formatPercent(report.kr2_report_rate_company)}</p>
             </div>
           </div>
+          <p className="text-xs text-muted-foreground text-center mt-2">
+            Il Quality Score ora include: copertura tema, engagement, aderenza metodo
+          </p>
         </div>
 
         {/* KR3 - Coerenza (aggregato) */}

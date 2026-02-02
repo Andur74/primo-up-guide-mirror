@@ -50,7 +50,7 @@ const OkrGroupDetailTable = ({ groups }: OkrGroupDetailTableProps) => {
             <TableHead>Tutor</TableHead>
             <TableHead className="text-center">Cliniche</TableHead>
             <TableHead className="text-center">Partecipazione</TableHead>
-            <TableHead className="text-center">Qualità</TableHead>
+            <TableHead className="text-center">Quality Score</TableHead>
             <TableHead className="text-center">Report</TableHead>
             <TableHead className="text-center">IA Score</TableHead>
             <TableHead className="text-center">Δ Ticket</TableHead>
@@ -64,7 +64,30 @@ const OkrGroupDetailTable = ({ groups }: OkrGroupDetailTableProps) => {
               <TableCell>{group.tutor_name || '—'}</TableCell>
               <TableCell className="text-center">{group.clinics_count}</TableCell>
               <TableCell className="text-center">{formatPercent(group.participation_rate)}</TableCell>
-              <TableCell className="text-center">{formatPercent(group.quality_rate)}</TableCell>
+              <TableCell className="text-center">
+                <div className="flex flex-col items-center">
+                  <span className="font-medium">{group.quality_score?.toFixed(0) || '—'}%</span>
+                  {(group.avg_theme_coverage || group.avg_engagement || group.avg_method_adherence) && (
+                    <div className="flex gap-1 mt-1">
+                      {group.avg_theme_coverage && (
+                        <span className="text-xs text-muted-foreground" title="Tema">
+                          T:{group.avg_theme_coverage.toFixed(1)}
+                        </span>
+                      )}
+                      {group.avg_engagement && (
+                        <span className="text-xs text-muted-foreground" title="Engagement">
+                          E:{group.avg_engagement.toFixed(1)}
+                        </span>
+                      )}
+                      {group.avg_method_adherence && (
+                        <span className="text-xs text-muted-foreground" title="Metodo">
+                          M:{group.avg_method_adherence.toFixed(1)}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </TableCell>
               <TableCell className="text-center">{formatPercent(group.report_rate)}</TableCell>
               <TableCell className="text-center font-medium">
                 {(group.ia_score * 100).toFixed(0)}%

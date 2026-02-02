@@ -12,12 +12,79 @@ interface GroupDetail {
   tutor_name: string | null;
   participation_rate: number;
   quality_rate: number;
+  quality_score: number; // NEW: Weighted quality score
   report_rate: number;
   ia_score: number;
   ticket_delta: number | null;
   kr3_status: 'strong' | 'partial' | 'weak';
   clinics_count: number;
+  avg_theme_coverage: number | null;
+  avg_engagement: number | null;
+  avg_method_adherence: number | null;
+  avg_improvement: number | null;
+  survey_completion_rate: number | null;
 }
+
+// Convert quality string to numeric value
+const qualityToNumber = (quality: string | null): number => {
+  switch (quality) {
+    case 'effective': return 5;
+    case 'ok': return 3;
+    case 'not_effective': return 1;
+    default: return 0;
+  }
+};
+
+// Calculate weighted Quality Score from structured fields
+const calculateQualityScore = (
+  themeCoverage: number | null,
+  engagement: number | null,
+  methodAdherence: number | null,
+  qualityValue: number
+): number => {
+  // If we have structured data, use weighted average
+  const hasStructuredData = themeCoverage !== null || engagement !== null || methodAdherence !== null;
+  
+  if (hasStructuredData) {
+    const tc = themeCoverage || 3; // Default to middle if not set
+    const en = engagement || 3;
+    const ma = methodAdherence || 3;
+    const qv = qualityValue || 3;
+    
+    // Weighted formula: 25% each
+    const score = (tc * 0.25 + en * 0.25 + ma * 0.25 + qv * 0.25);
+    return (score / 5) * 100; // Normalize to 0-100%
+  }
+  
+  // Fallback to old binary logic
+  return qualityValue === 5 ? 100 : qualityValue === 3 ? 60 : 20;
+};
+
+// Calculate enhanced IA Score with new metrics
+const calculateIAScore = (
+  participationRate: number,
+  qualityScore: number,
+  reportRate: number,
+  methodAdherence: number | null,
+  surveyCompletionRate: number | null
+): number => {
+  // If we have method adherence, use new formula
+  if (methodAdherence !== null) {
+    const normalizedMethod = methodAdherence / 5; // Normalize 1-5 to 0-1
+    const normalizedSurvey = surveyCompletionRate !== null ? surveyCompletionRate : 0.5; // Default 50% if unknown
+    
+    return (
+      participationRate * 0.20 +
+      normalizedSurvey * 0.10 +
+      (qualityScore / 100) * 0.35 +
+      normalizedMethod * 0.25 +
+      reportRate * 0.10
+    );
+  }
+  
+  // Fallback to old formula
+  return (participationRate + (qualityScore / 100) + reportRate) / 3;
+};
 
 const handler = async (req: Request): Promise<Response> => {
   if (req.method === 'OPTIONS') {
@@ -119,7 +186,7 @@ const handler = async (req: Request): Promise<Response> => {
     const completedSessions = sessions?.filter(s => s.status === 'completed') || [];
     const kr2_sessions_completed = completedSessions.length;
 
-    // Get tutor reports for these sessions
+    // Get tutor reports for these sessions (with new structured fields)
     const sessionIds = sessions?.map(s => s.id) || [];
     let reportsData: any[] = [];
     let attendanceData: any[] = [];
@@ -127,7 +194,7 @@ const handler = async (req: Request): Promise<Response> => {
     if (sessionIds.length > 0) {
       const { data: reports } = await supabase
         .from('egoless_tutor_reports')
-        .select('session_id, quality')
+        .select('session_id, quality, theme_coverage, participant_engagement, method_adherence, improvement_vs_previous')
         .in('session_id', sessionIds);
       reportsData = reports || [];
 
@@ -143,15 +210,38 @@ const handler = async (req: Request): Promise<Response> => {
     const presentCount = attendanceData.filter(a => a.status === 'present' || a.status === 'late').length;
     const kr2_participation_rate_company = totalAttendance > 0 ? (presentCount / totalAttendance) * 100 : 0;
 
+    // Calculate company-wide Quality Score using new structured data
     const reportsWithQuality = reportsData.filter(r => r.quality !== null);
-    const effectiveReports = reportsWithQuality.filter(r => r.quality === 'effective').length;
-    const kr2_quality_rate_company = reportsWithQuality.length > 0 
-      ? (effectiveReports / reportsWithQuality.length) * 100 
-      : 0;
+    let kr2_quality_rate_company = 0;
+    
+    if (reportsWithQuality.length > 0) {
+      const qualityScores = reportsWithQuality.map(r => 
+        calculateQualityScore(
+          r.theme_coverage,
+          r.participant_engagement,
+          r.method_adherence,
+          qualityToNumber(r.quality)
+        )
+      );
+      kr2_quality_rate_company = qualityScores.reduce((sum, s) => sum + s, 0) / qualityScores.length;
+    }
 
     const kr2_report_rate_company = kr2_sessions_completed > 0 
       ? (reportsData.length / kr2_sessions_completed) * 100 
       : 0;
+
+    // ========== Pre-Survey Completion Rate ==========
+    console.log('Calculating survey completion rates...');
+    
+    const { data: preSurveys } = await supabase
+      .from('roleplay_pre_surveys')
+      .select('session_id')
+      .in('session_id', sessionIds);
+    
+    // Estimate expected surveys based on attendance
+    const companySurveyCompletionRate = totalAttendance > 0 
+      ? ((preSurveys?.length || 0) / totalAttendance) 
+      : null;
 
     // ========== Calculate per-group details ==========
     console.log('Calculating group details...');
@@ -189,9 +279,42 @@ const handler = async (req: Request): Promise<Response> => {
       const groupPresent = groupAttendance.filter(a => a.status === 'present' || a.status === 'late').length;
       const participation_rate = groupAttendance.length > 0 ? groupPresent / groupAttendance.length : 0;
 
-      // Group quality
+      // Group reports and structured metrics
       const groupReports = reportsData.filter(r => groupSessionIds.includes(r.session_id));
       const groupReportsWithQuality = groupReports.filter(r => r.quality !== null);
+      
+      // Calculate averages for structured fields
+      const avgThemeCoverage = groupReports.filter(r => r.theme_coverage).length > 0
+        ? groupReports.reduce((sum, r) => sum + (r.theme_coverage || 0), 0) / groupReports.filter(r => r.theme_coverage).length
+        : null;
+      
+      const avgEngagement = groupReports.filter(r => r.participant_engagement).length > 0
+        ? groupReports.reduce((sum, r) => sum + (r.participant_engagement || 0), 0) / groupReports.filter(r => r.participant_engagement).length
+        : null;
+      
+      const avgMethodAdherence = groupReports.filter(r => r.method_adherence).length > 0
+        ? groupReports.reduce((sum, r) => sum + (r.method_adherence || 0), 0) / groupReports.filter(r => r.method_adherence).length
+        : null;
+      
+      const avgImprovement = groupReports.filter(r => r.improvement_vs_previous).length > 0
+        ? groupReports.reduce((sum, r) => sum + (r.improvement_vs_previous || 0), 0) / groupReports.filter(r => r.improvement_vs_previous).length
+        : null;
+
+      // Calculate group Quality Score
+      let quality_score = 0;
+      if (groupReportsWithQuality.length > 0) {
+        const groupQualityScores = groupReportsWithQuality.map(r => 
+          calculateQualityScore(
+            r.theme_coverage,
+            r.participant_engagement,
+            r.method_adherence,
+            qualityToNumber(r.quality)
+          )
+        );
+        quality_score = groupQualityScores.reduce((sum, s) => sum + s, 0) / groupQualityScores.length;
+      }
+
+      // Old quality_rate for backwards compatibility
       const groupEffective = groupReportsWithQuality.filter(r => r.quality === 'effective').length;
       const quality_rate = groupReportsWithQuality.length > 0 ? groupEffective / groupReportsWithQuality.length : 0;
 
@@ -199,8 +322,20 @@ const handler = async (req: Request): Promise<Response> => {
       const groupCompletedSessions = groupSessions.filter(s => s.status === 'completed').length;
       const report_rate = groupCompletedSessions > 0 ? groupReports.length / groupCompletedSessions : 0;
 
-      // IA Score (Indice Allenamento)
-      const ia_score = (participation_rate + quality_rate + report_rate) / 3;
+      // Group survey completion rate
+      const groupSurveys = preSurveys?.filter(s => groupSessionIds.includes(s.session_id)) || [];
+      const survey_completion_rate = groupAttendance.length > 0 
+        ? groupSurveys.length / groupAttendance.length 
+        : null;
+
+      // Enhanced IA Score calculation
+      const ia_score = calculateIAScore(
+        participation_rate,
+        quality_score,
+        report_rate,
+        avgMethodAdherence,
+        survey_completion_rate
+      );
 
       // Get group ticket delta
       const groupClinicIds = clinicsPerGroup[group.id] || [];
@@ -233,12 +368,12 @@ const handler = async (req: Request): Promise<Response> => {
         }
       }
 
-      // KR3 classification
+      // Enhanced KR3 classification using new IA score thresholds
       let kr3_status: 'strong' | 'partial' | 'weak';
-      if (ia_score >= 0.7 && ticket_delta !== null && ticket_delta > 0) {
+      if (ia_score >= 0.65 && ticket_delta !== null && ticket_delta > 0) {
         kr3_status = 'strong';
         strongCount++;
-      } else if (ia_score >= 0.7 && (ticket_delta === null || ticket_delta <= 0)) {
+      } else if (ia_score >= 0.50 || (ia_score >= 0.4 && ticket_delta !== null && ticket_delta > 0)) {
         kr3_status = 'partial';
         partialCount++;
       } else {
@@ -253,11 +388,17 @@ const handler = async (req: Request): Promise<Response> => {
         tutor_name: tutor ? `${tutor.first_name || ''} ${tutor.last_name || ''}`.trim() : null,
         participation_rate,
         quality_rate,
+        quality_score,
         report_rate,
         ia_score,
         ticket_delta,
         kr3_status,
         clinics_count: groupClinicIds.length,
+        avg_theme_coverage: avgThemeCoverage,
+        avg_engagement: avgEngagement,
+        avg_method_adherence: avgMethodAdherence,
+        avg_improvement: avgImprovement,
+        survey_completion_rate,
       });
     }
 
@@ -269,11 +410,19 @@ const handler = async (req: Request): Promise<Response> => {
       weak: (weakCount / totalGroups) * 100,
     };
 
-    // KR4: Average group score (based on ticket delta where available)
-    const groupsWithTicketDelta = groupDetails.filter(g => g.ticket_delta !== null);
-    const kr4_avg_group_score = groupsWithTicketDelta.length > 0
-      ? groupsWithTicketDelta.reduce((sum, g) => sum + (g.ticket_delta || 0), 0) / groupsWithTicketDelta.length
-      : null;
+    // KR4: Average group score (based on ticket delta + improvement rating where available)
+    const groupsWithData = groupDetails.filter(g => g.ticket_delta !== null || g.avg_improvement !== null);
+    let kr4_avg_group_score: number | null = null;
+    
+    if (groupsWithData.length > 0) {
+      // Combine ticket delta with improvement ratings
+      const scores = groupsWithData.map(g => {
+        const ticketContribution = g.ticket_delta !== null ? g.ticket_delta : 0;
+        const improvementContribution = g.avg_improvement !== null ? (g.avg_improvement - 3) * 5 : 0; // Normalize 1-5 to -10 to +10
+        return (ticketContribution * 0.7) + (improvementContribution * 0.3);
+      });
+      kr4_avg_group_score = scores.reduce((sum, s) => sum + s, 0) / scores.length;
+    }
 
     // ========== Save or update report ==========
     console.log('Saving report...');
@@ -353,7 +502,7 @@ const handler = async (req: Request): Promise<Response> => {
                   <li><strong>KR1 - Ticket Medio:</strong> €${kr1_company_ticket_value?.toFixed(0) || 'N/A'} 
                     ${kr1_company_ticket_delta !== null ? `(${kr1_company_ticket_delta > 0 ? '+' : ''}${kr1_company_ticket_delta.toFixed(1)}%)` : ''}</li>
                   <li><strong>KR2 - Partecipazione:</strong> ${kr2_participation_rate_company.toFixed(1)}%</li>
-                  <li><strong>KR2 - Qualità:</strong> ${kr2_quality_rate_company.toFixed(1)}%</li>
+                  <li><strong>KR2 - Quality Score:</strong> ${kr2_quality_rate_company.toFixed(1)}%</li>
                   <li><strong>KR2 - Report:</strong> ${kr2_report_rate_company.toFixed(1)}%</li>
                   <li><strong>KR3 - Coerenza:</strong> Strong ${kr3_company_distribution.strong.toFixed(0)}% | Partial ${kr3_company_distribution.partial.toFixed(0)}% | Weak ${kr3_company_distribution.weak.toFixed(0)}%</li>
                   <li><strong>Sessioni:</strong> ${kr2_sessions_completed}/${kr2_sessions_total} completate</li>

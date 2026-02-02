@@ -28,11 +28,17 @@ export interface GroupDetail {
   tutor_name: string | null;
   participation_rate: number;
   quality_rate: number;
+  quality_score: number; // NEW: Weighted quality score
   report_rate: number;
   ia_score: number; // Indice Allenamento
   ticket_delta: number | null;
   kr3_status: 'strong' | 'partial' | 'weak';
   clinics_count: number;
+  avg_theme_coverage: number | null;
+  avg_engagement: number | null;
+  avg_method_adherence: number | null;
+  avg_improvement: number | null;
+  survey_completion_rate: number | null;
 }
 
 const MONTHS_IT = [
