@@ -435,7 +435,13 @@ const TutorRolePlayTab = () => {
       </Card>
 
       {/* Create Session Dialog */}
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+      <Dialog open={isDialogOpen} onOpenChange={(open) => {
+        // Prevent closing when interacting with native time/date pickers
+        if (!open && document.activeElement?.tagName === "INPUT") {
+          return;
+        }
+        setIsDialogOpen(open);
+      }}>
         <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Nuova Sessione Role Play</DialogTitle>
