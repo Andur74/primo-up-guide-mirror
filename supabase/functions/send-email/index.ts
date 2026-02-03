@@ -1095,17 +1095,17 @@ serve(async (req: Request): Promise<Response> => {
       );
     }
 
-    // ============== KPI PERFORMANCE REPORT TO TUTOR ==============
-    if (action === "send-kpi-report-to-tutor") {
+    // ============== KPI PERFORMANCE REPORT TO AREA MANAGER ==============
+    if (action === "send-kpi-report-to-am") {
       const { 
-        tutor_email, tutor_name, cm_name, clinic_name, week_number,
+        am_email, am_name, cm_name, clinic_name, week_number,
         delta_ticket, delta_accept, cause, moment, objections,
         self_evaluation, support_needed, additional_notes,
         ai_summary, ai_suggestions 
       } = body as any;
 
-      if (!tutor_email) {
-        throw new Error("tutor_email is required");
+      if (!am_email) {
+        throw new Error("am_email is required");
       }
 
       const formatDelta = (value: number | null) => {
@@ -1132,7 +1132,7 @@ serve(async (req: Request): Promise<Response> => {
             </div>
             
             <div style="padding: 30px;">
-              <p style="font-size: 16px; color: #333;">Ciao <strong>${tutor_name}</strong>,</p>
+              <p style="font-size: 16px; color: #333;">Ciao <strong>${am_name}</strong>,</p>
               
               <p style="color: #555;">
                 <strong>${cm_name}</strong> della clinica <strong>${clinic_name}</strong> ha compilato il questionario 
@@ -1201,9 +1201,9 @@ serve(async (req: Request): Promise<Response> => {
               
               <!-- CTA -->
               <div style="text-align: center; margin: 30px 0;">
-                <a href="https://egoless2026.lovable.app/tutor-admin?tab=alerts" 
-                   style="display: inline-block; background: #8b5cf6; color: white; padding: 14px 28px; border-radius: 8px; text-decoration: none; font-weight: bold;">
-                  📋 Vai alla Dashboard Alert
+                <a href="https://egoless2026.lovable.app/group?tab=kpi" 
+                   style="display: inline-block; background: #3b82f6; color: white; padding: 14px 28px; border-radius: 8px; text-decoration: none; font-weight: bold;">
+                  📋 Vai alla Dashboard KPI
                 </a>
               </div>
               
@@ -1225,12 +1225,12 @@ serve(async (req: Request): Promise<Response> => {
 
       const emailResponse = await resend.emails.send({
         from: FROM_EMAIL,
-        to: [tutor_email],
+        to: [am_email],
         subject: `📊 Alert Performance: ${clinic_name} - Settimana ${week_number}`,
         html: htmlContent,
       });
 
-      console.log("KPI report email sent to tutor:", emailResponse);
+      console.log("KPI report email sent to AM:", emailResponse);
 
       return new Response(
         JSON.stringify({ success: true, data: emailResponse }),
