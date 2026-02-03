@@ -27,7 +27,8 @@ import {
   Lock,
   X,
   Brain,
-  Gamepad2
+  Gamepad2,
+  TrendingUp
 } from "lucide-react";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
@@ -36,6 +37,7 @@ import GroupKpiSection from "@/components/group/GroupKpiSection";
 import GroupClinicsTable from "@/components/group/GroupClinicsTable";
 import GroupMeetingsSection from "@/components/group/GroupMeetingsSection";
 import GeneralLeaderboard from "@/components/group/GeneralLeaderboard";
+import WeeklyTrendLeaderboard from "@/components/group/WeeklyTrendLeaderboard";
 import QuizLeaderboard from "@/components/quiz/QuizLeaderboard";
 import SimulatorLeaderboard from "@/components/group/SimulatorLeaderboard";
 import AreaManagerDashboard from "@/components/am/AreaManagerDashboard";
@@ -446,7 +448,7 @@ const GroupChat = () => {
           <div className="p-4 space-y-4">
             {/* Sub-tabs for KPI and Rankings */}
             <Tabs value={activeSubTab} onValueChange={setActiveSubTab} className="w-full">
-              <TabsList className="w-full grid grid-cols-4 h-9 mb-4">
+              <TabsList className="w-full grid grid-cols-5 h-9 mb-4">
                 <TabsTrigger value="kpi" className="text-xs">
                   <Target className="w-3 h-3 mr-1" />
                   KPI
@@ -454,6 +456,10 @@ const GroupChat = () => {
                 <TabsTrigger value="ranking" className="text-xs">
                   <Trophy className="w-3 h-3 mr-1" />
                   Classifica
+                </TabsTrigger>
+                <TabsTrigger value="trend" className="text-xs">
+                  <TrendingUp className="w-3 h-3 mr-1" />
+                  Trend
                 </TabsTrigger>
                 <TabsTrigger value="quiz" className="text-xs">
                   <Brain className="w-3 h-3 mr-1" />
@@ -471,6 +477,10 @@ const GroupChat = () => {
 
               <TabsContent value="ranking" className="m-0">
                 <GeneralLeaderboard />
+              </TabsContent>
+
+              <TabsContent value="trend" className="m-0">
+                <WeeklyTrendLeaderboard />
               </TabsContent>
 
               <TabsContent value="quiz" className="m-0">
