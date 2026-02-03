@@ -186,55 +186,63 @@ Rispondi SOLO con il JSON, senza markdown o altro testo.`;
       throw new Error(`Failed to update report: ${updateError.message}`);
     }
 
-    // Get tutor for this clinic's group
-    const { data: groupClinic } = await supabase
-      .from("egoless_group_clinics")
-      .select("group_id")
-      .eq("clinic_id", report.clinic_id)
-      .single();
+    // Get Area Manager for this clinic
+    const { data: amAssociations } = await supabase
+      .from("user_clinic_associations")
+      .select(`
+        user_id,
+        profiles!inner(id, email, first_name, last_name)
+      `)
+      .eq("clinic_id", report.clinic_id);
 
-    let tutorData: { tutor_id: string | null; tutor_email: string | null; tutor_name: string | null } = {
-      tutor_id: null,
-      tutor_email: null,
-      tutor_name: null,
+    // Filter to only AM role users
+    let amData: { am_id: string | null; am_email: string | null; am_name: string | null } = {
+      am_id: null,
+      am_email: null,
+      am_name: null,
     };
 
-    if (groupClinic?.group_id) {
-      const { data: group } = await supabase
-        .from("egoless_groups")
-        .select("tutor_id, tutor:profiles!egoless_groups_tutor_id_fkey(email, first_name)")
-        .eq("id", groupClinic.group_id)
-        .single();
-
-      if (group?.tutor_id) {
-        const tutorProfile = Array.isArray(group.tutor) ? group.tutor[0] : group.tutor;
-        tutorData = {
-          tutor_id: group.tutor_id,
-          tutor_email: tutorProfile?.email || null,
-          tutor_name: tutorProfile?.first_name || null,
-        };
+    if (amAssociations && amAssociations.length > 0) {
+      for (const assoc of amAssociations) {
+        // Check if this user has AM role
+        const { data: roleData } = await supabase
+          .from("user_roles")
+          .select("role")
+          .eq("user_id", assoc.user_id)
+          .eq("role", "am")
+          .single();
+        
+        if (roleData) {
+          const profile = assoc.profiles as any;
+          amData = {
+            am_id: assoc.user_id,
+            am_email: profile?.email || null,
+            am_name: [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") || "Area Manager",
+          };
+          break;
+        }
       }
     }
 
-    // Create notification for tutor
-    if (tutorData.tutor_id) {
+    // Create notification for Area Manager
+    if (amData.am_id) {
       await supabase.from("user_notifications").insert({
-        user_id: tutorData.tutor_id,
+        user_id: amData.am_id,
         title: `📊 Report Performance: ${report.clinic?.name}`,
         body: `${report.cm?.first_name} ha compilato il questionario performance. Leggi l'analisi AI.`,
         event_type: "kpi_report_submitted",
-        url: "/tutor-admin?tab=alerts",
+        url: "/group?tab=kpi",
       });
     }
 
-    // Send email to tutor
-    if (tutorData.tutor_email) {
+    // Send email to Area Manager
+    if (amData.am_email) {
       try {
         await supabase.functions.invoke("send-email", {
           body: {
-            action: "send-kpi-report-to-tutor",
-            tutor_email: tutorData.tutor_email,
-            tutor_name: tutorData.tutor_name || "Tutor",
+            action: "send-kpi-report-to-am",
+            am_email: amData.am_email,
+            am_name: amData.am_name || "Area Manager",
             cm_name: `${report.cm?.first_name || ""} ${report.cm?.last_name || ""}`.trim(),
             clinic_name: report.clinic?.name || "Clinica",
             week_number: report.week_number,
@@ -250,9 +258,9 @@ Rispondi SOLO con il JSON, senza markdown o altro testo.`;
             ai_suggestions: analysis.suggestions,
           },
         });
-        console.log(`Email sent to tutor: ${tutorData.tutor_email}`);
+        console.log(`Email sent to AM: ${amData.am_email}`);
       } catch (emailError) {
-        console.error("Failed to send tutor email:", emailError);
+        console.error("Failed to send AM email:", emailError);
         // Don't fail the whole operation for email errors
       }
     }
