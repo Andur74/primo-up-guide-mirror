@@ -83,11 +83,37 @@ const TutorRolePlayTab = () => {
     setDateBlockInfo(null);
   };
 
+  // Check for AM blocks when date changes
+  useEffect(() => {
+    const checkBlocks = async () => {
+      if (formData.scheduled_date && tutorGroup?.id) {
+        const result = await checkDateBlocked.mutateAsync({
+          date: formData.scheduled_date,
+          groupId: tutorGroup.id,
+        });
+        setDateBlockInfo(result);
+      } else {
+        setDateBlockInfo(null);
+      }
+    };
+    checkBlocks();
+  }, [formData.scheduled_date, tutorGroup?.id]);
+
   const handleCreateSession = async () => {
     if (!tutorGroup?.id || !formData.scheduled_date || !profile?.id) {
       toast({
         title: "Errore",
         description: "Seleziona una data",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Check if date is blocked by AM
+    if (dateBlockInfo?.blocked) {
+      toast({
+        title: "Data bloccata",
+        description: "L'Area Manager ha bloccato questa data",
         variant: "destructive",
       });
       return;
