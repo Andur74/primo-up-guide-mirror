@@ -207,8 +207,10 @@ const DaySessions = ({ date, sessions, groups, tutors, onAddClick, onEditSession
 const EgolessRoleplayTab = () => {
   const { data: sessions, isLoading: sessionsLoading } = useRoleplaySessions();
   const { data: groups, isLoading: groupsLoading } = useEgolessGroups();
+  const { data: amBlocks } = useAllAMBlocks();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const checkDateBlocked = useCheckDateBlocked();
 
   // Calendar state
   const [currentMonth, setCurrentMonth] = useState(() => new Date());
@@ -220,6 +222,7 @@ const EgolessRoleplayTab = () => {
   const [editingSession, setEditingSession] = useState<RoleplaySession | null>(null);
   const [editLinkSessionId, setEditLinkSessionId] = useState<string | null>(null);
   const [editLinkValue, setEditLinkValue] = useState("");
+  const [dateBlockInfo, setDateBlockInfo] = useState<{ blocked: boolean; blocks: any[] } | null>(null);
 
   const [formData, setFormData] = useState<FormData>({
     group_id: "",
@@ -232,6 +235,22 @@ const EgolessRoleplayTab = () => {
     physical_address: "",
     teams_link: "",
   });
+
+  // Check for AM blocks when date or group changes
+  useEffect(() => {
+    const checkBlocks = async () => {
+      if (formData.scheduled_date && formData.group_id) {
+        const result = await checkDateBlocked.mutateAsync({
+          date: formData.scheduled_date,
+          groupId: formData.group_id,
+        });
+        setDateBlockInfo(result);
+      } else {
+        setDateBlockInfo(null);
+      }
+    };
+    checkBlocks();
+  }, [formData.scheduled_date, formData.group_id]);
 
   // Fetch tutors
   const { data: tutors } = useQuery({
