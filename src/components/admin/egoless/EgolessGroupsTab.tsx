@@ -88,6 +88,31 @@ const EgolessGroupsTab = () => {
     }
   });
 
+  // Fetch clinic IDs associated with tutor users
+  const { data: tutorClinicIds } = useQuery({
+    queryKey: ['tutor-clinic-ids'],
+    queryFn: async () => {
+      // Get all users with tutor role
+      const { data: tutorRoles } = await supabase
+        .from('user_roles')
+        .select('user_id')
+        .eq('role', 'tutor');
+      
+      if (!tutorRoles?.length) return [];
+      
+      // Get their clinic associations
+      const { data: associations } = await supabase
+        .from('user_clinic_associations')
+        .select('clinic_id')
+        .in('user_id', tutorRoles.map(r => r.user_id));
+      
+      return associations?.map(a => a.clinic_id) || [];
+    }
+  });
+
+  // Future tutor clinic names (hardcoded)
+  const futureTutorClinicNames = ['MONCALIERI', 'TOVERCELLI'];
+
   const { data: selectedGroupClinics } = useGroupClinics(selectedGroupId || undefined);
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
