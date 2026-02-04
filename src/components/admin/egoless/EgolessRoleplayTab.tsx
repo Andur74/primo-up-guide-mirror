@@ -602,11 +602,12 @@ const EgolessRoleplayTab = () => {
 
   // Get day indicators for calendar
   const getDayIndicators = (day: Date) => {
-    if (!sessions) return { hasTeams: false, hasPhysical: false };
+    if (!sessions) return { hasTeams: false, hasPhysical: false, hasBlock: false };
     const daySessions = sessions.filter((s) => s.scheduled_date && isSameDay(parseISO(s.scheduled_date), day));
     const hasTeams = daySessions.some((s) => s.location_type === "teams" || !s.location_type);
     const hasPhysical = daySessions.some((s) => s.location_type === "physical");
-    return { hasTeams, hasPhysical };
+    const hasBlock = amBlocks?.some(b => isSameDay(parseISO(b.blocked_date), day)) || false;
+    return { hasTeams, hasPhysical, hasBlock };
   };
 
   const isLoading = sessionsLoading || groupsLoading;
