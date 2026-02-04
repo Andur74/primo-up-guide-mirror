@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,14 +11,16 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useTutorGroup, useTutorRoleplaySessions, useTutorGroupUsers } from "@/hooks/useTutorData";
+import { useCheckDateBlocked } from "@/hooks/useAMCalendar";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
-import { Plus, Calendar as CalendarIcon, Users, Video, Loader2, Send, MapPin, ExternalLink, Edit2 } from "lucide-react";
+import { Plus, Calendar as CalendarIcon, Users, Video, Loader2, Send, MapPin, ExternalLink, Edit2, Ban } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const MONTHS = [
