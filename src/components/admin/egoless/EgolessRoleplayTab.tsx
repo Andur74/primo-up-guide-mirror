@@ -692,7 +692,7 @@ const EgolessRoleplayTab = () => {
               {/* Days */}
               <AnimatePresence mode="wait">
                 {days.map((day) => {
-                  const { hasTeams, hasPhysical } = getDayIndicators(day);
+                  const { hasTeams, hasPhysical, hasBlock } = getDayIndicators(day);
                   const isSelected = selectedDate && isSameDay(day, selectedDate);
 
                   return (
@@ -706,6 +706,7 @@ const EgolessRoleplayTab = () => {
                         "hover:bg-accent hover:border-primary/50",
                         isSelected && "border-primary bg-primary/10 ring-2 ring-primary/20",
                         isToday(day) && "ring-1 ring-primary",
+                        hasBlock && "bg-destructive/10 border-destructive/30",
                       )}
                       onClick={() => handleDayClick(day)}
                     >
@@ -723,6 +724,9 @@ const EgolessRoleplayTab = () => {
                           )}
                           {hasPhysical && (
                             <div className="w-2 h-2 rounded-full bg-emerald-500" />
+                          )}
+                          {hasBlock && (
+                            <div className="w-2 h-2 rounded-full bg-destructive" />
                           )}
                         </div>
                       </div>
