@@ -14,6 +14,44 @@ export type Database = {
   }
   public: {
     Tables: {
+      am_calendar_blocks: {
+        Row: {
+          am_user_id: string
+          blocked_date: string
+          created_at: string
+          end_time: string | null
+          id: string
+          reason: string | null
+          start_time: string | null
+        }
+        Insert: {
+          am_user_id: string
+          blocked_date: string
+          created_at?: string
+          end_time?: string | null
+          id?: string
+          reason?: string | null
+          start_time?: string | null
+        }
+        Update: {
+          am_user_id?: string
+          blocked_date?: string
+          created_at?: string
+          end_time?: string | null
+          id?: string
+          reason?: string | null
+          start_time?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "am_calendar_blocks_am_user_id_fkey"
+            columns: ["am_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       clinics: {
         Row: {
           area: string | null

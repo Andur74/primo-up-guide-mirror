@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -13,14 +13,16 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { useRoleplaySessions, useEgolessGroups } from "@/hooks/useEgolessProgram";
+import { useAllAMBlocks, useCheckDateBlocked } from "@/hooks/useAMCalendar";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, addMonths, subMonths, parseISO, isToday } from "date-fns";
 import { it } from "date-fns/locale";
-import { Plus, Calendar as CalendarIcon, Video, ExternalLink, Loader2, MapPin, Link as LinkIcon, Send, Edit2, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
+import { Plus, Calendar as CalendarIcon, Video, ExternalLink, Loader2, MapPin, Link as LinkIcon, Send, Edit2, ChevronLeft, ChevronRight, Trash2, Ban } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const MONTHS = [
@@ -205,8 +207,10 @@ const DaySessions = ({ date, sessions, groups, tutors, onAddClick, onEditSession
 const EgolessRoleplayTab = () => {
   const { data: sessions, isLoading: sessionsLoading } = useRoleplaySessions();
   const { data: groups, isLoading: groupsLoading } = useEgolessGroups();
+  const { data: amBlocks } = useAllAMBlocks();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const checkDateBlocked = useCheckDateBlocked();
 
   // Calendar state
   const [currentMonth, setCurrentMonth] = useState(() => new Date());
@@ -218,6 +222,7 @@ const EgolessRoleplayTab = () => {
   const [editingSession, setEditingSession] = useState<RoleplaySession | null>(null);
   const [editLinkSessionId, setEditLinkSessionId] = useState<string | null>(null);
   const [editLinkValue, setEditLinkValue] = useState("");
+  const [dateBlockInfo, setDateBlockInfo] = useState<{ blocked: boolean; blocks: any[] } | null>(null);
 
   const [formData, setFormData] = useState<FormData>({
     group_id: "",
@@ -230,6 +235,22 @@ const EgolessRoleplayTab = () => {
     physical_address: "",
     teams_link: "",
   });
+
+  // Check for AM blocks when date or group changes
+  useEffect(() => {
+    const checkBlocks = async () => {
+      if (formData.scheduled_date && formData.group_id) {
+        const result = await checkDateBlocked.mutateAsync({
+          date: formData.scheduled_date,
+          groupId: formData.group_id,
+        });
+        setDateBlockInfo(result);
+      } else {
+        setDateBlockInfo(null);
+      }
+    };
+    checkBlocks();
+  }, [formData.scheduled_date, formData.group_id]);
 
   // Fetch tutors
   const { data: tutors } = useQuery({
@@ -281,6 +302,7 @@ const EgolessRoleplayTab = () => {
       teams_link: "",
     });
     setEditingSession(null);
+    setDateBlockInfo(null);
   };
 
   const handleDayClick = (day: Date) => {
@@ -342,6 +364,12 @@ const EgolessRoleplayTab = () => {
         variant: "destructive",
       });
       return;
+    }
+
+    // Warn about AM blocks (admin can still proceed)
+    if (dateBlockInfo?.blocked && !editingSession) {
+      // Admin gets a warning but can still create
+      console.log('Warning: Date is blocked by AM, but admin can proceed');
     }
 
     if (formData.location_type === "physical" && !formData.physical_address) {
@@ -574,11 +602,12 @@ const EgolessRoleplayTab = () => {
 
   // Get day indicators for calendar
   const getDayIndicators = (day: Date) => {
-    if (!sessions) return { hasTeams: false, hasPhysical: false };
+    if (!sessions) return { hasTeams: false, hasPhysical: false, hasBlock: false };
     const daySessions = sessions.filter((s) => s.scheduled_date && isSameDay(parseISO(s.scheduled_date), day));
     const hasTeams = daySessions.some((s) => s.location_type === "teams" || !s.location_type);
     const hasPhysical = daySessions.some((s) => s.location_type === "physical");
-    return { hasTeams, hasPhysical };
+    const hasBlock = amBlocks?.some(b => isSameDay(parseISO(b.blocked_date), day)) || false;
+    return { hasTeams, hasPhysical, hasBlock };
   };
 
   const isLoading = sessionsLoading || groupsLoading;
@@ -601,6 +630,10 @@ const EgolessRoleplayTab = () => {
             <div className="flex items-center gap-2">
               <div className="w-3 h-3 rounded-full bg-emerald-500" />
               <span className="text-sm">Role Play Fisico</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-3 h-3 rounded-full bg-destructive" />
+              <span className="text-sm">Bloccato da AM</span>
             </div>
           </div>
         </CardContent>
@@ -659,7 +692,7 @@ const EgolessRoleplayTab = () => {
               {/* Days */}
               <AnimatePresence mode="wait">
                 {days.map((day) => {
-                  const { hasTeams, hasPhysical } = getDayIndicators(day);
+                  const { hasTeams, hasPhysical, hasBlock } = getDayIndicators(day);
                   const isSelected = selectedDate && isSameDay(day, selectedDate);
 
                   return (
@@ -673,6 +706,7 @@ const EgolessRoleplayTab = () => {
                         "hover:bg-accent hover:border-primary/50",
                         isSelected && "border-primary bg-primary/10 ring-2 ring-primary/20",
                         isToday(day) && "ring-1 ring-primary",
+                        hasBlock && "bg-destructive/10 border-destructive/30",
                       )}
                       onClick={() => handleDayClick(day)}
                     >
@@ -690,6 +724,9 @@ const EgolessRoleplayTab = () => {
                           )}
                           {hasPhysical && (
                             <div className="w-2 h-2 rounded-full bg-emerald-500" />
+                          )}
+                          {hasBlock && (
+                            <div className="w-2 h-2 rounded-full bg-destructive" />
                           )}
                         </div>
                       </div>
@@ -1014,7 +1051,24 @@ const EgolessRoleplayTab = () => {
               </div>
             </div>
 
-            {/* Location Type */}
+            {/* AM Block Warning */}
+            {dateBlockInfo?.blocked && formData.group_id && (
+              <Alert className="border-amber-500 bg-amber-500/10">
+                <Ban className="h-4 w-4 text-amber-600" />
+                <AlertDescription className="text-amber-800">
+                  <strong>Attenzione:</strong> L'Area Manager ha bloccato questa data
+                  {dateBlockInfo.blocks[0]?.am_name && (
+                    <span className="block text-xs mt-1">
+                      Bloccato da: {dateBlockInfo.blocks[0].am_name}
+                      {dateBlockInfo.blocks[0].reason && ` - ${dateBlockInfo.blocks[0].reason}`}
+                    </span>
+                  )}
+                  <span className="block text-xs mt-1 italic">
+                    Come admin puoi comunque procedere.
+                  </span>
+                </AlertDescription>
+              </Alert>
+            )}
             <div className="space-y-3">
               <Label>Tipo di Luogo *</Label>
               <RadioGroup

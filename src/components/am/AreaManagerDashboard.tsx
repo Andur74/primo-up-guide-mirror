@@ -3,11 +3,12 @@ import { useSearchParams } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Target, Building2, Trophy, TrendingUp, TrendingDown, BarChart3 } from "lucide-react";
+import { Target, Building2, Trophy, TrendingUp, TrendingDown, BarChart3, Calendar } from "lucide-react";
 import { useAMStats } from "@/hooks/useAMClinics";
 import AMKpiTable from "./AMKpiTable";
 import AMClinicsTable from "./AMClinicsTable";
 import GeneralLeaderboard from "@/components/group/GeneralLeaderboard";
+import AMCalendarTab from "./AMCalendarTab";
 
 interface AreaManagerDashboardProps {
   // For admin "view as" mode
@@ -21,7 +22,7 @@ const AreaManagerDashboard = ({ adminViewUserId, adminViewClinics }: AreaManager
 
   // Get tab from URL or default to "kpi"
   const tabFromUrl = searchParams.get("tab");
-  const validTabs = ["kpi", "clinics", "ranking"];
+  const validTabs = ["kpi", "clinics", "ranking", "calendar"];
   const initialTab = tabFromUrl && validTabs.includes(tabFromUrl) ? tabFromUrl : "kpi";
   
   const [activeTab, setActiveTab] = useState(initialTab);
@@ -124,6 +125,13 @@ const AreaManagerDashboard = ({ adminViewUserId, adminViewClinics }: AreaManager
               <Trophy className="w-4 h-4 mr-2" />
               Classifica
             </TabsTrigger>
+            <TabsTrigger 
+              value="calendar" 
+              className="h-10 px-0 pb-3 pt-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none bg-transparent data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+            >
+              <Calendar className="w-4 h-4 mr-2" />
+              Calendario
+            </TabsTrigger>
           </TabsList>
         </div>
 
@@ -140,6 +148,11 @@ const AreaManagerDashboard = ({ adminViewUserId, adminViewClinics }: AreaManager
         {/* General Ranking Tab */}
         <TabsContent value="ranking" className="flex-1 m-0 overflow-auto data-[state=inactive]:hidden">
           <GeneralLeaderboard />
+        </TabsContent>
+
+        {/* Calendar Tab */}
+        <TabsContent value="calendar" className="flex-1 m-0 p-4 overflow-auto data-[state=inactive]:hidden">
+          <AMCalendarTab clinicIds={adminViewClinics?.map(c => c.id)} />
         </TabsContent>
       </Tabs>
     </div>

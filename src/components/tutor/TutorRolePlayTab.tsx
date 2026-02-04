@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,14 +11,16 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useTutorGroup, useTutorRoleplaySessions, useTutorGroupUsers } from "@/hooks/useTutorData";
+import { useCheckDateBlocked } from "@/hooks/useAMCalendar";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
-import { Plus, Calendar as CalendarIcon, Users, Video, Loader2, Send, MapPin, ExternalLink, Edit2 } from "lucide-react";
+import { Plus, Calendar as CalendarIcon, Users, Video, Loader2, Send, MapPin, ExternalLink, Edit2, Ban } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const MONTHS = [
@@ -54,6 +56,9 @@ const TutorRolePlayTab = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [editLinkSessionId, setEditLinkSessionId] = useState<string | null>(null);
   const [editLinkValue, setEditLinkValue] = useState("");
+  const [dateBlockInfo, setDateBlockInfo] = useState<{ blocked: boolean; blocks: any[] } | null>(null);
+
+  const checkDateBlocked = useCheckDateBlocked();
 
   const [formData, setFormData] = useState<FormData>({
     month_number: new Date().getMonth() + 1,
@@ -75,13 +80,40 @@ const TutorRolePlayTab = () => {
       physical_address: "",
       teams_link: "",
     });
+    setDateBlockInfo(null);
   };
+
+  // Check for AM blocks when date changes
+  useEffect(() => {
+    const checkBlocks = async () => {
+      if (formData.scheduled_date && tutorGroup?.id) {
+        const result = await checkDateBlocked.mutateAsync({
+          date: formData.scheduled_date,
+          groupId: tutorGroup.id,
+        });
+        setDateBlockInfo(result);
+      } else {
+        setDateBlockInfo(null);
+      }
+    };
+    checkBlocks();
+  }, [formData.scheduled_date, tutorGroup?.id]);
 
   const handleCreateSession = async () => {
     if (!tutorGroup?.id || !formData.scheduled_date || !profile?.id) {
       toast({
         title: "Errore",
         description: "Seleziona una data",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Check if date is blocked by AM
+    if (dateBlockInfo?.blocked) {
+      toast({
+        title: "Data bloccata",
+        description: "L'Area Manager ha bloccato questa data",
         variant: "destructive",
       });
       return;
@@ -475,6 +507,21 @@ const TutorRolePlayTab = () => {
                   />
                 </PopoverContent>
               </Popover>
+              
+              {/* AM Block Warning */}
+              {dateBlockInfo?.blocked && (
+                <Alert variant="destructive">
+                  <Ban className="h-4 w-4" />
+                  <AlertDescription>
+                    <strong>Data bloccata</strong> dall'Area Manager
+                    {dateBlockInfo.blocks[0]?.reason && (
+                      <span className="block text-xs mt-1">
+                        Motivo: {dateBlockInfo.blocks[0].reason}
+                      </span>
+                    )}
+                  </AlertDescription>
+                </Alert>
+              )}
             </div>
 
             {/* Time */}
