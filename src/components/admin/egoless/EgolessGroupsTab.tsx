@@ -194,6 +194,29 @@ const EgolessGroupsTab = () => {
     setIsGenerating(true);
 
     try {
+      // STEP 1: Delete all existing group-clinic associations
+      const { error: deleteAssocError } = await supabase
+        .from('egoless_group_clinics')
+        .delete()
+        .neq('id', '00000000-0000-0000-0000-000000000000'); // Delete all rows
+      
+      if (deleteAssocError) {
+        console.error('Error deleting group clinics:', deleteAssocError);
+        throw deleteAssocError;
+      }
+
+      // STEP 2: Delete all existing groups
+      const { error: deleteGroupsError } = await supabase
+        .from('egoless_groups')
+        .delete()
+        .neq('id', '00000000-0000-0000-0000-000000000000'); // Delete all rows
+      
+      if (deleteGroupsError) {
+        console.error('Error deleting groups:', deleteGroupsError);
+        throw deleteGroupsError;
+      }
+
+      // STEP 3: Create new groups with clinic assignments
       for (let i = 0; i < generatedGroups.length; i++) {
         const groupName = `Gruppo ${i + 1}`;
         
@@ -220,8 +243,8 @@ const EgolessGroupsTab = () => {
       }
 
       toast({
-        title: "Gruppi creati",
-        description: `${generatedGroups.length} gruppi creati con successo`,
+        title: "Gruppi ricreati",
+        description: `Vecchi gruppi eliminati. ${generatedGroups.length} nuovi gruppi creati con successo`,
       });
       setIsGenerateOpen(false);
       setGeneratedGroups([]);
