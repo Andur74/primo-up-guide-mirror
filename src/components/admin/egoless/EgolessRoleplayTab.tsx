@@ -366,6 +366,12 @@ const EgolessRoleplayTab = () => {
       return;
     }
 
+    // Warn about AM blocks (admin can still proceed)
+    if (dateBlockInfo?.blocked && !editingSession) {
+      // Admin gets a warning but can still create
+      console.log('Warning: Date is blocked by AM, but admin can proceed');
+    }
+
     if (formData.location_type === "physical" && !formData.physical_address) {
       toast({
         title: "Errore",
