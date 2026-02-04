@@ -149,6 +149,11 @@ const AreaManagerDashboard = ({ adminViewUserId, adminViewClinics }: AreaManager
         <TabsContent value="ranking" className="flex-1 m-0 overflow-auto data-[state=inactive]:hidden">
           <GeneralLeaderboard />
         </TabsContent>
+
+        {/* Calendar Tab */}
+        <TabsContent value="calendar" className="flex-1 m-0 p-4 overflow-auto data-[state=inactive]:hidden">
+          <AMCalendarTab clinicIds={adminViewClinics?.map(c => c.id)} />
+        </TabsContent>
       </Tabs>
     </div>
   );
