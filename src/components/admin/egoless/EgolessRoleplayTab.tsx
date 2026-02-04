@@ -302,6 +302,7 @@ const EgolessRoleplayTab = () => {
       teams_link: "",
     });
     setEditingSession(null);
+    setDateBlockInfo(null);
   };
 
   const handleDayClick = (day: Date) => {
