@@ -22,7 +22,7 @@ const AreaManagerDashboard = ({ adminViewUserId, adminViewClinics }: AreaManager
 
   // Get tab from URL or default to "kpi"
   const tabFromUrl = searchParams.get("tab");
-  const validTabs = ["kpi", "clinics", "ranking"];
+  const validTabs = ["kpi", "clinics", "ranking", "calendar"];
   const initialTab = tabFromUrl && validTabs.includes(tabFromUrl) ? tabFromUrl : "kpi";
   
   const [activeTab, setActiveTab] = useState(initialTab);
