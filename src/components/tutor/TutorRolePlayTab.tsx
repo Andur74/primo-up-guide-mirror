@@ -507,6 +507,21 @@ const TutorRolePlayTab = () => {
                   />
                 </PopoverContent>
               </Popover>
+              
+              {/* AM Block Warning */}
+              {dateBlockInfo?.blocked && (
+                <Alert variant="destructive">
+                  <Ban className="h-4 w-4" />
+                  <AlertDescription>
+                    <strong>Data bloccata</strong> dall'Area Manager
+                    {dateBlockInfo.blocks[0]?.reason && (
+                      <span className="block text-xs mt-1">
+                        Motivo: {dateBlockInfo.blocks[0].reason}
+                      </span>
+                    )}
+                  </AlertDescription>
+                </Alert>
+              )}
             </div>
 
             {/* Time */}
