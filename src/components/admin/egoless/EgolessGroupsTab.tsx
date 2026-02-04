@@ -195,24 +195,73 @@ const EgolessGroupsTab = () => {
     });
   }, [clinics, nameFilter, amFilter]);
 
+  // Fisher-Yates shuffle
+  const shuffleArray = <T,>(arr: T[]): T[] => {
+    const result = [...arr];
+    for (let i = result.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [result[i], result[j]] = [result[j], result[i]];
+    }
+    return result;
+  };
+
   const handleGenerateGroups = () => {
-    const clinicNames = clinics.map(c => c.clinic);
-    const shuffled = [...clinicNames].sort(() => Math.random() - 0.5);
-    const groups: string[][] = [];
+    const NUM_GROUPS = 13;
+    
+    // Build set of all restricted clinic IDs (tutors' clinics)
+    const restrictedClinicIds = new Set<string>(tutorClinicIds || []);
+    
+    // Add future tutor clinics by name match
+    clinics.forEach(c => {
+      if (futureTutorClinicNames.some(name => 
+        c.clinic.toUpperCase() === name.toUpperCase()
+      )) {
+        restrictedClinicIds.add(c.id);
+      }
+    });
+    
+    // Separate clinics
+    const tutorClinics = clinics.filter(c => restrictedClinicIds.has(c.id));
+    const otherClinics = clinics.filter(c => !restrictedClinicIds.has(c.id));
+    
+    // Shuffle both arrays
+    const shuffledTutor = shuffleArray([...tutorClinics]);
+    const shuffledOther = shuffleArray([...otherClinics]);
+    
+    // Initialize 13 empty groups
+    const groups: typeof clinics[] = Array.from(
+      { length: NUM_GROUPS }, 
+      () => []
+    );
+    
+    // Assign 1 tutor clinic to each group (max 13 tutor clinics for 13 groups)
+    shuffledTutor.forEach((clinic, idx) => {
+      if (idx < NUM_GROUPS) {
+        groups[idx].push(clinic);
+      }
+    });
+    
+    // Distribute remaining clinics to smallest group
+    shuffledOther.forEach(clinic => {
+      const smallestIdx = groups.reduce((minIdx, g, i) => 
+        g.length < groups[minIdx].length ? i : minIdx, 0);
+      groups[smallestIdx].push(clinic);
+    });
+    
+    // Shuffle final group order
+    const shuffledGroups = shuffleArray(groups);
+    
+    // Convert to string arrays for preview
+    setGeneratedGroups(shuffledGroups.map(g => g.map(c => c.clinic)));
+  };
 
-    for (let i = 0; i < shuffled.length; i += groupSize) {
-      groups.push(shuffled.slice(i, i + groupSize));
-    }
-
-    // Balance last group if too small
-    if (groups.length > 1 && groups[groups.length - 1].length < groupSize / 2) {
-      const lastGroup = groups.pop()!;
-      lastGroup.forEach((clinic, idx) => {
-        groups[idx % groups.length].push(clinic);
-      });
-    }
-
-    setGeneratedGroups(groups);
+  // Helper to check if a clinic name is a tutor clinic
+  const isTutorClinicName = (clinicName: string): boolean => {
+    const tutorClinicNames = clinics
+      .filter(c => tutorClinicIds?.includes(c.id))
+      .map(c => c.clinic.toUpperCase());
+    return tutorClinicNames.includes(clinicName.toUpperCase()) ||
+      futureTutorClinicNames.some(name => clinicName.toUpperCase() === name.toUpperCase());
   };
 
   const handleConfirmGroups = async () => {
