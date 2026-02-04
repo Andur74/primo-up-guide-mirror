@@ -3,11 +3,12 @@ import { useSearchParams } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Target, Building2, Trophy, TrendingUp, TrendingDown, BarChart3 } from "lucide-react";
+import { Target, Building2, Trophy, TrendingUp, TrendingDown, BarChart3, Calendar } from "lucide-react";
 import { useAMStats } from "@/hooks/useAMClinics";
 import AMKpiTable from "./AMKpiTable";
 import AMClinicsTable from "./AMClinicsTable";
 import GeneralLeaderboard from "@/components/group/GeneralLeaderboard";
+import AMCalendarTab from "./AMCalendarTab";
 
 interface AreaManagerDashboardProps {
   // For admin "view as" mode
