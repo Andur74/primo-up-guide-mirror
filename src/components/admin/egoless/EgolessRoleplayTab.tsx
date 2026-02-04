@@ -631,6 +631,10 @@ const EgolessRoleplayTab = () => {
               <div className="w-3 h-3 rounded-full bg-emerald-500" />
               <span className="text-sm">Role Play Fisico</span>
             </div>
+            <div className="flex items-center gap-2">
+              <div className="w-3 h-3 rounded-full bg-destructive" />
+              <span className="text-sm">Bloccato da AM</span>
+            </div>
           </div>
         </CardContent>
       </Card>
