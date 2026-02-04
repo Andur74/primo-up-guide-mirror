@@ -80,6 +80,7 @@ const TutorRolePlayTab = () => {
       physical_address: "",
       teams_link: "",
     });
+    setDateBlockInfo(null);
   };
 
   const handleCreateSession = async () => {
