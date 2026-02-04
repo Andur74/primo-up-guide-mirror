@@ -701,23 +701,22 @@ const EgolessGroupsTab = () => {
       <Dialog open={isGenerateOpen} onOpenChange={setIsGenerateOpen}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Genera Gruppi Casuali</DialogTitle>
+            <DialogTitle>Genera 13 Gruppi con Distribuzione Bilanciata</DialogTitle>
           </DialogHeader>
 
           <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>Cliniche per gruppo</Label>
-              <Input
-                type="number"
-                min={5}
-                max={20}
-                value={groupSize}
-                onChange={(e) => setGroupSize(parseInt(e.target.value) || 10)}
-              />
-              <p className="text-sm text-muted-foreground">
-                {clinics.length} cliniche disponibili → circa {Math.ceil(clinics.length / groupSize)} gruppi
-              </p>
-            </div>
+            <Alert>
+              <AlertDescription className="text-sm">
+                <strong>Vincoli automatici:</strong> 13 cliniche tutor saranno distribuite in gruppi separati
+                <br />
+                • {tutorClinicIds?.length || 0} tutor attuali registrati
+                <br />
+                • 2 future cliniche tutor (Moncalieri, Vercelli)
+                <br />
+                <br />
+                <strong>Distribuzione target:</strong> {clinics.length} cliniche → 13 gruppi (~10-11 cliniche/gruppo)
+              </AlertDescription>
+            </Alert>
 
             {generatedGroups.length === 0 ? (
               <Button onClick={handleGenerateGroups} className="w-full">
@@ -725,14 +724,23 @@ const EgolessGroupsTab = () => {
                 Genera Anteprima
               </Button>
             ) : (
-              <div className="space-y-3 max-h-64 overflow-y-auto">
+              <div className="space-y-3 max-h-80 overflow-y-auto">
                 {generatedGroups.map((group, i) => (
                   <div key={i} className="p-3 bg-muted rounded-lg">
                     <p className="font-medium mb-2">Gruppo {i + 1} ({group.length} cliniche)</p>
                     <div className="flex flex-wrap gap-1">
-                      {group.map((clinic, j) => (
-                        <Badge key={j} variant="outline" className="text-xs">{clinic}</Badge>
-                      ))}
+                      {group.map((clinic, j) => {
+                        const isTutor = isTutorClinicName(clinic);
+                        return (
+                          <Badge 
+                            key={j} 
+                            variant={isTutor ? "default" : "outline"} 
+                            className="text-xs"
+                          >
+                            {clinic}{isTutor && ' ⭐'}
+                          </Badge>
+                        );
+                      })}
                     </div>
                   </div>
                 ))}
