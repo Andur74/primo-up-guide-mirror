@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -13,14 +13,16 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { useRoleplaySessions, useEgolessGroups } from "@/hooks/useEgolessProgram";
+import { useAllAMBlocks, useCheckDateBlocked } from "@/hooks/useAMCalendar";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, addMonths, subMonths, parseISO, isToday } from "date-fns";
 import { it } from "date-fns/locale";
-import { Plus, Calendar as CalendarIcon, Video, ExternalLink, Loader2, MapPin, Link as LinkIcon, Send, Edit2, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
+import { Plus, Calendar as CalendarIcon, Video, ExternalLink, Loader2, MapPin, Link as LinkIcon, Send, Edit2, ChevronLeft, ChevronRight, Trash2, Ban } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const MONTHS = [
