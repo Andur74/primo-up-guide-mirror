@@ -1051,7 +1051,24 @@ const EgolessRoleplayTab = () => {
               </div>
             </div>
 
-            {/* Location Type */}
+            {/* AM Block Warning */}
+            {dateBlockInfo?.blocked && formData.group_id && (
+              <Alert className="border-amber-500 bg-amber-500/10">
+                <Ban className="h-4 w-4 text-amber-600" />
+                <AlertDescription className="text-amber-800">
+                  <strong>Attenzione:</strong> L'Area Manager ha bloccato questa data
+                  {dateBlockInfo.blocks[0]?.am_name && (
+                    <span className="block text-xs mt-1">
+                      Bloccato da: {dateBlockInfo.blocks[0].am_name}
+                      {dateBlockInfo.blocks[0].reason && ` - ${dateBlockInfo.blocks[0].reason}`}
+                    </span>
+                  )}
+                  <span className="block text-xs mt-1 italic">
+                    Come admin puoi comunque procedere.
+                  </span>
+                </AlertDescription>
+              </Alert>
+            )}
             <div className="space-y-3">
               <Label>Tipo di Luogo *</Label>
               <RadioGroup
