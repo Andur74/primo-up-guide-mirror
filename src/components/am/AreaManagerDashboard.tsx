@@ -125,6 +125,13 @@ const AreaManagerDashboard = ({ adminViewUserId, adminViewClinics }: AreaManager
               <Trophy className="w-4 h-4 mr-2" />
               Classifica
             </TabsTrigger>
+            <TabsTrigger 
+              value="calendar" 
+              className="h-10 px-0 pb-3 pt-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none bg-transparent data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+            >
+              <Calendar className="w-4 h-4 mr-2" />
+              Calendario
+            </TabsTrigger>
           </TabsList>
         </div>
 
