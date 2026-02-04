@@ -56,6 +56,9 @@ const TutorRolePlayTab = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [editLinkSessionId, setEditLinkSessionId] = useState<string | null>(null);
   const [editLinkValue, setEditLinkValue] = useState("");
+  const [dateBlockInfo, setDateBlockInfo] = useState<{ blocked: boolean; blocks: any[] } | null>(null);
+
+  const checkDateBlocked = useCheckDateBlocked();
 
   const [formData, setFormData] = useState<FormData>({
     month_number: new Date().getMonth() + 1,
