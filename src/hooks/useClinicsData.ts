@@ -18,6 +18,21 @@ export interface CMProfile {
   email: string | null;
 }
 
+export interface AMProfile {
+  id: string;
+  first_name: string | null;
+  last_name: string | null;
+  email: string | null;
+  initials: string;
+}
+
+// Helper function to generate initials from first and last name
+const generateInitials = (firstName: string | null, lastName: string | null): string => {
+  const first = firstName?.trim().charAt(0).toUpperCase() || '';
+  const last = lastName?.trim().charAt(0).toUpperCase() || '';
+  return `${first}${last}`;
+};
+
 export const useClinicsData = () => {
   const queryClient = useQueryClient();
 
