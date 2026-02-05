@@ -25,15 +25,6 @@ const GroupClinicsTable = ({ groupId }: GroupClinicsTableProps) => {
   const { data: groupClinics, isLoading: clinicsLoading } = useGroupClinics(groupId);
   const { data: leaderboard, isLoading: leaderboardLoading } = useClinicLeaderboard();
 
-  type CMProfileLite = { id: string; first_name: string | null; last_name: string | null };
-  type ClinicWithCM = {
-    id: string;
-    name: string;
-    area: string | null;
-    cm_id: string | null;
-    cmProfile: CMProfileLite | null;
-  };
-
   // Fetch CM profiles for each clinic using associations (same pattern as useClinicsData)
   const clinicIds = useMemo(() => 
     groupClinics?.map(gc => gc.clinic_id) || [], 
