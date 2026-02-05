@@ -34,40 +34,61 @@ const GroupClinicsTable = ({ groupId }: GroupClinicsTableProps) => {
     cmProfile: CMProfileLite | null;
   };
 
-  // Fetch CM profiles for each clinic
+  // Fetch CM profiles for each clinic using associations (same pattern as useClinicsData)
   const clinicIds = useMemo(() => 
     groupClinics?.map(gc => gc.clinic_id) || [], 
     [groupClinics]
   );
 
-  const { data: clinicsWithCM } = useQuery<ClinicWithCM[]>({
-    queryKey: ['clinics-with-cm', clinicIds],
+  const { data: clinicCMMap } = useQuery<Map<string, { name: string }>>({
+    queryKey: ['clinics-cm-via-associations', clinicIds],
     queryFn: async () => {
-      if (clinicIds.length === 0) return [];
+      if (clinicIds.length === 0) return new Map();
       
-      // Do NOT rely on FK-hint joins (they may not exist in the backend schema cache)
-      const { data, error } = await supabase
-        .from('clinics')
-        .select('id, name, area, cm_id')
-        .in('id', clinicIds);
+      // 1. Get all users with CM role
+      const { data: cmRoles, error: rolesError } = await supabase
+        .from('user_roles')
+        .select('user_id')
+        .eq('role', 'cm');
 
-      if (error) throw error;
+      if (rolesError) throw rolesError;
 
-      const cmIds = Array.from(new Set((data || []).map(c => c.cm_id).filter((id): id is string => !!id)));
-      const { data: cmProfiles, error: cmError } = cmIds.length
-        ? await supabase
-            .from('profiles')
-            .select('id, first_name, last_name')
-            .in('id', cmIds)
-        : { data: [], error: null };
+      const cmUserIds = (cmRoles || []).map(r => r.user_id);
+      if (cmUserIds.length === 0) return new Map();
 
-      if (cmError) throw cmError;
-      const cmById = new Map((cmProfiles || []).map(p => [p.id, p]));
+      // 2. Get clinic associations for these CM users
+      const { data: associations, error: assocError } = await supabase
+        .from('user_clinic_associations')
+        .select('clinic_id, user_id')
+        .in('clinic_id', clinicIds)
+        .in('user_id', cmUserIds);
 
-      return (data || []).map((clinic) => ({
-        ...clinic,
-        cmProfile: clinic.cm_id ? cmById.get(clinic.cm_id) ?? null : null,
-      })) as ClinicWithCM[];
+      if (assocError) throw assocError;
+
+      // 3. Get profiles for CM users
+      const userIds = [...new Set((associations || []).map(a => a.user_id))];
+      if (userIds.length === 0) return new Map();
+
+      const { data: profiles, error: profilesError } = await supabase
+        .from('profiles')
+        .select('id, first_name, last_name')
+        .in('id', userIds);
+
+      if (profilesError) throw profilesError;
+
+      // 4. Build clinic -> CM name map
+      const profileMap = new Map((profiles || []).map(p => [p.id, p]));
+      const result = new Map<string, { name: string }>();
+      
+      (associations || []).forEach((assoc) => {
+        const profile = profileMap.get(assoc.user_id);
+        if (profile) {
+          const name = `${profile.first_name || ''} ${profile.last_name || ''}`.trim() || 'N/A';
+          result.set(assoc.clinic_id, { name });
+        }
+      });
+
+      return result;
     },
     enabled: clinicIds.length > 0
   });

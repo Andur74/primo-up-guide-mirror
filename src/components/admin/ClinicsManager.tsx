@@ -222,11 +222,31 @@ const ClinicsManager = () => {
                         </button>
                       </TableCell>
                       <TableCell>
-                        {clinic.area ? (
-                          <Badge variant="outline">{clinic.area}</Badge>
-                        ) : (
-                          <span className="text-muted-foreground text-sm">-</span>
-                        )}
+                        <Select
+                          value={clinic.area || "none"}
+                          onValueChange={(value) => handleAMChange(clinic.id, value)}
+                          disabled={isUpdatingArea}
+                        >
+                          <SelectTrigger className="w-full">
+                            <SelectValue placeholder="Seleziona AM">
+                              {clinic.area ? (
+                                <span>{clinic.area}</span>
+                              ) : (
+                                <span className="text-muted-foreground">-- Nessun AM --</span>
+                              )}
+                            </SelectValue>
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">
+                              <span className="text-muted-foreground">-- Nessun AM --</span>
+                            </SelectItem>
+                            {availableAMs.map((am) => (
+                              <SelectItem key={am.id} value={am.initials}>
+                                {`${am.first_name || ''} ${am.last_name || ''}`.trim() || am.email} ({am.initials})
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </TableCell>
                       <TableCell>
                         <Select
