@@ -18,6 +18,21 @@ export interface CMProfile {
   email: string | null;
 }
 
+export interface AMProfile {
+  id: string;
+  first_name: string | null;
+  last_name: string | null;
+  email: string | null;
+  initials: string;
+}
+
+// Helper function to generate initials from first and last name
+const generateInitials = (firstName: string | null, lastName: string | null): string => {
+  const first = firstName?.trim().charAt(0).toUpperCase() || '';
+  const last = lastName?.trim().charAt(0).toUpperCase() || '';
+  return `${first}${last}`;
+};
+
 export const useClinicsData = () => {
   const queryClient = useQueryClient();
 
@@ -158,6 +173,34 @@ export const useClinicsData = () => {
     },
   });
 
+  // Query per ottenere gli utenti con ruolo AM
+  const { data: availableAMs = [] } = useQuery({
+    queryKey: ['available-ams'],
+    queryFn: async (): Promise<AMProfile[]> => {
+      const { data: amUsers, error } = await supabase
+        .from('user_roles')
+        .select(`
+          user_id,
+          profiles!inner(id, first_name, last_name, email)
+        `)
+        .eq('role', 'am');
+
+      if (error) throw error;
+      
+      return (amUsers || []).map((item: any) => ({
+        id: item.profiles.id,
+        first_name: item.profiles.first_name,
+        last_name: item.profiles.last_name,
+        email: item.profiles.email,
+        initials: generateInitials(item.profiles.first_name, item.profiles.last_name),
+      })).sort((a, b) => {
+        const nameA = `${a.last_name || ''} ${a.first_name || ''}`.toLowerCase();
+        const nameB = `${b.last_name || ''} ${b.first_name || ''}`.toLowerCase();
+        return nameA.localeCompare(nameB, 'it');
+      });
+    },
+  });
+
   const addClinicMutation = useMutation({
     mutationFn: async ({ name, area }: { name: string; area?: string }) => {
       const { data, error } = await supabase
@@ -268,6 +311,7 @@ export const useClinicsData = () => {
   return { 
     clinics, 
     availableCMs,
+    availableAMs,
     getSortedClinics, 
     addClinic,
     updateClinicCM,
@@ -276,6 +320,7 @@ export const useClinicsData = () => {
     isLoading,
     isAdding: addClinicMutation.isPending,
     isUpdatingCM: updateClinicCMMutation.isPending,
+    isUpdatingArea: updateClinicAreaMutation.isPending,
     isDeleting: deleteClinicMutation.isPending,
   };
 };
