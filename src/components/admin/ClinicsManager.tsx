@@ -134,6 +134,23 @@ const ClinicsManager = () => {
     }
   };
 
+  const handleAMChange = async (clinicId: string, initials: string) => {
+    try {
+      await updateClinicArea(clinicId, initials === "none" ? null : initials);
+      toast({
+        title: "AM aggiornato",
+        description: "L'Area Manager è stato aggiornato.",
+      });
+    } catch (error) {
+      console.error('Error updating AM:', error);
+      toast({
+        title: "Errore",
+        description: "Impossibile aggiornare l'AM.",
+        variant: "destructive",
+      });
+    }
+  };
+
   const handleDeleteClinic = async (clinicId: string, clinicName: string) => {
     try {
       await deleteClinic(clinicId);

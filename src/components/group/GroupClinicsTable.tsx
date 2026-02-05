@@ -97,17 +97,14 @@ const GroupClinicsTable = ({ groupId }: GroupClinicsTableProps) => {
     if (!groupClinics || !leaderboard) return [];
 
     return groupClinics.map(gc => {
-      const clinicWithCM = clinicsWithCM?.find(c => c.id === gc.clinic_id);
       const leaderboardEntry = leaderboard.find(l => l.clinic_id === gc.clinic_id);
-      
-      const cm = clinicWithCM?.cmProfile;
-      const cmName = cm ? `${cm.first_name || ''} ${cm.last_name || ''}`.trim() : null;
+      const cmInfo = clinicCMMap?.get(gc.clinic_id);
 
       return {
         id: gc.clinic_id,
         name: gc.clinic?.name || 'N/A',
         area: gc.clinic?.area || null,
-        cmName,
+        cmName: cmInfo?.name || null,
         rank: leaderboardEntry?.rank || null,
         score: leaderboardEntry?.score || null
       };
@@ -118,7 +115,7 @@ const GroupClinicsTable = ({ groupId }: GroupClinicsTableProps) => {
       if (b.rank === null) return -1;
       return a.rank - b.rank;
     });
-  }, [groupClinics, clinicsWithCM, leaderboard]);
+  }, [groupClinics, clinicCMMap, leaderboard]);
 
   const getRankBadge = (rank: number | null) => {
     if (rank === null) return <span className="text-muted-foreground">—</span>;
