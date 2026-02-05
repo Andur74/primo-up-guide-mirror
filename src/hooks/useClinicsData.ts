@@ -149,22 +149,30 @@ export const useClinicsData = () => {
   const { data: availableCMs = [] } = useQuery({
     queryKey: ['available-cms'],
     queryFn: async (): Promise<CMProfile[]> => {
-      // Get users with CM role
-      const { data: cmUsers, error } = await supabase
+      // Step 1: Get user IDs with CM role
+      const { data: cmRoles, error: rolesError } = await supabase
         .from('user_roles')
-        .select(`
-          user_id,
-          profiles!inner(id, first_name, last_name, email)
-        `)
+        .select('user_id')
         .eq('role', 'cm');
 
-      if (error) throw error;
+      if (rolesError) throw rolesError;
       
-      return (cmUsers || []).map((item: any) => ({
-        id: item.profiles.id,
-        first_name: item.profiles.first_name,
-        last_name: item.profiles.last_name,
-        email: item.profiles.email,
+      const userIds = (cmRoles || []).map(r => r.user_id);
+      if (userIds.length === 0) return [];
+
+      // Step 2: Get profiles for these users
+      const { data: profiles, error: profilesError } = await supabase
+        .from('profiles')
+        .select('id, first_name, last_name, email')
+        .in('id', userIds);
+
+      if (profilesError) throw profilesError;
+      
+      return (profiles || []).map(p => ({
+        id: p.id,
+        first_name: p.first_name,
+        last_name: p.last_name,
+        email: p.email,
       })).sort((a, b) => {
         const nameA = `${a.last_name || ''} ${a.first_name || ''}`.toLowerCase();
         const nameB = `${b.last_name || ''} ${b.first_name || ''}`.toLowerCase();
@@ -177,22 +185,31 @@ export const useClinicsData = () => {
   const { data: availableAMs = [] } = useQuery({
     queryKey: ['available-ams'],
     queryFn: async (): Promise<AMProfile[]> => {
-      const { data: amUsers, error } = await supabase
+      // Step 1: Get user IDs with AM role
+      const { data: amRoles, error: rolesError } = await supabase
         .from('user_roles')
-        .select(`
-          user_id,
-          profiles!inner(id, first_name, last_name, email)
-        `)
+        .select('user_id')
         .eq('role', 'am');
 
-      if (error) throw error;
+      if (rolesError) throw rolesError;
       
-      return (amUsers || []).map((item: any) => ({
-        id: item.profiles.id,
-        first_name: item.profiles.first_name,
-        last_name: item.profiles.last_name,
-        email: item.profiles.email,
-        initials: generateInitials(item.profiles.first_name, item.profiles.last_name),
+      const userIds = (amRoles || []).map(r => r.user_id);
+      if (userIds.length === 0) return [];
+
+      // Step 2: Get profiles for these users
+      const { data: profiles, error: profilesError } = await supabase
+        .from('profiles')
+        .select('id, first_name, last_name, email')
+        .in('id', userIds);
+
+      if (profilesError) throw profilesError;
+      
+      return (profiles || []).map(p => ({
+        id: p.id,
+        first_name: p.first_name,
+        last_name: p.last_name,
+        email: p.email,
+        initials: generateInitials(p.first_name, p.last_name),
       })).sort((a, b) => {
         const nameA = `${a.last_name || ''} ${a.first_name || ''}`.toLowerCase();
         const nameB = `${b.last_name || ''} ${b.first_name || ''}`.toLowerCase();
