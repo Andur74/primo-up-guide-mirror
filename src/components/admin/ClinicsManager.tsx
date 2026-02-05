@@ -46,7 +46,8 @@ import { ClinicUsersDialog } from "./ClinicUsersDialog";
 const ClinicsManager = () => {
   const { 
     clinics, 
-    availableCMs, 
+    availableCMs,
+    availableAMs,
     addClinic, 
     updateClinicCM, 
     updateClinicArea,
@@ -54,6 +55,7 @@ const ClinicsManager = () => {
     isLoading, 
     isAdding,
     isUpdatingCM,
+    isUpdatingArea,
     isDeleting 
   } = useClinicsData();
   const { toast } = useToast();
