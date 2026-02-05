@@ -311,6 +311,7 @@ export const useClinicsData = () => {
   return { 
     clinics, 
     availableCMs,
+    availableAMs,
     getSortedClinics, 
     addClinic,
     updateClinicCM,
@@ -319,6 +320,7 @@ export const useClinicsData = () => {
     isLoading,
     isAdding: addClinicMutation.isPending,
     isUpdatingCM: updateClinicCMMutation.isPending,
+    isUpdatingArea: updateClinicAreaMutation.isPending,
     isDeleting: deleteClinicMutation.isPending,
   };
 };
