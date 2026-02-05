@@ -173,6 +173,34 @@ export const useClinicsData = () => {
     },
   });
 
+  // Query per ottenere gli utenti con ruolo AM
+  const { data: availableAMs = [] } = useQuery({
+    queryKey: ['available-ams'],
+    queryFn: async (): Promise<AMProfile[]> => {
+      const { data: amUsers, error } = await supabase
+        .from('user_roles')
+        .select(`
+          user_id,
+          profiles!inner(id, first_name, last_name, email)
+        `)
+        .eq('role', 'am');
+
+      if (error) throw error;
+      
+      return (amUsers || []).map((item: any) => ({
+        id: item.profiles.id,
+        first_name: item.profiles.first_name,
+        last_name: item.profiles.last_name,
+        email: item.profiles.email,
+        initials: generateInitials(item.profiles.first_name, item.profiles.last_name),
+      })).sort((a, b) => {
+        const nameA = `${a.last_name || ''} ${a.first_name || ''}`.toLowerCase();
+        const nameB = `${b.last_name || ''} ${b.first_name || ''}`.toLowerCase();
+        return nameA.localeCompare(nameB, 'it');
+      });
+    },
+  });
+
   const addClinicMutation = useMutation({
     mutationFn: async ({ name, area }: { name: string; area?: string }) => {
       const { data, error } = await supabase
