@@ -288,11 +288,17 @@ const Materials = () => {
                                 </Button>
                               )}
                               {linkedCourse && (
-                                <Button asChild variant="ghost" size="sm" className="h-7 text-xs">
-                                  <a href={linkedCourse.url} target="_blank" rel="noopener noreferrer">
-                                    <Play className="w-3 h-3 mr-1" />
-                                    Corso
-                                  </a>
+                                <Button 
+                                  variant="ghost" 
+                                  size="sm" 
+                                  className="h-7 text-xs"
+                                  onClick={() => {
+                                    recordClick(linkedCourse.id);
+                                    window.open(linkedCourse.url, "_blank");
+                                  }}
+                                >
+                                  <Play className="w-3 h-3 mr-1" />
+                                  Corso
                                 </Button>
                               )}
                             </div>
