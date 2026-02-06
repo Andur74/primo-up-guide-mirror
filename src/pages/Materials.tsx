@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { useMonthlyThemes, useCurrentTheme } from "@/hooks/useEgolessProgram";
 import { useCourses } from "@/hooks/useCourses";
+import { useRecordCourseClick } from "@/hooks/useCourseClicks";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";

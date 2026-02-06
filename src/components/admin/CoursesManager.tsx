@@ -216,13 +216,28 @@ const CoursesManager = () => {
                     <p className="text-sm text-muted-foreground truncate">
                       {course.url}
                     </p>
-                    <div className="flex items-center gap-2 mt-2">
+                    <div className="flex items-center gap-2 mt-2 flex-wrap">
                       <Badge variant="outline" className="text-xs">
                         {course.category}
                       </Badge>
                       <span className="text-xs text-muted-foreground">
                         Ordine: {course.sort_order}
                       </span>
+                      {(() => {
+                        const clicks = getClickCount(course.id);
+                        if (clicks) {
+                          return (
+                            <span className="text-xs text-muted-foreground flex items-center gap-1 ml-2">
+                              <MousePointerClick className="h-3 w-3" />
+                              {clicks.total} click
+                              <span className="text-muted-foreground/60">
+                                ({clicks.unique} <Users className="h-3 w-3 inline" />)
+                              </span>
+                            </span>
+                          );
+                        }
+                        return null;
+                      })()}
                     </div>
                   </div>
 
