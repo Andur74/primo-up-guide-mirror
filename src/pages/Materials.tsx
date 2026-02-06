@@ -189,11 +189,17 @@ const Materials = () => {
                             </p>
                           )}
                         </div>
-                        <Button asChild size="sm" variant="ghost" className="shrink-0 h-8">
-                          <a href={course.url} target="_blank" rel="noopener noreferrer">
-                            <Play className="w-3 h-3 mr-1" />
-                            Avvia
-                          </a>
+                        <Button 
+                          size="sm" 
+                          variant="ghost" 
+                          className="shrink-0 h-8"
+                          onClick={() => {
+                            recordClick(course.id);
+                            window.open(course.url, "_blank");
+                          }}
+                        >
+                          <Play className="w-3 h-3 mr-1" />
+                          Avvia
                         </Button>
                       </div>
                     </CardContent>
