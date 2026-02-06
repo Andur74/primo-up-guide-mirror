@@ -131,16 +131,17 @@ const Materials = () => {
                           const course = getLinkedCourse(currentTheme.course_id);
                           if (!course) return null;
                           return (
-                            <Button asChild size="sm" className="w-full justify-start">
-                              <a 
-                                href={course.url} 
-                                target="_blank" 
-                                rel="noopener noreferrer"
-                              >
-                                <Play className="w-4 h-4 mr-2" />
-                                Corso: {course.title}
-                                <ExternalLink className="w-3 h-3 ml-auto" />
-                              </a>
+                            <Button 
+                              size="sm" 
+                              className="w-full justify-start"
+                              onClick={() => {
+                                recordClick(course.id);
+                                window.open(course.url, "_blank");
+                              }}
+                            >
+                              <Play className="w-4 h-4 mr-2" />
+                              Corso: {course.title}
+                              <ExternalLink className="w-3 h-3 ml-auto" />
                             </Button>
                           );
                         })()}
