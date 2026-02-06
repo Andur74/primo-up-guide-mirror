@@ -93,7 +93,7 @@ export const useAMClinics = (overrideClinicIds?: string[]) => {
         const groupAssignment = groupAssignments?.find(g => g.clinic_id === clinic.id);
         const leaderboardEntry = leaderboard?.find(l => l.clinic_id === clinic.id);
 
-        const cmProfile = clinic.cm_id ? cmById.get(clinic.cm_id) : null;
+        const cmProfile = cmById.get(clinic.id);
         const cmName = cmProfile
           ? `${cmProfile.first_name || ''} ${cmProfile.last_name || ''}`.trim() || null
           : null;
