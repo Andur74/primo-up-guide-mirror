@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { useMonthlyThemes, useCurrentTheme } from "@/hooks/useEgolessProgram";
 import { useCourses } from "@/hooks/useCourses";
+import { useRecordCourseClick } from "@/hooks/useCourseClicks";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -44,6 +45,7 @@ const Materials = () => {
   const { data: themes, isLoading: themesLoading } = useMonthlyThemes();
   const { data: currentTheme } = useCurrentTheme();
   const { data: courses } = useCourses();
+  const { recordClick } = useRecordCourseClick();
 
   const getLinkedCourse = (courseId: string | null) => {
     if (!courseId || !courses) return null;
@@ -129,16 +131,17 @@ const Materials = () => {
                           const course = getLinkedCourse(currentTheme.course_id);
                           if (!course) return null;
                           return (
-                            <Button asChild size="sm" className="w-full justify-start">
-                              <a 
-                                href={course.url} 
-                                target="_blank" 
-                                rel="noopener noreferrer"
-                              >
-                                <Play className="w-4 h-4 mr-2" />
-                                Corso: {course.title}
-                                <ExternalLink className="w-3 h-3 ml-auto" />
-                              </a>
+                            <Button 
+                              size="sm" 
+                              className="w-full justify-start"
+                              onClick={() => {
+                                recordClick(course.id);
+                                window.open(course.url, "_blank");
+                              }}
+                            >
+                              <Play className="w-4 h-4 mr-2" />
+                              Corso: {course.title}
+                              <ExternalLink className="w-3 h-3 ml-auto" />
                             </Button>
                           );
                         })()}
@@ -187,11 +190,17 @@ const Materials = () => {
                             </p>
                           )}
                         </div>
-                        <Button asChild size="sm" variant="ghost" className="shrink-0 h-8">
-                          <a href={course.url} target="_blank" rel="noopener noreferrer">
-                            <Play className="w-3 h-3 mr-1" />
-                            Avvia
-                          </a>
+                        <Button 
+                          size="sm" 
+                          variant="ghost" 
+                          className="shrink-0 h-8"
+                          onClick={() => {
+                            recordClick(course.id);
+                            window.open(course.url, "_blank");
+                          }}
+                        >
+                          <Play className="w-3 h-3 mr-1" />
+                          Avvia
                         </Button>
                       </div>
                     </CardContent>
@@ -279,11 +288,17 @@ const Materials = () => {
                                 </Button>
                               )}
                               {linkedCourse && (
-                                <Button asChild variant="ghost" size="sm" className="h-7 text-xs">
-                                  <a href={linkedCourse.url} target="_blank" rel="noopener noreferrer">
-                                    <Play className="w-3 h-3 mr-1" />
-                                    Corso
-                                  </a>
+                                <Button 
+                                  variant="ghost" 
+                                  size="sm" 
+                                  className="h-7 text-xs"
+                                  onClick={() => {
+                                    recordClick(linkedCourse.id);
+                                    window.open(linkedCourse.url, "_blank");
+                                  }}
+                                >
+                                  <Play className="w-3 h-3 mr-1" />
+                                  Corso
                                 </Button>
                               )}
                             </div>

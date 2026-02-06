@@ -1,5 +1,6 @@
 import { useState, useRef } from "react";
-import { GraduationCap, Plus, Pencil, Trash2, ExternalLink, Upload, FileText, Loader2 } from "lucide-react";
+import { GraduationCap, Plus, Pencil, Trash2, ExternalLink, Upload, FileText, Loader2, MousePointerClick, Users } from "lucide-react";
+import { useCourseClickCounts } from "@/hooks/useCourseClicks";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -40,9 +41,15 @@ import {
 
 const CoursesManager = () => {
   const { data: courses, isLoading } = useAllCourses();
+  const { data: clickCounts } = useCourseClickCounts();
   const addCourse = useAddCourse();
   const updateCourse = useUpdateCourse();
   const deleteCourse = useDeleteCourse();
+
+  const getClickCount = (courseId: string) => {
+    const counts = clickCounts?.find((c) => c.course_id === courseId);
+    return counts ? { total: counts.total_clicks, unique: counts.unique_clicks } : null;
+  };
 
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [editingCourse, setEditingCourse] = useState<Course | null>(null);
@@ -209,13 +216,28 @@ const CoursesManager = () => {
                     <p className="text-sm text-muted-foreground truncate">
                       {course.url}
                     </p>
-                    <div className="flex items-center gap-2 mt-2">
+                    <div className="flex items-center gap-2 mt-2 flex-wrap">
                       <Badge variant="outline" className="text-xs">
                         {course.category}
                       </Badge>
                       <span className="text-xs text-muted-foreground">
                         Ordine: {course.sort_order}
                       </span>
+                      {(() => {
+                        const clicks = getClickCount(course.id);
+                        if (clicks) {
+                          return (
+                            <span className="text-xs text-muted-foreground flex items-center gap-1 ml-2">
+                              <MousePointerClick className="h-3 w-3" />
+                              {clicks.total} click
+                              <span className="text-muted-foreground/60">
+                                ({clicks.unique} <Users className="h-3 w-3 inline" />)
+                              </span>
+                            </span>
+                          );
+                        }
+                        return null;
+                      })()}
                     </div>
                   </div>
 
