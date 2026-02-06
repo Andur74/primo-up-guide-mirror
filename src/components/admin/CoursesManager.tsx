@@ -1,5 +1,6 @@
 import { useState, useRef } from "react";
-import { GraduationCap, Plus, Pencil, Trash2, ExternalLink, Upload, FileText, Loader2 } from "lucide-react";
+import { GraduationCap, Plus, Pencil, Trash2, ExternalLink, Upload, FileText, Loader2, MousePointerClick, Users } from "lucide-react";
+import { useCourseClickCounts } from "@/hooks/useCourseClicks";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
