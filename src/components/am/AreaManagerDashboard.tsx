@@ -3,12 +3,15 @@ import { useSearchParams } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Target, Building2, Trophy, TrendingUp, TrendingDown, BarChart3, Calendar } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Target, Building2, Trophy, TrendingUp, TrendingDown, BarChart3, Calendar, AlertTriangle } from "lucide-react";
 import { useAMStats } from "@/hooks/useAMClinics";
+import { useAMAlerts } from "@/hooks/useAMAlerts";
 import AMKpiTable from "./AMKpiTable";
 import AMClinicsTable from "./AMClinicsTable";
 import GeneralLeaderboard from "@/components/group/GeneralLeaderboard";
 import AMCalendarTab from "./AMCalendarTab";
+import AMAlertsTab from "./AMAlertsTab";
 
 interface AreaManagerDashboardProps {
   // For admin "view as" mode
@@ -19,11 +22,15 @@ interface AreaManagerDashboardProps {
 const AreaManagerDashboard = ({ adminViewUserId, adminViewClinics }: AreaManagerDashboardProps = {}) => {
   const [searchParams] = useSearchParams();
   const { stats, isLoading } = useAMStats(adminViewClinics?.map(c => c.id));
+  const { submittedAlerts } = useAMAlerts();
 
-  // Get tab from URL or default to "kpi"
+  const alertCount = submittedAlerts.length;
+
+  // Get tab from URL or default to "alerts" if there are alerts, otherwise "kpi"
   const tabFromUrl = searchParams.get("tab");
-  const validTabs = ["kpi", "clinics", "ranking", "calendar"];
-  const initialTab = tabFromUrl && validTabs.includes(tabFromUrl) ? tabFromUrl : "kpi";
+  const validTabs = ["alerts", "kpi", "clinics", "ranking", "calendar"];
+  const defaultTab = alertCount > 0 ? "alerts" : "kpi";
+  const initialTab = tabFromUrl && validTabs.includes(tabFromUrl) ? tabFromUrl : defaultTab;
   
   const [activeTab, setActiveTab] = useState(initialTab);
 
@@ -105,6 +112,21 @@ const AreaManagerDashboard = ({ adminViewUserId, adminViewClinics }: AreaManager
         <div className="border-b border-border px-4">
           <TabsList className="h-10 bg-transparent p-0 gap-4">
             <TabsTrigger 
+              value="alerts" 
+              className="h-10 px-0 pb-3 pt-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none bg-transparent data-[state=active]:bg-transparent data-[state=active]:shadow-none relative"
+            >
+              <AlertTriangle className="w-4 h-4 mr-2" />
+              Alert
+              {alertCount > 0 && (
+                <Badge
+                  variant="destructive"
+                  className="absolute -top-1 -right-3 h-5 min-w-5 px-1 text-xs"
+                >
+                  {alertCount}
+                </Badge>
+              )}
+            </TabsTrigger>
+            <TabsTrigger 
               value="kpi" 
               className="h-10 px-0 pb-3 pt-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none bg-transparent data-[state=active]:bg-transparent data-[state=active]:shadow-none"
             >
@@ -134,6 +156,11 @@ const AreaManagerDashboard = ({ adminViewUserId, adminViewClinics }: AreaManager
             </TabsTrigger>
           </TabsList>
         </div>
+
+        {/* Alerts Tab */}
+        <TabsContent value="alerts" className="flex-1 m-0 p-4 overflow-auto data-[state=inactive]:hidden">
+          <AMAlertsTab />
+        </TabsContent>
 
         {/* KPI Tab */}
         <TabsContent value="kpi" className="flex-1 m-0 p-4 overflow-auto data-[state=inactive]:hidden">
