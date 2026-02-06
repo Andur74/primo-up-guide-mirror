@@ -67,20 +67,32 @@ interface RoleplaySession {
 }
 
 // Component to show selected day's sessions
+interface AMBlock {
+  id: string;
+  am_user_id: string;
+  am_name?: string;
+  blocked_date: string;
+  start_time: string | null;
+  end_time: string | null;
+  reason: string | null;
+}
+
 interface DaySessionsProps {
   date: Date;
   sessions: RoleplaySession[];
   groups: { id: string; name: string; tutor_id: string | null }[];
   tutors: { id: string; first_name: string | null; last_name: string | null }[];
+  amBlocks?: AMBlock[];
   onAddClick: () => void;
   onEditSession: (session: RoleplaySession) => void;
   onDeleteSession: (session: RoleplaySession) => void;
 }
 
-const DaySessions = ({ date, sessions, groups, tutors, onAddClick, onEditSession, onDeleteSession }: DaySessionsProps) => {
+const DaySessions = ({ date, sessions, groups, tutors, amBlocks, onAddClick, onEditSession, onDeleteSession }: DaySessionsProps) => {
   const daySessions = sessions.filter((s) => s.scheduled_date && isSameDay(parseISO(s.scheduled_date), date));
+  const dayBlocks = amBlocks?.filter((b) => isSameDay(parseISO(b.blocked_date), date)) || [];
 
-  if (daySessions.length === 0) {
+  if (daySessions.length === 0 && dayBlocks.length === 0) {
     return (
       <div className="text-center py-8 text-muted-foreground">
         <CalendarIcon className="w-8 h-8 mx-auto mb-2 opacity-50" />
@@ -96,6 +108,43 @@ const DaySessions = ({ date, sessions, groups, tutors, onAddClick, onEditSession
   return (
     <ScrollArea className="h-[300px]">
       <div className="space-y-3 p-1">
+        {/* AM Blocks section */}
+        {dayBlocks.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-destructive flex items-center gap-1">
+              <Ban className="w-3 h-3" />
+              Blocchi Area Manager
+            </p>
+            {dayBlocks.map((block) => (
+              <div
+                key={block.id}
+                className="p-3 rounded-lg border bg-destructive/10 border-destructive/30"
+              >
+                <div className="flex items-center gap-2">
+                  <div className="w-3 h-3 rounded-full bg-destructive" />
+                  <span className="font-medium text-foreground">
+                    {block.am_name || 'Area Manager'}
+                  </span>
+                </div>
+                <div className="mt-2 space-y-1 text-sm">
+                  {(block.start_time || block.end_time) && (
+                    <p className="text-foreground">
+                      ⏰ {block.start_time?.slice(0, 5) || '00:00'} - {block.end_time?.slice(0, 5) || '23:59'}
+                    </p>
+                  )}
+                  {!block.start_time && !block.end_time && (
+                    <p className="text-foreground">⏰ Giornata intera</p>
+                  )}
+                  {block.reason && (
+                    <p className="text-muted-foreground">📝 {block.reason}</p>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Sessions */}
         {daySessions.map((session) => {
           const group = groups.find(g => g.id === session.group_id);
           const tutor = tutors.find(t => t.id === session.tutor_id);
@@ -754,6 +803,7 @@ const EgolessRoleplayTab = () => {
                 sessions={(sessions as RoleplaySession[]) || []}
                 groups={groups || []}
                 tutors={tutors || []}
+                amBlocks={amBlocks}
                 onAddClick={handleAddClick}
                 onEditSession={handleEditSession}
                 onDeleteSession={handleDeleteSession}
