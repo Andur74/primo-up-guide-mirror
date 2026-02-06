@@ -803,6 +803,7 @@ const EgolessRoleplayTab = () => {
                 sessions={(sessions as RoleplaySession[]) || []}
                 groups={groups || []}
                 tutors={tutors || []}
+                amBlocks={amBlocks}
                 onAddClick={handleAddClick}
                 onEditSession={handleEditSession}
                 onDeleteSession={handleDeleteSession}
