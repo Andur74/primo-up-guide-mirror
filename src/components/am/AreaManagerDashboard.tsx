@@ -22,11 +22,15 @@ interface AreaManagerDashboardProps {
 const AreaManagerDashboard = ({ adminViewUserId, adminViewClinics }: AreaManagerDashboardProps = {}) => {
   const [searchParams] = useSearchParams();
   const { stats, isLoading } = useAMStats(adminViewClinics?.map(c => c.id));
+  const { submittedAlerts } = useAMAlerts();
 
-  // Get tab from URL or default to "kpi"
+  const alertCount = submittedAlerts.length;
+
+  // Get tab from URL or default to "alerts" if there are alerts, otherwise "kpi"
   const tabFromUrl = searchParams.get("tab");
-  const validTabs = ["kpi", "clinics", "ranking", "calendar"];
-  const initialTab = tabFromUrl && validTabs.includes(tabFromUrl) ? tabFromUrl : "kpi";
+  const validTabs = ["alerts", "kpi", "clinics", "ranking", "calendar"];
+  const defaultTab = alertCount > 0 ? "alerts" : "kpi";
+  const initialTab = tabFromUrl && validTabs.includes(tabFromUrl) ? tabFromUrl : defaultTab;
   
   const [activeTab, setActiveTab] = useState(initialTab);
 
