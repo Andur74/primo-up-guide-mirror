@@ -112,6 +112,21 @@ const AreaManagerDashboard = ({ adminViewUserId, adminViewClinics }: AreaManager
         <div className="border-b border-border px-4">
           <TabsList className="h-10 bg-transparent p-0 gap-4">
             <TabsTrigger 
+              value="alerts" 
+              className="h-10 px-0 pb-3 pt-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none bg-transparent data-[state=active]:bg-transparent data-[state=active]:shadow-none relative"
+            >
+              <AlertTriangle className="w-4 h-4 mr-2" />
+              Alert
+              {alertCount > 0 && (
+                <Badge
+                  variant="destructive"
+                  className="absolute -top-1 -right-3 h-5 min-w-5 px-1 text-xs"
+                >
+                  {alertCount}
+                </Badge>
+              )}
+            </TabsTrigger>
+            <TabsTrigger 
               value="kpi" 
               className="h-10 px-0 pb-3 pt-2 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none bg-transparent data-[state=active]:bg-transparent data-[state=active]:shadow-none"
             >
