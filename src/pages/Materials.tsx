@@ -45,6 +45,7 @@ const Materials = () => {
   const { data: themes, isLoading: themesLoading } = useMonthlyThemes();
   const { data: currentTheme } = useCurrentTheme();
   const { data: courses } = useCourses();
+  const { recordClick } = useRecordCourseClick();
 
   const getLinkedCourse = (courseId: string | null) => {
     if (!courseId || !courses) return null;
