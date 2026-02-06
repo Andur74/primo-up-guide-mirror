@@ -41,20 +41,8 @@ const TutorAdmin = () => {
 
       {/* Main Content */}
       <div className="container mx-auto px-4 py-6">
-        <Tabs defaultValue={alertCount > 0 ? "alerts" : "prep"} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-6 lg:w-auto lg:inline-grid">
-            <TabsTrigger value="alerts" className="gap-2 relative">
-              <AlertTriangle className="w-4 h-4" />
-              <span className="hidden sm:inline">Alert</span>
-              {alertCount > 0 && (
-                <Badge
-                  variant="destructive"
-                  className="absolute -top-2 -right-2 h-5 min-w-5 px-1 text-xs"
-                >
-                  {alertCount}
-                </Badge>
-              )}
-            </TabsTrigger>
+        <Tabs defaultValue="prep" className="space-y-6">
+          <TabsList className="grid w-full grid-cols-5 lg:w-auto lg:inline-grid">
             <TabsTrigger value="prep" className="gap-2">
               <ClipboardList className="w-4 h-4" />
               <span className="hidden sm:inline">Prepara</span>
@@ -76,10 +64,6 @@ const TutorAdmin = () => {
               <span className="hidden sm:inline">Notifiche</span>
             </TabsTrigger>
           </TabsList>
-
-          <TabsContent value="alerts">
-            <TutorAlertsTab />
-          </TabsContent>
 
           <TabsContent value="prep">
             <TutorSessionPrepTab />
