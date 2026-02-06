@@ -2740,6 +2740,15 @@ export type Database = {
         }
         Returns: number
       }
+      get_clinic_cms: {
+        Args: { p_clinic_ids: string[] }
+        Returns: {
+          clinic_id: string
+          cm_user_id: string
+          first_name: string
+          last_name: string
+        }[]
+      }
       get_group_clinic_cms: {
         Args: { p_group_id: string }
         Returns: {
