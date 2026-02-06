@@ -157,6 +157,11 @@ const AreaManagerDashboard = ({ adminViewUserId, adminViewClinics }: AreaManager
           </TabsList>
         </div>
 
+        {/* Alerts Tab */}
+        <TabsContent value="alerts" className="flex-1 m-0 p-4 overflow-auto data-[state=inactive]:hidden">
+          <AMAlertsTab />
+        </TabsContent>
+
         {/* KPI Tab */}
         <TabsContent value="kpi" className="flex-1 m-0 p-4 overflow-auto data-[state=inactive]:hidden">
           <AMKpiTable clinicIds={adminViewClinics?.map(c => c.id)} />
