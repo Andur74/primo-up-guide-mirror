@@ -41,9 +41,15 @@ import {
 
 const CoursesManager = () => {
   const { data: courses, isLoading } = useAllCourses();
+  const { data: clickCounts } = useCourseClickCounts();
   const addCourse = useAddCourse();
   const updateCourse = useUpdateCourse();
   const deleteCourse = useDeleteCourse();
+
+  const getClickCount = (courseId: string) => {
+    const counts = clickCounts?.find((c) => c.course_id === courseId);
+    return counts ? { total: counts.total_clicks, unique: counts.unique_clicks } : null;
+  };
 
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [editingCourse, setEditingCourse] = useState<Course | null>(null);
