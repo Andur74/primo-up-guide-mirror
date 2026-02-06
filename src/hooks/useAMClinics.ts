@@ -50,30 +50,28 @@ export const useAMClinics = (overrideClinicIds?: string[]) => {
 
       if (!clinicIds.length) return [];
 
-      // Get clinic details (do NOT join profiles via FK hint: the relationship may not exist in schema cache)
+      // Get clinic details
       const { data: clinicsData, error: clinicsError } = await supabase
         .from('clinics')
-        .select('id, name, cm_id')
+        .select('id, name')
         .in('id', clinicIds);
 
       if (clinicsError) throw clinicsError;
 
-      // Fetch CM profiles in a separate query (avoids relying on FK relationships)
-      const cmIds = Array.from(
-        new Set((clinicsData || []).map(c => c.cm_id).filter((id): id is string => !!id))
-      );
+      // Fetch CM profiles using backend function (bypasses RLS restrictions for AMs)
+      const { data: cmData, error: cmError } = await supabase.rpc('get_clinic_cms', {
+        p_clinic_ids: clinicIds,
+      });
 
-      const { data: cmProfiles, error: cmError } = cmIds.length
-        ? await supabase
-            .from('profiles')
-            .select('id, first_name, last_name')
-            .in('id', cmIds)
-        : { data: [], error: null };
-
-      if (cmError) throw cmError;
+      if (cmError) {
+        console.error('[useAMClinics] Error fetching CMs:', cmError);
+      }
 
       const cmById = new Map(
-        (cmProfiles || []).map(p => [p.id, { first_name: p.first_name, last_name: p.last_name }])
+        (cmData || []).map((row: any) => [
+          row.clinic_id,
+          { first_name: row.first_name, last_name: row.last_name }
+        ])
       );
 
       // Get group assignments
