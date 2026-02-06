@@ -2760,22 +2760,7 @@ export type Database = {
       }
     }
     Views: {
-      course_click_counts: {
-        Row: {
-          course_id: string | null
-          total_clicks: number | null
-          unique_clicks: number | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "course_clicks_course_id_fkey"
-            columns: ["course_id"]
-            isOneToOne: false
-            referencedRelation: "courses"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
+      [_ in never]: never
     }
     Functions: {
       calculate_clinic_score: {
@@ -2794,6 +2779,14 @@ export type Database = {
           cm_user_id: string
           first_name: string
           last_name: string
+        }[]
+      }
+      get_course_click_counts: {
+        Args: never
+        Returns: {
+          course_id: string
+          total_clicks: number
+          unique_clicks: number
         }[]
       }
       get_group_clinic_cms: {

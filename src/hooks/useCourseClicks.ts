@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useCallback } from "react";
 import { useDeviceId } from "./useDeviceId";
@@ -13,12 +13,10 @@ export const useCourseClickCounts = () => {
   return useQuery({
     queryKey: ["course-click-counts"],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("course_click_counts")
-        .select("*");
+      const { data, error } = await supabase.rpc("get_course_click_counts");
 
       if (error) throw error;
-      return data as CourseClickCount[];
+      return (data || []) as CourseClickCount[];
     },
   });
 };
