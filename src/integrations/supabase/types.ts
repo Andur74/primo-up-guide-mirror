@@ -79,6 +79,38 @@ export type Database = {
         }
         Relationships: []
       }
+      course_clicks: {
+        Row: {
+          clicked_at: string
+          course_id: string
+          device_id: string | null
+          id: string
+          user_id: string | null
+        }
+        Insert: {
+          clicked_at?: string
+          course_id: string
+          device_id?: string | null
+          id?: string
+          user_id?: string | null
+        }
+        Update: {
+          clicked_at?: string
+          course_id?: string
+          device_id?: string | null
+          id?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "course_clicks_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       course_pdf_chunks: {
         Row: {
           course_id: string
@@ -2728,7 +2760,22 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      course_click_counts: {
+        Row: {
+          course_id: string | null
+          total_clicks: number | null
+          unique_clicks: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "course_clicks_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       calculate_clinic_score: {
