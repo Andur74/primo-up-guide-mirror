@@ -25,64 +25,28 @@ const GroupClinicsTable = ({ groupId }: GroupClinicsTableProps) => {
   const { data: groupClinics, isLoading: clinicsLoading } = useGroupClinics(groupId);
   const { data: leaderboard, isLoading: leaderboardLoading } = useClinicLeaderboard();
 
-  // Fetch CM profiles for each clinic using associations (same pattern as useClinicsData)
-  const clinicIds = useMemo(() => 
-    groupClinics?.map(gc => gc.clinic_id) || [], 
-    [groupClinics]
-  );
 
+  // Fetch CM names for clinics in this group via backend function (works with current RLS)
   const { data: clinicCMMap } = useQuery<Map<string, { name: string }>>({
-    queryKey: ['clinics-cm-via-associations', clinicIds],
+    queryKey: ['group-clinic-cms', groupId],
     queryFn: async () => {
-      if (clinicIds.length === 0) return new Map();
-      
-      // 1. Get all users with CM role
-      const { data: cmRoles, error: rolesError } = await supabase
-        .from('user_roles')
-        .select('user_id')
-        .eq('role', 'cm');
+      const { data, error } = await supabase.rpc('get_group_clinic_cms', {
+        p_group_id: groupId,
+      });
 
-      if (rolesError) throw rolesError;
+      if (error) throw error;
 
-      const cmUserIds = (cmRoles || []).map(r => r.user_id);
-      if (cmUserIds.length === 0) return new Map();
-
-      // 2. Get clinic associations for these CM users
-      const { data: associations, error: assocError } = await supabase
-        .from('user_clinic_associations')
-        .select('clinic_id, user_id')
-        .in('clinic_id', clinicIds)
-        .in('user_id', cmUserIds);
-
-      if (assocError) throw assocError;
-
-      // 3. Get profiles for CM users
-      const userIds = [...new Set((associations || []).map(a => a.user_id))];
-      if (userIds.length === 0) return new Map();
-
-      const { data: profiles, error: profilesError } = await supabase
-        .from('profiles')
-        .select('id, first_name, last_name')
-        .in('id', userIds);
-
-      if (profilesError) throw profilesError;
-
-      // 4. Build clinic -> CM name map
-      const profileMap = new Map((profiles || []).map(p => [p.id, p]));
       const result = new Map<string, { name: string }>();
-      
-      (associations || []).forEach((assoc) => {
-        const profile = profileMap.get(assoc.user_id);
-        if (profile) {
-          const name = `${profile.first_name || ''} ${profile.last_name || ''}`.trim() || 'N/A';
-          result.set(assoc.clinic_id, { name });
-        }
+      (data || []).forEach((row: any) => {
+        const name = `${row.first_name || ''} ${row.last_name || ''}`.trim() || 'N/A';
+        result.set(row.clinic_id, { name });
       });
 
       return result;
     },
-    enabled: clinicIds.length > 0
+    enabled: !!groupId,
   });
+
 
   const tableData = useMemo(() => {
     if (!groupClinics || !leaderboard) return [];
