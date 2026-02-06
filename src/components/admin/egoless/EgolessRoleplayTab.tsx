@@ -67,11 +67,22 @@ interface RoleplaySession {
 }
 
 // Component to show selected day's sessions
+interface AMBlock {
+  id: string;
+  am_user_id: string;
+  am_name?: string;
+  blocked_date: string;
+  start_time: string | null;
+  end_time: string | null;
+  reason: string | null;
+}
+
 interface DaySessionsProps {
   date: Date;
   sessions: RoleplaySession[];
   groups: { id: string; name: string; tutor_id: string | null }[];
   tutors: { id: string; first_name: string | null; last_name: string | null }[];
+  amBlocks?: AMBlock[];
   onAddClick: () => void;
   onEditSession: (session: RoleplaySession) => void;
   onDeleteSession: (session: RoleplaySession) => void;
