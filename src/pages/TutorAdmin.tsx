@@ -6,19 +6,13 @@ import TutorReportsTab from "@/components/tutor/TutorReportsTab";
 import TutorPostsTab from "@/components/tutor/TutorPostsTab";
 import TutorNotificationsTab from "@/components/tutor/TutorNotificationsTab";
 import TutorSessionPrepTab from "@/components/tutor/TutorSessionPrepTab";
-import TutorAlertsTab from "@/components/tutor/TutorAlertsTab";
-import { useTutorAlerts } from "@/hooks/useTutorAlerts";
-import { Calendar, FileText, Edit, Bell, ArrowLeft, ClipboardList, AlertTriangle } from "lucide-react";
+import { Calendar, FileText, Edit, Bell, ArrowLeft, ClipboardList } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Link } from "react-router-dom";
 
 const TutorAdmin = () => {
   const { profile } = useAuth();
   const { data: tutorGroup } = useTutorGroup();
-  const { submittedAlerts } = useTutorAlerts();
-
-  const alertCount = submittedAlerts.length;
 
   return (
     <div className="min-h-screen bg-background">
